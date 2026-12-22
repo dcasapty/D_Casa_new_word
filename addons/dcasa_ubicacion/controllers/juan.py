@@ -61,7 +61,7 @@ class JuanAPIUbicacion(JuanAPI):
                 nombre_lugar=cuerpo.get('nombre_lugar'), direccion=cuerpo.get('direccion'))
         except UbicacionInvalida as error:
             return _respuesta({'ok': False, 'error': str(error.args[0]), 'motivo': error.motivo}, 422)
-        conv._aviso(partner._dcasa_ubic_aviso_para_el_equipo())
+        conv._dcasa_ubic_avisar_al_equipo(partner)
         # Si el envío ya estaba sumado con la barriada que escribió, el punto exacto manda (revisión del 2026-12-10).
         cambio = conv._dcasa_ubic_envio_al_punto_nuevo(partner)
         # El precio por el mismo camino que una llamada del modelo: auditado (sin coordenadas) en ESTA conversación,

@@ -29,6 +29,16 @@
                         la dirección exacta; cobra el total (nunca un abono) y pregunta si es envío o retiro. Cada vendedora
                         solo lo saca para sus chats, y la venta sigue siendo suya. Apagado, nadie lo ve ni lo puede usar.</div>
                 </group>
+                <!-- «🚚 Envío» y «¿Cómo se entrega?» en Conversaciones (la dueña, 2026-12-22): apagado de fábrica para las
+                     vendedoras; la persona de la Zona, Gerencia y los administradores lo tienen siempre. -->
+                <group string="Envío en el chat para las vendedoras" name="envio_vendedoras">
+                    <field name="envio_vendedoras"/>
+                    <div class="text-muted" colspan="2">Encendido, las vendedoras ven en Conversaciones «🚚 Envío» (escribir el
+                        lugar, pedirle la ubicación al cliente o pegar su enlace), «¿Cómo se entrega?» arriba del chat y el
+                        precio del envío debajo de la ubicación que mande el cliente. Los precios salen de la tabla de
+                        envíos. Cada vendedora solo en sus chats. Apagado, no ven nada nuevo ni lo pueden usar; la persona
+                        de la Zona, Gerencia y los administradores lo tienen siempre.</div>
+                </group>
             </xpath>
         </field>
     </record>

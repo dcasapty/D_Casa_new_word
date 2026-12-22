@@ -31,6 +31,7 @@ from odoo.exceptions import UserError
 FALTA_DECIR = 'sin_decir'          # ni retiro, ni sucursal, ni envío
 FALTA_ENVIO = 'sin_envio'          # va a domicilio pero sin la zona ni el precio del envío
 FALTA_PUNTO = 'sin_punto'          # tiene la zona y el precio, pero no la ubicación exacta confirmada
+FALTA_TARIFA = 'sin_tarifa'        # va por Uno Express y una persona todavía no le puso el precio
 CANALES = ('zona', 'ventas', 'juan')
 # Saltarse la revisión en una confirmación del sistema que ya la hizo (p. ej. Caja al validar un comprobante que la Zona
 # mandó cuando la regla estaba apagada). Solo por código: por RPC no llega un objeto.
@@ -89,8 +90,9 @@ class SaleOrderEntregaObligatoria(models.Model):
     def _dcasa_como_se_entrega(self):
         """Cómo se entrega y qué le falta: ``{opcion, falta, zona, tiene_punto, punto_confirmado}``.
 
-        ``opcion``: ``retiro``, ``ferguson``, ``domicilio`` o ``''``. ``falta``: ``''`` (está dicho) o
-        ``sin_decir`` / ``sin_envio`` / ``sin_punto``. ``zona``: el lugar de la calculadora del envío sumado."""
+        ``opcion``: ``retiro``, ``ferguson``, ``uno_express``, ``domicilio`` o ``''``. ``falta``: ``''`` (está dicho) o
+        ``sin_decir`` / ``sin_envio`` / ``sin_punto`` / ``sin_tarifa``. ``zona``: el lugar de la calculadora
+        del envío sumado."""
         self.ensure_one()
         orden = self.sudo()
         opcion = orden._dcasa_entrega_opcion()     # dcasa_ubicacion/models/flete.py: la misma regla del checkout
@@ -104,6 +106,8 @@ class SaleOrderEntregaObligatoria(models.Model):
                  'zona_del_punto': (destino.dcasa_ubic_zona or '') if destino else ''}
         if opcion in ('retiro', 'ferguson'):
             return datos
+        if opcion == 'uno_express':
+            return {**datos, 'falta': FALTA_TARIFA if orden._dcasa_uno_express_por_confirmar() else ''}
         if opcion != 'domicilio':
             return {**datos, 'falta': FALTA_DECIR}
         cobrado = sum(envios.filtered(lambda linea: not linea.dcasa_promocion_envio_id).mapped('price_unit'))
@@ -131,6 +135,8 @@ class SaleOrderEntregaObligatoria(models.Model):
                 'chofer. En «🚚 Envío», toca «Pedir ubicación al cliente» o pega el enlace de Google Maps que te '
                 'mandó.',
                 n=self.name, a=self.env._(' a %s', zona) if zona else '')
+        if falta == FALTA_TARIFA:
+            return self.env._('%s va por Uno Express y no tiene precio: pónselo en «🚚 ¿Cómo se entrega?».', self.name)
         return ''
 
     @api.private

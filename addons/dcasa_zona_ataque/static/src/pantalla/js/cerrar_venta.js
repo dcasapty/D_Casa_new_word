@@ -107,7 +107,7 @@ export class ZaCerrarVenta extends Component {
             busqueda: "", buscando: false, resultados: null, errorBusqueda: "",
             cantidades: {}, descuentos: {}, variantes: {},
             lugar: "", ocupado: "", error: "", exito: "", avisos: [], envio: null, reenviar: false,
-            ordenDePago: null, formasNoDisponibles: {}, confirmandoCierre: null, cierre: null,
+            ordenDePago: null, formasNoDisponibles: {}, pagoPorConfirmar: null, confirmandoCierre: null, cierre: null,
             // Qué cotización de la Zona se arma: ``nueva`` (una en blanco, sin guardar todavía) o la elegida (``null``:
             // la última sin confirmar).
             nueva: false, ordenElegida: null,
@@ -551,7 +551,7 @@ export class ZaCerrarVenta extends Component {
         s.exito = "";
         try {
             const r = await llamada();
-            s.exito = r.ya_estaba ? "Eso ya había salido: no se mandó otra vez." : r.programado ? "Quedó programado." : textoOk;
+            s.exito = r.confirmar ? "" : r.ya_estaba ? "Eso ya había salido: no se mandó otra vez." : r.programado ? "Quedó programado." : textoOk;
             this.za.cargarEsfuerzo();
             await this.props.alCambiar();
         } catch (error) {
@@ -572,13 +572,23 @@ export class ZaCerrarVenta extends Component {
             "Foto mandada por el QR.");
     }
 
-    async enviarPago(forma) {
-        const orden = this.ordenDePago;
+    /** ``confirmada``: la venta va a una zona sin tarifa y la persona ya leyó el aviso (``pagoPorConfirmar``, 2026-12-22). */
+    async enviarPago(forma, confirmada = null) {
+        const orden = confirmada || this.ordenDePago;
+        this.state.pagoPorConfirmar = null;
         if (!orden) {
             this.state.error = "Primero arma la cotización: sin una venta no hay cómo cobrar.";
             return;
         }
-        const error = await this.mandar("pago:" + forma.clave, () => this.orm.call(MODELO, "za_enviar_pago", [this.caso.id, orden.id, forma.clave]),
+        const pedir = async () => {
+            const r = await this.orm.call(MODELO, "za_enviar_pago", [this.caso.id, orden.id, forma.clave],
+                confirmada ? { confirmado: true } : {});
+            if (r.confirmar) {   // no salió nada: se lee el aviso ahí mismo y se decide
+                this.state.pagoPorConfirmar = { forma, orden: { id: orden.id }, texto: r.confirmar };
+            }
+            return r;
+        };
+        const error = await this.mandar("pago:" + forma.clave, pedir,
             forma.nombre + ": se lo dijiste al cliente.");
         if (error && NO_HABILITADA.test(error)) {
             this.state.formasNoDisponibles = { ...this.state.formasNoDisponibles, [forma.clave]: error };
@@ -592,6 +602,7 @@ export class ZaCerrarVenta extends Component {
 
     alElegirOrdenDePago(ev) {
         this.state.ordenDePago = Number(ev.target.value);
+        this.state.pagoPorConfirmar = null;
     }
 
     // ------------------------------------------------------------------

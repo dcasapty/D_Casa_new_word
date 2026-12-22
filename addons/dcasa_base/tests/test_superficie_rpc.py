@@ -84,6 +84,9 @@ AGENTES_IA = ('Pantalla «Agentes de IA» (Brian): exige Gerencia o administraci
               'llave de alcance «brian» y el libro de movimientos (que nadie edita ni borra); la llave se muestra una '
               'sola vez y no se guarda en ningún campo, mensaje ni registro.')
 
+ENVIO_CHAT = ('«🚚 Envío» en Conversaciones (2026-12-22): la persona de la Zona, Gerencia y administradores; una '
+              'vendedora solo con el interruptor envio_vendedoras (apagado de fábrica) y solo en los chats que tiene '
+              'asignados; pasa por _para_panel; sudo() solo después de esas puertas.')
 ZONA_API = ('API de la Zona de Ataque: exige la persona de la Zona, un agente o Gerencia en el servidor (_za_quien) '
             'ANTES de leer o escribir con sudo; valida cada argumento, trabaja solo con casos de la cola y deja todo '
             'en el libro.')
@@ -1459,6 +1462,16 @@ LISTA_BLANCA = {
     ('dcasa_zona_ataque', 'dcasa.za.caso', 'za_poner_ubicacion'):
         ZONA_API + ' Guarda como punto de entrega del cliente del caso un enlace de mapa o unas coordenadas que valida '
                    'el servidor (dcasa_ubicacion: solo Panamá y hosts de mapas); candado de turno.',
+    ('dcasa_zona_ataque', 'dcasa.za.caso', 'za_como_se_entrega'):
+        ZONA_API + ' Solo lee: las cotizaciones abiertas del cliente del caso, cómo se entrega cada una y la zona de '
+                   'la casa de su compra anterior; sin coordenadas.',
+    ('dcasa_zona_ataque', 'dcasa.za.caso', 'za_poner_entrega'):
+        ZONA_API + ' Cambia cómo se entrega UNA cotización abierta del cliente del caso (dcasa.envio.reglas): precios '
+                   'solo de la tabla de envíos (Uno Express, el que ponga la persona, con nota); nunca una venta '
+                   'confirmada, pagada o con un pago en curso; candado de turno; no le escribe al cliente.',
+    ('dcasa_zona_ataque', 'dcasa.za.caso', 'za_sumar_ubicacion'):
+        ZONA_API + ' Suma a una cotización abierta del cliente del caso el envío de la ubicación que mandó en SU chat; '
+                   'los mismos frenos que za_poner_entrega; no le escribe al cliente.',
     ('dcasa_zona_ataque', 'sale.order', 'action_confirm'):
         OVERRIDE + ' Envío o retiro obligatorio (2026-12-19): con el interruptor de Ventas o de Juan encendido '
                    '(apagados de fábrica), una venta de ese origen no se confirma sin decir cómo se entrega; corre '
@@ -1570,6 +1583,30 @@ LISTA_BLANCA = {
     ('dcasa_zona_ataque', 'dcasa.conversacion', 'ficha'):
         PANEL_VENTAS + ' Con el enlace de pago de las vendedoras encendido agrega las ventas del cliente del chat que '
                        'se pueden cobrar, buscadas como el usuario (las reglas de registro: la vendedora, las suyas).',
+    ('dcasa_zona_ataque', 'dcasa.conversacion', 'hilo'):
+        PANEL_VENTAS + ' Solo a quien tiene «🚚 Envío» y en sus chats, agrega la tarjeta de la ubicación (sin '
+                       'coordenadas) al mensaje que la tenga.',
+    ('dcasa_zona_ataque', 'dcasa.conversacion', 'enviar_cotizacion'):
+        PANEL_VENTAS + ' Después de mandarla borra «Total que tiene el cliente» de esa cotización.',
+    ('dcasa_zona_ataque', 'sale.order', 'action_quotation_sent'):
+        OVERRIDE + ' Después de super() borra «Total que tiene el cliente» (el cliente ya tiene el de ahora).',
+    ('dcasa_zona_ataque', 'dcasa.conversacion', 'envio_ubicacion'):
+        ENVIO_CHAT + ' Solo lee: la zona del punto del cliente (coordenadas solo dentro de los botones de mapas), sus '
+                     'cotizaciones y si se le pidió la ubicación.',
+    ('dcasa_zona_ataque', 'dcasa.conversacion', 'envio_buscar'):
+        ENVIO_CHAT + ' Solo lee la tabla de envíos.',
+    ('dcasa_zona_ataque', 'dcasa.conversacion', 'envio_precio'):
+        ENVIO_CHAT + ' Solo lee: el precio del motor de envíos; no manda nada.',
+    ('dcasa_zona_ataque', 'dcasa.conversacion', 'envio_poner_entrega'):
+        ENVIO_CHAT + ' Cambia cómo se entrega UNA cotización abierta del cliente del chat que quien llama puede '
+                     'escribir; precios solo de la tabla (Uno Express, el que ponga la persona, con nota); nunca '
+                     'una venta confirmada, pagada o con un pago en curso.',
+    ('dcasa_zona_ataque', 'dcasa.conversacion', 'envio_sumar_ubicacion'):
+        ENVIO_CHAT + ' Suma el envío de la ubicación que el cliente mandó en ESE chat; los mismos frenos.',
+    ('dcasa_zona_ataque', 'dcasa.conversacion', 'envio_pedir_ubicacion'):
+        ENVIO_CHAT + ' Manda el enlace del mapa de un solo uso por enviar_respuesta; el texto lo arma el servidor.',
+    ('dcasa_zona_ataque', 'dcasa.conversacion', 'envio_poner_ubicacion'):
+        ENVIO_CHAT + ' Guarda como punto del cliente del chat un enlace de mapa o coordenadas que valida el servidor.',
     ('dcasa_zona_ataque', 'dcasa.conversacion', 'enlace_de_pago'):
         PANEL_VENTAS + ' «🔗 Enlace de pago» de las vendedoras: rechaza (AccessError) con su interruptor '
                        'apagado (Ajustes de la Zona, solo Gerencia lo cambia); la conversación pasa por '

@@ -523,7 +523,15 @@ export class ZaPanelFoto extends Component {
  */
 export class ZaPanelEnvio extends Component {
     static template = "dcasa_zona_ataque.PanelEnvio";
-    static props = { casoId: Number, puedeEscribir: Boolean, cerrar: Function, alEnviar: Function, alCambiar: Function };
+    static props = {
+        casoId: { type: Number, optional: true },
+        // Otra puerta (Conversaciones, static/src/conversaciones/envio_chat.js): ``llamar(metodo, args, kwargs, silencioso)`` hace
+        // lo mismo que el método de la Zona, para el chat.
+        llamar: { type: Function, optional: true },
+        // En Conversaciones «el precio al cliente» queda escrito en la caja, para que la persona lo envíe.
+        ponerTexto: { type: Function, optional: true },
+        puedeEscribir: Boolean, cerrar: Function, alEnviar: Function, alCambiar: Function,
+    };
 
     setup() {
         this.orm = useService("orm");
@@ -532,6 +540,8 @@ export class ZaPanelEnvio extends Component {
             q: "", buscando: false, resultado: null, elegido: null, precio: null, cargando: false, ocupado: "", error: "", exito: "",
             // La ubicación exacta: lo que dice el servidor (``za_envio_ubicacion``), si el precio es con ella y lo pegado.
             ubic: null, conUbicacion: false, pegar: false, pegado: "",
+            // La cotización a la que se suma (con varias abiertas, la persona la escoge).
+            ordenId: null,
         });
         this.reloj = null;
         this.vuelta = 0;
@@ -549,6 +559,44 @@ export class ZaPanelEnvio extends Component {
             clearTimeout(this.reloj);
             clearInterval(this.vigia);
         });
+    }
+
+    /** El método de la Zona para este caso, o la puerta que se le pasó. */
+    servidor(metodo, args = [], kwargs = {}, silencioso = false) {
+        if (this.props.llamar) {
+            return this.props.llamar(metodo, args, kwargs, silencioso);
+        }
+        const orm = silencioso ? this.orm.silent : this.orm;
+        return orm.call(MODELO, metodo, metodo === "za_envio_buscar" ? args : [this.props.casoId, ...args], kwargs);
+    }
+
+    /** Las cotizaciones abiertas del cliente que se pueden cambiar. */
+    get ordenes() {
+        return (this.state.ubic?.ordenes || []).filter((o) => !o.freno);
+    }
+
+    /** Las que ya no se cambian (un pago en curso, un comprobante en Caja): solo se dice. */
+    get frenadas() {
+        return (this.state.ubic?.ordenes || []).filter((o) => o.freno);
+    }
+
+    get orden() {
+        return this.ordenes.find((o) => o.id === this.state.ordenId) || this.ordenes[0] || null;
+    }
+
+    get puedeAgregar() {
+        return !!this.orden;
+    }
+
+    /** «¿A la misma casa?»: si todavía no se dijo a dónde va y compró antes con una casa confirmada. */
+    get casa() {
+        const o = this.orden;
+        const falta = o && (!o.opcion || (o.opcion === "domicilio" && o.falta === "envio"));
+        return falta && this.props.puedeEscribir ? this.state.ubic?.casa : null;
+    }
+
+    alElegirOrden(ev) {
+        this.state.ordenId = Number(ev.target.value);
     }
 
     get lugares() {
@@ -571,7 +619,7 @@ export class ZaPanelEnvio extends Component {
     async cargarUbicacion() {
         try {
             const antes = this.state.ubic?.estado;
-            this.state.ubic = await this.orm.silent.call(MODELO, "za_envio_ubicacion", [this.props.casoId]);
+            this.state.ubic = await this.servidor("za_envio_ubicacion", [], {}, true);
             if (antes === "pedida" && this.state.ubic.estado === "recibida") {
                 this.state.exito = "📍 Ubicación recibida: ya puedes calcular el envío con su ubicación.";
             }
@@ -594,7 +642,7 @@ export class ZaPanelEnvio extends Component {
         }
         this.state.buscando = true;
         try {
-            const r = await this.orm.silent.call(MODELO, "za_envio_buscar", [q], { limite: 8 });
+            const r = await this.servidor("za_envio_buscar", [q], { limite: 8 }, true);
             if (vuelta === this.vuelta) {
                 this.state.resultado = r;
                 this.state.error = "";
@@ -624,7 +672,7 @@ export class ZaPanelEnvio extends Component {
         s.exito = "";
         s.cargando = true;
         try {
-            s.precio = await this.orm.call(MODELO, "za_envio_precio", [this.props.casoId, lugar.id]);
+            s.precio = await this.servidor("za_envio_precio", [lugar.id]);
         } catch (error) {
             s.error = mensajeDeError(error);
         } finally {
@@ -642,7 +690,7 @@ export class ZaPanelEnvio extends Component {
         s.exito = "";
         s.ocupado = "calcular";
         try {
-            const r = await this.orm.call(MODELO, "za_envio_con_ubicacion", [this.props.casoId]);
+            const r = await this.servidor("za_envio_con_ubicacion");
             s.ubic = r.ubicacion;
             s.precio = r;
             s.elegido = r.lugar_id;
@@ -664,12 +712,18 @@ export class ZaPanelEnvio extends Component {
         s.error = "";
         s.exito = "";
         try {
-            const r = await this.orm.call(MODELO, "za_pedir_ubicacion", [this.props.casoId]);
+            const orden = this.orden;
+            const r = await this.servidor("za_pedir_ubicacion", [], { orden_id: orden?.id || null });
+            if (!r) {
+                return;   // Conversaciones: se canceló el «¿lo tomas tú?»; no salió nada
+            }
             s.ubic = r.ubicacion || s.ubic;
             if (r.ya_estaba) {
                 s.exito = "Ya se lo mandaste hace un momento: espera a que marque su casa.";
             } else {
-                s.exito = "Le mandaste el enlace del mapa. Cuando marque su casa, sale aquí «📍 Ubicación recibida».";
+                s.exito = orden
+                    ? "Le mandaste el enlace del mapa. Cuando marque su casa, el envío se suma solo a " + orden.numero + "."
+                    : "Le mandaste el enlace del mapa. Cuando marque su casa, sale aquí «📍 Ubicación recibida».";
                 this.props.alEnviar(r, "Enlace del mapa mandado: esperando su ubicación.");
             }
         } catch (error) {
@@ -703,7 +757,7 @@ export class ZaPanelEnvio extends Component {
         s.error = "";
         s.exito = "";
         try {
-            const r = await this.orm.call(MODELO, "za_poner_ubicacion", [this.props.casoId, texto]);
+            const r = await this.servidor("za_poner_ubicacion", [texto]);
             s.ubic = r.ubicacion;
             s.pegado = "";
             s.pegar = false;
@@ -728,10 +782,14 @@ export class ZaPanelEnvio extends Component {
         if (s.ocupado || !s.precio?.con_precio || !this.props.puedeEscribir) {
             return;
         }
+        if (this.props.ponerTexto) {
+            this.props.ponerTexto(s.precio.texto);
+            return;
+        }
         s.ocupado = "mandar";
         s.error = "";
         try {
-            const r = await this.orm.call(MODELO, "za_enviar_envio", [this.props.casoId, s.precio.lugar_id]);
+            const r = await this.servidor("za_enviar_envio", [s.precio.lugar_id]);
             s.exito = "Le mandaste el precio del envío.";
             this.props.alEnviar(r, `Precio del envío a ${s.precio.lugar} mandado (${s.precio.total_con_itbms_texto}).`);
         } catch (error) {
@@ -749,18 +807,44 @@ export class ZaPanelEnvio extends Component {
         s.ocupado = "agregar";
         s.error = "";
         try {
+            const orden_id = this.orden?.id || null;
             const r = s.conUbicacion
-                ? await this.orm.call(MODELO, "za_envio_agregar_con_ubicacion", [this.props.casoId])
-                : await this.orm.call(MODELO, "za_envio_a_la_cotizacion", [this.props.casoId, s.precio.lugar_id]);
+                ? await this.servidor("za_envio_agregar_con_ubicacion", [], { orden_id })
+                : await this.servidor("za_envio_a_la_cotizacion", [s.precio.lugar_id], { orden_id });
             const e = r.envio || {};
             if (e.agregado) {
-                s.exito = `Envío sumado a la cotización ${r.numero}. Total: ${r.total_texto}.`;
+                // (Conversaciones contesta con ``orden`` y ``mensaje``; la Zona, con la cotización entera.)
+                s.exito = `Envío sumado a la cotización ${r.numero || r.orden.numero}. Total: ${r.total_texto || r.orden.total_texto}.`;
+                if (r.orden?.total_cambio || (r.estado === "sent" && r.avisos)) {
+                    s.exito += " El cliente tiene la de antes: mándasela otra vez.";
+                }
                 if (r.entrega?.mensaje) {
                     s.error = r.entrega.mensaje;
                 }
             } else {
                 s.error = e.frase || e.frase_para_el_cliente || "No se pudo sumar el envío.";
             }
+            await this.cargarUbicacion();
+            await this.props.alCambiar();
+        } catch (error) {
+            s.error = mensajeDeError(error);
+        } finally {
+            s.ocupado = "";
+        }
+    }
+
+    /** «¿A la misma casa?»: la de su compra anterior, sin volver a pedírsela. */
+    async misma() {
+        const s = this.state;
+        if (s.ocupado) {
+            return;
+        }
+        s.ocupado = "misma";
+        s.error = "";
+        s.exito = "";
+        try {
+            const r = await this.servidor("za_poner_entrega", [this.orden.id, "domicilio"], { misma_casa: true });
+            s.exito = r.mensaje;
             await this.cargarUbicacion();
             await this.props.alCambiar();
         } catch (error) {

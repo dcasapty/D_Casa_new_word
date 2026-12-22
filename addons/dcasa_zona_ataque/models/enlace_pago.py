@@ -91,7 +91,8 @@ class EnlaceDePagoReglas(models.AbstractModel):
     @api.private
     @api.model
     def _entrega(self, orden):
-        """Cómo se entrega, para el enlace: ``retiro``, ``ferguson``, ``domicilio`` o ``''`` (falta decirlo). No mira
+        """Cómo se entrega, para el enlace: ``retiro``, ``ferguson``, ``uno_express``, ``domicilio`` o ``''`` (falta
+        decirlo). No mira
         la zona, el precio del envío ni el punto del mapa: eso no frena el enlace. Con «Envío o retiro obligatorio»
         apagado (o sin un método de retiro que escoger) lo que no dice nada se toma como a domicilio, como siempre."""
         Caso = self.env['dcasa.za.caso']
@@ -128,10 +129,13 @@ class EnlaceDePagoReglas(models.AbstractModel):
         if entrega not in ENTREGAS_DEL_ENLACE:
             raise UserError(self.env._('«entrega» es «retiro» (retira en la tienda) o «domicilio» (se le lleva).'))
         orden = orden.sudo()
+        Envio = self.env['dcasa.envio.reglas']
         retira = self._entrega(orden) == 'retiro'
         if entrega == 'domicilio':
-            if retira and orden.state in ('draft', 'sent'):
-                orden.carrier_id = False   # ya no retira: va a su casa
+            if orden.state in ('draft', 'sent') and (retira or not Envio._freno(orden)):
+                antes = orden.amount_total
+                Envio._pasar_a_domicilio(orden)   # ya no retira: va a su casa
+                Envio._anotar_total(orden, antes)
             if not orden.dcasa_za_a_domicilio:
                 orden.dcasa_za_a_domicilio = True
             return
@@ -140,7 +144,10 @@ class EnlaceDePagoReglas(models.AbstractModel):
         if orden.state not in ('draft', 'sent'):
             raise UserError(self.env._('La venta %s ya está confirmada: el retiro en la tienda se le pone en la venta '
                                        '(«Método de entrega»), no desde el enlace.', orden.name))
+        orden = Envio._tocable(orden)   # con un pago en curso, el total no se cambia
+        antes = orden.amount_total
         (poner_retiro or self._poner_retiro)(orden)
+        Envio._anotar_total(orden, antes)
         orden.dcasa_za_a_domicilio = False
 
     @api.private
@@ -151,10 +158,11 @@ class EnlaceDePagoReglas(models.AbstractModel):
         orden = orden.sudo()
         if self._entrega(orden) != 'domicilio':
             return []
-        avisos = []
+        sin_tarifa = self._aviso_sin_tarifa(orden)
+        avisos = [sin_tarifa] if sin_tarifa else []
         como = orden._dcasa_como_se_entrega()
         envios = orden.order_line.filtered(lambda linea: linea._dcasa_es_envio() and not linea.display_type)
-        if not envios:
+        if not envios and not sin_tarifa:
             avisos.append(self.env._(
                 'El enlace cobra $%(total)s: el envío a domicilio NO va incluido. Si se lo vas a cobrar, súmalo en '
                 '«🚚 Envío» antes de mandar el enlace.', total=f'{orden.amount_total:,.2f}'))
@@ -163,6 +171,19 @@ class EnlaceDePagoReglas(models.AbstractModel):
                 'Todavía no está la ubicación exacta del cliente (el punto en el mapa para el chofer): pídesela en '
                 '«🚚 Envío». No frena el enlace.'))
         return avisos
+
+    @api.private
+    @api.model
+    def _aviso_sin_tarifa(self, orden):
+        """Va a domicilio a una zona SIN tarifa (2026-12-22): hay que leerlo y confirmarlo antes de que el enlace le
+        llegue al cliente, o pagaría sin ese envío. ``''`` si no es el caso."""
+        donde = self.env['dcasa.envio.reglas']._sin_tarifa(orden)
+        if not donde:
+            return ''
+        return self.env._(
+            'El envío a %(donde)s se cotiza aparte: esa zona no tiene tarifa y NO va cobrado en el enlace (cobra '
+            '%(total)s). Dile al cliente cuánto le sale ese envío antes de mandárselo.', donde=donde,
+            total=f'${orden.sudo().amount_total:,.2f}')
 
     # ------------------------------------------------------------------
     # Los datos del cliente
@@ -208,6 +229,9 @@ class EnlaceDePagoReglas(models.AbstractModel):
         if not entrega:
             faltan.append(self._frase_falta_entrega())
         elif entrega != 'retiro':
+            if orden._dcasa_uno_express_por_confirmar():
+                faltan.append(self.env._('Va por Uno Express y todavía no tiene precio: pónselo en «🚚 ¿Cómo se '
+                                         'entrega?». Sin eso el enlace cobraría sin el envío.'))
             faltan += self._falta_en_la_direccion(orden.partner_shipping_id or cliente)
         return faltan
 
@@ -299,7 +323,8 @@ class EnlaceDePagoReglas(models.AbstractModel):
         como = self._entrega(orden)
         return {'total': round(orden.amount_total, 2), 'partner_id': orden.partner_id.id, 'retiro': como == 'retiro',
                 'entrega': como, 'falta_entrega': not como, 'avisos': self._avisos(orden), 'cobra': 'total',
-                'enviado': False, 'programado': False, 'programado_para': None, 'ya_estaba': False}
+                'enviado': False, 'programado': False, 'programado_para': None, 'ya_estaba': False,
+                'confirmar': None}
 
 
 class ZaCasoEnlacePago(models.Model):
@@ -355,11 +380,11 @@ class ZaCasoEnlacePago(models.Model):
         return self.env['dcasa.enlace.pago']._enlace_listo(orden)
 
     @api.model
-    def za_enlace_de_pago(self, caso_id, orden_id, entrega=None, enviar=False):
+    def za_enlace_de_pago(self, caso_id, orden_id, entrega=None, enviar=False, confirmado=False):
         """«Enlace de pago» de la pantalla. Siempre devuelve la misma forma::
 
             {listo, faltan, enlace, total, orden, partner_id, retiro, entrega, falta_entrega, avisos, cobra,
-             enviado, programado, programado_para, ya_estaba}
+             enviado, programado, programado_para, ya_estaba, confirmar}
 
         * ``listo`` falso: ``faltan`` dice, una por una, cada cosa que falta; ``enlace`` es ``None`` y no se mandó nada
           ni se tocó el cobro de la venta. ``falta_entrega`` verdadero: solo falta contestar «¿envío o retiro?»; se
@@ -370,13 +395,16 @@ class ZaCasoEnlacePago(models.Model):
         * ``enviar=True``: además se lo manda al cliente por el chat del caso (lo mismo que
           ``za_enviar_pago(caso_id, orden_id, 'web')``, con todos sus frenos). ``enviado`` lo dice; ``programado``, si
           el ritmo del QR lo dejó para más tarde; ``ya_estaba``, si ese mismo enlace ya había salido. Si falta algo,
-          no sale nada."""
+          no sale nada. Si va a una zona sin tarifa, tampoco: ``confirmar`` trae el aviso y se vuelve a llamar con
+          ``confirmado=True`` cuando la persona lo leyó."""
         usuario = self._za_quien(escribe=True)
-        return self._za_enlace_de_pago(caso_id, orden_id, usuario, entrega=entrega, enviar=enviar)
+        return self._za_enlace_de_pago(caso_id, orden_id, usuario, entrega=entrega, enviar=enviar,
+                                       confirmado=confirmado is True)
 
     @api.private
     @api.model
-    def _za_enlace_de_pago(self, caso_id, orden_id, usuario, brian_accion=None, entrega=None, enviar=False):
+    def _za_enlace_de_pago(self, caso_id, orden_id, usuario, brian_accion=None, entrega=None, enviar=False,
+                           confirmado=False):
         caso = self._za_caso_para(caso_id)
         orden = self._za_orden_del_caso(caso, orden_id, estados=ESTADOS_PARA_COBRAR)
         self._za_exigir_que_no_sea_ajena(caso, orden)
@@ -389,6 +417,9 @@ class ZaCasoEnlacePago(models.Model):
         if faltan:
             return {**respuesta, 'listo': False, 'faltan': faltan, 'enlace': None}
         if enviar:
+            sin_tarifa = '' if confirmado else self.env['dcasa.enlace.pago']._aviso_sin_tarifa(orden)
+            if sin_tarifa:
+                return {**respuesta, 'listo': True, 'faltan': [], 'enlace': None, 'confirmar': sin_tarifa}
             envio = self._za_enviar_pago(caso_id, orden_id, 'web', usuario, brian_accion=brian_accion)
             return {**respuesta, 'listo': True, 'faltan': [], 'enlace': envio['enlace'],
                     'enviado': bool(envio.get('enviado')), 'programado': bool(envio.get('programado')),

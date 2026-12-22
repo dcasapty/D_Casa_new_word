@@ -1,0 +1,107 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+
+    <!-- «🚚 ¿Cómo se entrega?» arriba del chat (envio/entrega.js). Sin decidir: las cuatro formas a la vista, un toque y queda.
+         Decidido: una línea con la forma, la zona y el precio, y «Cambiar». Uno Express NUNCA dice «$0.00». -->
+    <t t-name="dcasa_zona_ataque.ComoSeEntrega">
+        <section t-if="orden" class="o_dce" t-att-class="{ o_sin_decir: !orden.opcion }" aria-label="Cómo se entrega" t-att-data-opcion="orden.opcion">
+            <div class="o_dce_linea">
+                <p class="o_dce_titulo">
+                    <t t-if="!orden.opcion"><span aria-hidden="true">🚚</span> <strong>¿Cómo se entrega?</strong></t>
+                    <t t-else=""><i t-attf-class="fa {{ icono }}" aria-hidden="true"/> <strong t-esc="orden.nombre"/><t t-if="orden.zona"> · <span t-esc="orden.zona"/></t> · <span class="o_dce_precio" t-att-class="{ o_falta: orden.falta }" t-esc="orden.precio_texto"/></t>
+                </p>
+                <label t-if="ordenes.length > 1" class="o_dce_cual">
+                    <span class="visually-hidden">Cotización</span>
+                    <select t-on-change="alElegirOrden">
+                        <option t-foreach="ordenes" t-as="o" t-key="o.id" t-att-value="o.id" t-att-selected="o.id === orden.id"><t t-esc="o.numero"/> · <t t-esc="o.total_texto"/></option>
+                    </select>
+                </label>
+                <span t-else="" class="o_dce_total"><t t-esc="orden.numero"/> · <t t-esc="orden.total_texto"/></span>
+                <button t-if="props.puede and orden.opcion and !orden.freno" type="button" class="o_dce_enlace o_dce_cambiar" t-att-aria-expanded="state.abierto ? 'true' : 'false'" t-on-click="alternar">
+                    <t t-esc="state.abierto ? 'Dejarlo así' : 'Cambiar'"/>
+                </button>
+            </div>
+
+            <div t-if="eligiendo" class="o_dce_opciones" role="group" aria-label="Escoge cómo se entrega">
+                <button t-foreach="opciones" t-as="op" t-key="op.clave" type="button" class="o_dce_opcion" t-att-class="{ o_activa: op.activa }" t-att-data-opcion="op.clave"
+                        t-att-aria-pressed="op.activa ? 'true' : 'false'" t-att-disabled="!!state.ocupado or !!op.no" t-att-title="op.no or null" t-on-click="() => this.elegir(op.clave)">
+                    <i t-att-class="state.ocupado === op.clave ? 'fa fa-circle-o-notch fa-spin' : 'fa ' + op.icono" aria-hidden="true"/>
+                    <span class="o_dce_opcion_texto"><strong t-esc="op.nombre"/><small t-if="op.no">No disponible</small><small t-elif="op.precio" t-esc="op.precio"/></span>
+                </button>
+            </div>
+
+            <p t-if="orden.freno_texto" class="o_dce_nota"><i class="fa fa-lock" aria-hidden="true"/> <t t-esc="orden.freno_texto"/></p>
+
+            <div t-if="casa" class="o_dce_fila o_dce_casa">
+                <p><strong>¿A la misma casa?</strong> <t t-esc="casa.zona"/><t t-if="casa.referencia"> · <t t-esc="casa.referencia"/></t> · <t t-if="casa.precio_texto">Envío <t t-esc="casa.precio_texto"/></t><t t-else="">Este envío se cotiza aparte</t></p>
+                <button type="button" class="o_dce_boton o_primario o_dce_misma" t-att-disabled="!!state.ocupado" t-on-click="misma"><i t-if="state.ocupado === 'misma'" class="fa fa-circle-o-notch fa-spin" aria-hidden="true"/> Sí, a la misma</button>
+                <button type="button" class="o_dce_boton o_dce_otra" t-att-disabled="!!state.ocupado" t-on-click="otra">No, a otra</button>
+            </div>
+            <div t-elif="props.puede and orden.opcion === 'domicilio' and orden.falta === 'envio' and !orden.freno and !esperando" class="o_dce_fila">
+                <p>Falta sumar el envío: escribe el lugar o pídele su ubicación.</p>
+                <button type="button" class="o_dce_boton o_primario o_dce_abrir_envio" t-on-click="() => this.props.puerta.abrirEnvio()">Sumar el envío</button>
+            </div>
+
+            <form t-if="props.puede and orden.falta === 'tarifa' and !orden.freno" class="o_dce_fila o_dce_uno" t-on-submit.prevent="ponerMonto">
+                <p>El total no lleva este envío y el enlace de pago no sale hasta que le pongas el precio.</p>
+                <label class="o_dce_monto"><span class="visually-hidden">Precio del envío por Uno Express, en dólares</span><span aria-hidden="true">$</span><input type="text" inputmode="decimal" autocomplete="off" maxlength="8" placeholder="Precio" t-model="state.monto"/></label>
+                <button type="submit" class="o_dce_boton o_primario o_dce_poner_monto" t-att-disabled="!!state.ocupado">Poner precio</button>
+            </form>
+            <p t-if="orden.falta === 'aparte'" class="o_dce_nota o_aviso"><i class="fa fa-exclamation-triangle" aria-hidden="true"/> Este envío se cotiza aparte: esa zona no tiene tarifa y no va en el total.</p>
+
+            <p t-if="esperando and esperando.estado === 'esperando'" class="o_dce_nota o_espera"><i class="fa fa-clock-o" aria-hidden="true"/> Esperando su ubicación<t t-if="esperando.para">: al marcarla, el envío se suma solo a <t t-esc="esperando.para"/></t>.</p>
+            <div t-elif="esperando" class="o_dce_fila o_dce_vencida">
+                <p>El enlace del mapa venció y no marcó su ubicación.</p>
+                <button t-if="props.puede" type="button" class="o_dce_boton o_dce_reenviar_enlace" t-att-disabled="!!state.ocupado" t-on-click="() => this.pedir(esperando.orden_id)"><i t-if="state.ocupado === 'pedir'" class="fa fa-circle-o-notch fa-spin" aria-hidden="true"/> Volver a mandar</button>
+            </div>
+
+            <div t-if="orden.total_cambio" class="o_dce_fila o_dce_cambio">
+                <p><strong>El total cambió.</strong> El cliente tiene <t t-esc="orden.total_cambio.antes_texto"/>; ahora es <t t-esc="orden.total_cambio.ahora_texto"/>.</p>
+                <button t-if="props.puede" type="button" class="o_dce_boton o_primario o_dce_reenviar" t-att-disabled="!!state.ocupado" t-on-click="() => this.reenviar(orden.id)"><i t-att-class="state.ocupado === 'reenviar' ? 'fa fa-circle-o-notch fa-spin' : 'fa fa-file-text-o'" aria-hidden="true"/> Mandarla otra vez</button>
+            </div>
+            <p t-if="state.error" class="o_dce_nota o_error" role="alert" t-esc="state.error"/>
+        </section>
+    </t>
+
+    <!-- La tarjeta de la ubicación, debajo del mensaje del cliente (o del enlace que se le mandó). Nunca trae coordenadas. -->
+    <t t-name="dcasa_zona_ataque.TarjetaUbicacion">
+        <aside class="o_dcu" t-att-class="'o_' + t.estado + (t.pedida ? ' o_pedida' : '')" t-att-data-estado="t.estado" aria-label="Ubicación del cliente">
+            <t t-if="t.estado === 'recibida'">
+                <p class="o_dcu_titulo"><span aria-hidden="true">📍</span> <strong t-esc="t.zona or 'Fuera de los lugares de la tabla'"/><t t-if="t.con_precio"> · Envío <strong t-esc="t.precio_texto"/></t></p>
+                <p t-if="t.resultado" class="o_dcu_nota" t-att-class="{ o_bien: t.sumada }"><i t-if="t.sumada" class="fa fa-check" aria-hidden="true"/> <t t-esc="t.resultado"/></p>
+                <p t-if="!t.vigente" class="o_dcu_nota">Después mandó otra ubicación.</p>
+                <t t-else="">
+                    <p t-if="!t.con_precio" class="o_dcu_nota o_aviso">Este envío se cotiza aparte</p>
+                    <t t-else="">
+                        <p t-if="!t.sumada and sumadas.length" class="o_dcu_nota o_bien"><i class="fa fa-check" aria-hidden="true"/> Ya está en <t t-esc="sumadas.map((o) => o.numero).join(', ')"/></p>
+                        <button t-if="t.puede and porSumar.length" type="button" class="o_dce_boton o_primario o_dcu_sumar" t-att-disabled="!!state.ocupado"
+                                t-att-aria-expanded="porSumar.length > 1 ? (state.eligiendo ? 'true' : 'false') : null" t-on-click="sumar">
+                            <i t-att-class="state.ocupado === 'sumar' ? 'fa fa-circle-o-notch fa-spin' : 'fa fa-plus'" aria-hidden="true"/> Sumar a la cotización<t t-if="porSumar.length === 1 and t.ordenes.length > 1"> <t t-esc="porSumar[0].numero"/></t>
+                        </button>
+                        <div t-if="state.eligiendo and porSumar.length > 1" class="o_dcu_cuales" role="group" aria-label="A cuál cotización">
+                            <p class="o_dcu_nota">¿A cuál?</p>
+                            <button t-foreach="porSumar" t-as="o" t-key="o.id" type="button" class="o_dce_boton o_dcu_cual" t-att-data-orden="o.id" t-att-disabled="!!state.ocupado" t-on-click="() => this.sumarA(o)"><t t-esc="o.numero"/> · <t t-esc="o.total_texto"/></button>
+                        </div>
+                        <p t-if="t.puede and !t.ordenes.length and !t.diferencias.length" class="o_dcu_nota">Cuando tenga una cotización, se la sumas desde aquí.</p>
+                    </t>
+                    <p t-foreach="t.diferencias" t-as="d" t-key="d_index" class="o_dcu_nota o_aviso"><i class="fa fa-lock" aria-hidden="true"/> <t t-esc="d"/></p>
+                    <div t-foreach="cambiadas" t-as="o" t-key="'c' + o.id" class="o_dcu_cambio">
+                        <p class="o_dcu_nota">El total de <t t-esc="o.numero"/> cambió: ahora es <strong t-esc="o.total_cambio.ahora_texto"/>.</p>
+                        <button t-if="t.puede" type="button" class="o_dce_boton o_dcu_reenviar" t-att-disabled="!!state.ocupado" t-on-click="() => this.reenviar(o.id)">Mandarla otra vez</button>
+                    </div>
+                </t>
+            </t>
+            <p t-elif="t.estado === 'otro_camino'" class="o_dcu_nota">Mandó su ubicación por el chat, no con este enlace.</p>
+            <p t-elif="t.reemplazada" class="o_dcu_nota">Este enlace ya no sirve: se le mandó otro.</p>
+            <p t-elif="t.estado === 'esperando'" class="o_dcu_nota o_espera"><i class="fa fa-clock-o" aria-hidden="true"/> Esperando su ubicación<t t-if="t.para">: al marcarla, el envío se suma solo a <t t-esc="t.para"/></t></p>
+            <t t-else="">
+                <p class="o_dcu_nota o_aviso"><i class="fa fa-clock-o" aria-hidden="true"/> Venció: no marcó su ubicación en 24 horas.</p>
+                <button t-if="t.puede_reenviar" type="button" class="o_dce_boton o_dcu_volver_a_mandar" t-att-disabled="!!state.ocupado" t-on-click="() => this.pedir(t.orden_id)">
+                    <i t-if="state.ocupado === 'pedir'" class="fa fa-circle-o-notch fa-spin" aria-hidden="true"/> Volver a mandar
+                </button>
+            </t>
+            <p t-if="state.error" class="o_dcu_nota o_error" role="alert" t-esc="state.error"/>
+        </aside>
+    </t>
+
+</templates>

@@ -19,35 +19,35 @@ poderlo convertir en la dirección o en la ruta para el chofer.» Tres caminos, 
 
 CONTRATO PARA LA PANTALLA
 -------------------------
+Desde el 2026-12-22 las reglas viven en ``dcasa.envio.reglas`` (``envio_reglas.py``) y son las MISMAS de Conversaciones;
+aquí queda la puerta de la Zona (el rol, el caso, el candado de turno, el libro y por dónde sale).
+
 * ``za_envio_ubicacion(caso_id)`` → ``{tiene_punto, confiable, zona, origen, referencia, recibe, telefono_respaldo,
-  enlaces{waze, google_maps}, recibida_el, pedida{el, vence, estado}, con_precio, puede_agregar, entrega}``. Solo lee.
+  enlaces{waze, google_maps}, recibida_el, pedida{el, vence, estado}, con_precio, puede_agregar, entrega, estado,
+  ordenes[], casa}``. Solo lee.
 * ``za_envio_con_ubicacion(caso_id)`` → lo mismo que ``za_envio_precio`` (las cifras del motor) para el lugar del punto,
   más ``ubicacion``. No manda nada.
-* ``za_envio_agregar_con_ubicacion(caso_id)`` → la cotización de la Zona con ese envío sumado y esa dirección de
-  entrega.
-* ``za_pedir_ubicacion(caso_id)`` → lo mismo que ``za_enviar`` más ``ubicacion``: el enlace salió al cliente.
+* ``za_envio_agregar_con_ubicacion(caso_id, orden_id=None)`` → la cotización de la Zona (o ``orden_id``) con ese envío
+  sumado y esa dirección de entrega.
+* ``za_pedir_ubicacion(caso_id, orden_id=None)`` → lo mismo que ``za_enviar`` más ``ubicacion``: el enlace salió al
+  cliente. Con ``orden_id``, al marcar su punto en ese enlace el envío se suma solo a esa cotización.
+* ``za_como_se_entrega(caso_id)`` → «🚚 ¿Cómo se entrega?»: ``{ordenes[], casa, esperando, …}``. Solo lee.
+* ``za_poner_entrega(caso_id, orden_id, opcion, lugar_id=None, monto=None, misma_casa=False)`` → ``{orden, envio,
+  mensaje}``: a domicilio, Ferguson, Uno Express o retiro; el total se pone al día.
+* ``za_sumar_ubicacion(caso_id, tarjeta_id, orden_id)`` → lo mismo: «Sumar a la cotización» de la tarjeta del chat.
 * ``za_poner_ubicacion(caso_id, texto, referencia=None)`` → ``ubicacion``: el punto del enlace o de las coordenadas.
 
 Las coordenadas no van a ningún modelo de IA ni al libro: solo la zona y los botones (como en ``dcasa_ubicacion``).
 """
 import logging
-import re
-from datetime import timedelta
 
 from odoo import api, fields, models
-from odoo.addons.dcasa_ubicacion.models.zona import UbicacionInvalida
-from odoo.addons.dcasa_ubicacion.motor import enlaces_mapa, geo
 from odoo.exceptions import UserError
 
-from .caso_api import _iso
+from .ajustes import es_gerencia, es_persona
+from .caso_api import _entero
 
 _logger = logging.getLogger(__name__)
-
-# «8.9012, -79.8013» (lo que copia Google Maps al tocar un punto).
-_PAR_SUELTO = re.compile(r'^\s*\(?\s*(-?\d{1,3}(?:\.\d+)?)\s*[,;\s]\s*(-?\d{1,3}(?:\.\d+)?)\s*\)?\s*$')
-MAX_TEXTO_UBICACION = 2000
-# Un doble clic en «Pedir ubicación» no manda dos enlaces.
-SEGUNDOS_SIN_REPETIR = 60
 
 
 def frase_del_enlace(url):
@@ -108,12 +108,7 @@ class ZaCasoEnvioConUbicacion(models.Model):
         """La ficha con el punto más reciente (si alguna lo tiene) o, si ninguna, la primera: ahí se guarda lo que
         mande el cliente."""
         self.ensure_one()
-        fichas = self._za_destinos_posibles()
-        con_punto = fichas.filtered(lambda f: f._dcasa_ubic_punto() is not None)
-        if con_punto:
-            return con_punto.sorted(lambda f: f.dcasa_ubic_fecha or fields.Datetime.from_string('1970-01-01'),
-                                    reverse=True)[:1]
-        return fichas[:1]
+        return self.env['dcasa.envio.reglas']._destino(self._za_destinos_posibles())
 
     @api.private
     def _za_enlace_pedido(self):
@@ -126,30 +121,22 @@ class ZaCasoEnvioConUbicacion(models.Model):
     def _za_ubicacion_como_dict(self):
         """Lo que el panel muestra del punto del cliente (sin coordenadas sueltas: van dentro de los dos botones)."""
         self.ensure_one()
-        destino = self._za_destino_del_envio()
-        datos = {'tiene_punto': False, 'confiable': False, 'zona': '', 'origen': '', 'referencia': '', 'recibe': '',
-                 'telefono_respaldo': '', 'enlaces': None, 'recibida_el': None, 'pedida': None, 'con_precio': False,
-                 'lugar_id': None, 'destino': destino.display_name if destino else ''}
-        if destino:
-            resumen = destino._dcasa_ubic_resumen()
-            datos.update({k: resumen.get(k) for k in ('tiene_punto', 'confiable', 'zona', 'origen', 'referencia',
-                                                       'recibe', 'telefono_respaldo')})
-            datos['enlaces'] = resumen.get('enlaces')
-            if resumen['tiene_punto']:
-                datos['recibida_el'] = _iso(destino.dcasa_ubic_fecha)
-                lugar = destino.dcasa_ubic_lugar_id
-                precio = self.env['dcasa.ubicacion'].sudo()._precio(lugar)
-                datos.update({'lugar_id': lugar.id or None, 'con_precio': bool(precio['con_precio'])})
-        enlace = self._za_enlace_pedido()
-        if enlace:
-            datos['pedida'] = {'el': _iso(enlace.create_date), 'vence': _iso(enlace.vence), 'estado': enlace.estado}
+        datos = self.env['dcasa.envio.reglas']._ubicacion_como_dict(self._za_destino_del_envio(),
+                                                                    self._za_enlace_pedido())
         orden = self._za_cotizacion_de_la_zona(self)
         datos['puede_agregar'] = bool(orden)
         datos['entrega'] = self._za_entrega_como_dict(orden) if orden else None
-        # «📍 Ubicación recibida»: el cliente marcó su punto (con el enlace de la Zona, o ya lo tenía confiable).
-        datos['estado'] = 'recibida' if datos['confiable'] else 'pedida' if enlace and enlace.estado == 'vigente' \
-            else 'sin_punto'
+        datos.update({k: v for k, v in self._za_panel_de_entrega().items() if k in ('ordenes', 'casa')})
         return datos
+
+    @api.private
+    def _za_panel_de_entrega(self):
+        self.ensure_one()
+        caso = self.sudo()
+        ordenes = self._za_cotizaciones_del_cliente(caso).filtered('order_line')
+        # La de la Zona primero: es la que se escoge sola si el cliente tiene varias.
+        ordenes = ordenes.filtered(lambda o: o.dcasa_za_caso_id == caso) | ordenes
+        return self.env['dcasa.envio.reglas']._panel(caso.partner_id, ordenes)
 
     @api.model
     def za_tarjeta(self, caso_id):
@@ -183,15 +170,25 @@ class ZaCasoEnvioConUbicacion(models.Model):
         """``(destino, lugar)`` del punto del cliente, o ``UserError`` con lo que falta, en palabras sencillas."""
         self.ensure_one()
         destino = self._za_destino_del_envio()
-        if not destino or destino._dcasa_ubic_punto() is None:
-            raise UserError(self.env._(
-                'Todavía no tenemos la ubicación exacta de este cliente: toca «Pedir ubicación al cliente» o pega el '
-                'enlace de Google Maps que te mandó.'))
-        if not destino.dcasa_ubic_lugar_id:
-            raise UserError(self.env._(
-                'Su ubicación (%s) queda lejos de los lugares de la tabla de envíos: ese envío se cotiza aparte.',
-                destino.dcasa_ubic_zona or self.env._('sin zona')))
-        return destino, destino.dcasa_ubic_lugar_id
+        return destino, self.env['dcasa.envio.reglas']._lugar_del_punto(destino)
+
+    @api.private
+    @api.model
+    def _za_para_el_envio(self, caso_id, usuario, orden_id=None):
+        """``(caso, orden)`` para cambiar la entrega: el caso abierto, con su candado y el turno de quien llama, y la
+        cotización de la Zona o ``orden_id`` (una del cliente que no sea ajena)."""
+        caso = self._za_caso_para(caso_id, bloquear=True)
+        caso = self._za_como(caso, usuario)
+        caso._za_exigir_turno(usuario)
+        if orden_id is None:
+            orden = self._za_cotizacion_de_la_zona(caso)
+            if not orden:
+                raise UserError(self.env._('Primero arma la cotización en «Cerrar venta» (con al menos un producto): '
+                                           'el envío se suma a ella.'))
+        else:
+            orden = self._za_orden_del_caso(caso, orden_id)
+            self._za_exigir_que_no_sea_ajena(caso, orden)
+        return caso, orden.with_env(caso.env)
 
     @api.model
     def za_envio_con_ubicacion(self, caso_id):
@@ -204,21 +201,19 @@ class ZaCasoEnvioConUbicacion(models.Model):
         return {**cifras, 'ubicacion': caso._za_ubicacion_como_dict()}
 
     @api.model
-    def za_envio_agregar_con_ubicacion(self, caso_id):
+    def za_envio_agregar_con_ubicacion(self, caso_id, orden_id=None):
         """«Agregar a la cotización» con la ubicación: suma el envío del punto (con su promoción, como «Cerrar venta») y
         pone esa dirección como la de entrega de la cotización. No le manda nada al cliente."""
         usuario = self._za_quien(escribe=True)
-        caso = self._za_caso_para(caso_id, bloquear=True)
-        caso = self._za_como(caso, usuario)
-        caso._za_exigir_turno(usuario)
-        orden = self._za_cotizacion_de_la_zona(caso).with_env(caso.env)
-        if not orden:
-            raise UserError(self.env._('Primero arma la cotización en «Cerrar venta» (con al menos un producto): el '
-                                       'envío se suma a ella.'))
+        caso, orden = self._za_para_el_envio(caso_id, usuario, orden_id)
         destino, lugar = caso._za_lugar_del_punto()
-        if orden.sudo().partner_shipping_id != destino:
-            orden.sudo().partner_shipping_id = destino
+        Reglas = caso.env['dcasa.envio.reglas']
+        orden = Reglas._tocable(orden)
+        antes = orden.amount_total
+        if orden.partner_shipping_id != destino:
+            orden.partner_shipping_id = destino
         resultado = caso._za_poner_envio(orden, {'lugar_id': lugar.id})
+        Reglas._anotar_total(orden, antes)
         if resultado.get('agregado'):
             caso.env['dcasa.za.evento']._anotar(
                 caso, 'nota', caso.env['dcasa.conversacion']._za_canal_de(usuario),
@@ -229,32 +224,35 @@ class ZaCasoEnvioConUbicacion(models.Model):
         return caso._za_cotizacion_como_dict(orden, envio=resultado)
 
     @api.model
-    def za_pedir_ubicacion(self, caso_id):
+    def za_pedir_ubicacion(self, caso_id, orden_id=None):
         """«Pedir ubicación al cliente»: el enlace del mapa de un solo uso (el mismo de Juan) sale por el camino de la
-        Zona, con todos sus frenos. Queda pendiente hasta que el cliente lo marque."""
+        Zona, con todos sus frenos. Queda pendiente hasta que el cliente lo marque. Con ``orden_id``, el envío se suma
+        solo a esa cotización cuando lo marque."""
         usuario = self._za_quien(escribe=True)
         caso = self._za_caso_para(caso_id)
-        reciente = caso._za_enlace_pedido()
-        if reciente and reciente.estado == 'vigente' \
-                and reciente.create_date > fields.Datetime.now() - timedelta(seconds=SEGUNDOS_SIN_REPETIR):
-            return {'enviado': True, 'ya_estaba': True, 'ubicacion': caso._za_ubicacion_como_dict()}
+        orden = self._za_orden_del_caso(caso, orden_id) if orden_id is not None else None
+        if orden:
+            self._za_exigir_que_no_sea_ajena(caso, orden)
         destino = caso._za_destino_del_envio()
         if not destino:
             raise UserError(self.env._('Este caso no tiene ficha de cliente.'))
-        enlace, url = self.env['dcasa.ubicacion.enlace'].sudo()._crear(destino, creado_por='equipo')
-        enlace.write({'dcasa_za_caso_id': caso.id, 'usuario_id': usuario.id})
+        Tarjeta = self.env['dcasa.envio.tarjeta']
+        if Tarjeta._reciente(destino):
+            return {'enviado': True, 'ya_estaba': True, 'ubicacion': caso._za_ubicacion_como_dict()}
+        tarjeta, url = Tarjeta._pedir(destino, usuario, orden=orden, caso=caso)
         cuerpo = frase_del_enlace(url)
 
         def armar_texto(caso_, sigue):
             return cuerpo if sigue else f'{caso_._za_saludo(usuario)}\n{cuerpo}'
 
         resultado = self._za_mandar(caso_id, armar_texto, usuario, None, None, esencial=(url,))
+        tarjeta._ligar((resultado.get('mensaje') or {}).get('id'), resultado.get('conversacion_id'))
         if not resultado.get('ya_estaba'):
             caso = self._za_como(self._za_caso_para(caso_id), usuario)
             caso.env['dcasa.za.evento']._anotar(
                 caso, 'nota', caso.env['dcasa.conversacion']._za_canal_de(usuario),
                 self.env._('Le pidió su ubicación exacta con el enlace del mapa (vence en 24 horas).'), usuario,
-                datos={'enlace_id': enlace.id})
+                datos={'enlace_id': tarjeta.enlace_id.id})
         return {**resultado, 'ubicacion': self.browse(caso.id)._za_ubicacion_como_dict()}
 
     @api.model
@@ -262,33 +260,90 @@ class ZaCasoEnvioConUbicacion(models.Model):
         """Guarda como punto de entrega el enlace de Google Maps, Waze o Apple Maps (o las coordenadas «8.90, -79.80»)
         que el cliente mandó por otro lado. Lo confirma quien lo pega."""
         usuario = self._za_quien(escribe=True)
-        if not isinstance(texto, str) or not texto.strip():
-            raise UserError(self.env._('Pega el enlace de Google Maps (o de Waze) o las coordenadas que mandó el '
-                                       'cliente.'))
-        if referencia is not None and not isinstance(referencia, str):
-            raise UserError(self.env._('Las indicaciones tienen que ser texto.'))
-        texto = texto.strip()[:MAX_TEXTO_UBICACION]
         caso = self._za_caso_para(caso_id, bloquear=True)
         caso = self._za_como(caso, usuario)
         caso._za_exigir_turno(usuario)
-        suelto = _PAR_SUELTO.match(texto)
-        if suelto:
-            punto, origen = geo.punto(float(suelto.group(1)), float(suelto.group(2))), 'pin'
-        else:
-            punto, origen = enlaces_mapa.coordenadas(texto, resolver_cortos=True), 'enlace'
-        if not punto:
-            raise UserError(self.env._(
-                'Ese enlace no trae el punto (puede ser una búsqueda por nombre). Pídele al cliente que comparta su '
-                'ubicación o mándale el enlace del mapa con «Pedir ubicación al cliente».'))
-        destino = caso._za_destino_del_envio()
-        try:
-            zona = destino.sudo()._dcasa_poner_ubicacion(*punto, origen, referencia=(referencia or None),
-                                                         confirmada=True)
-        except UbicacionInvalida as error:
-            raise UserError(str(error.args[0])) from None
+        zona = caso.env['dcasa.envio.reglas']._guardar_punto(caso._za_destino_del_envio(), texto, referencia)
         caso.env['dcasa.za.evento']._anotar(
             caso, 'nota', caso.env['dcasa.conversacion']._za_canal_de(usuario),
             self.env._('📍 Puso la ubicación exacta que mandó el cliente (%s).',
                        zona.get('texto') or self.env._('sin lugar de la tabla cerca')), usuario)
         caso.invalidate_recordset()
         return {'ubicacion': self.browse(caso.id)._za_ubicacion_como_dict()}
+
+    # ------------------------------------------------------------------
+    # «🚚 ¿Cómo se entrega?» y la tarjeta de la ubicación (2026-12-22)
+    # ------------------------------------------------------------------
+
+    @api.model
+    def za_como_se_entrega(self, caso_id):
+        """Lo que se ve arriba del chat: las cotizaciones abiertas del cliente y cómo se entrega cada una. Solo lee."""
+        usuario = self._za_quien()
+        caso = self._za_caso_para(caso_id, abierto=False)
+        return {**caso._za_panel_de_entrega(),
+                'puede': caso.abierto and (es_persona(usuario) or es_gerencia(usuario))}
+
+    @api.model
+    def za_poner_entrega(self, caso_id, orden_id, opcion, lugar_id=None, monto=None, misma_casa=False):
+        """La respuesta a «¿Cómo se entrega?», con un toque (``dcasa.envio.reglas._decidir``). No le manda nada al
+        cliente."""
+        usuario = self._za_quien(escribe=True)
+        caso, orden = self._za_para_el_envio(caso_id, usuario, _entero(orden_id, 'orden_id', minimo=1))
+        Reglas = caso.env['dcasa.envio.reglas']
+        resultado = Reglas._decidir(
+            orden, opcion, ficha=Reglas._punto_de_hoy(caso._za_destino_del_envio()),
+            lugar_id=_entero(lugar_id, 'lugar_id', minimo=1, permitir_nulo=True), monto=monto,
+            misma_casa=misma_casa is True)
+        caso._za_anotar_entrega(orden, resultado, usuario)
+        return resultado
+
+    @api.model
+    def za_sumar_ubicacion(self, caso_id, tarjeta_id, orden_id):
+        """«Sumar a la cotización» de la tarjeta «📍 zona · Envío $X» del chat. No le manda nada al cliente."""
+        usuario = self._za_quien(escribe=True)
+        caso, orden = self._za_para_el_envio(caso_id, usuario, _entero(orden_id, 'orden_id', minimo=1))
+        tarjeta = caso.env['dcasa.envio.tarjeta'].browse(_entero(tarjeta_id, 'tarjeta_id', minimo=1)).exists()
+        chats = caso.conversacion_id | caso.conversacion_oficial_id
+        if not tarjeta or tarjeta.conversacion_id not in chats:
+            raise UserError(self.env._('Esa ubicación no es del chat de este cliente.'))
+        resultado = tarjeta._sumar_a(orden)
+        if not resultado['ya_estaba']:
+            caso._za_anotar_entrega(orden, resultado, usuario)
+        return resultado
+
+    @api.private
+    def _za_anotar_entrega(self, orden, resultado, usuario):
+        self.env['dcasa.za.evento']._anotar(
+            self, 'nota', self.env['dcasa.conversacion']._za_canal_de(usuario),
+            self.env._('Entrega de %(n)s: %(como)s.', n=orden.name,
+                       como=' · '.join(p for p in (resultado['orden']['nombre'], resultado['orden']['zona'],
+                                                   resultado['orden']['precio_texto']) if p)),
+            usuario, datos={'orden_id': orden.id})
+        self.invalidate_recordset()
+
+    @api.model
+    def za_mensajes(self, caso_id, antes_de_id=None, limite=None):
+        """Lo de siempre y, en el mensaje que la tenga, ``ubicacion``: la tarjeta de la ubicación del cliente."""
+        extra = {'limite': limite} if limite is not None else {}
+        datos = super().za_mensajes(caso_id, antes_de_id=antes_de_id, **extra)
+        mensajes = datos['qr']['mensajes'] + datos['oficial']['mensajes']
+        try:
+            caso = self._za_caso_para(caso_id, abierto=False).sudo()
+            usuario = self.env.user
+            frenadas = caso._za_ventas_sin_entregar()
+            tarjetas = self.env['dcasa.envio.tarjeta']._por_mensaje(
+                [m['id'] for m in mensajes], self._za_cotizaciones_del_cliente(caso).filtered('order_line'),
+                caso.abierto and (es_persona(usuario) or es_gerencia(usuario)), frenadas)
+            for mensaje in mensajes:
+                if mensaje['id'] in tarjetas:
+                    mensaje['ubicacion'] = tarjetas[mensaje['id']]
+        except Exception:   # noqa: BLE001 — el chat nunca depende de la tarjeta
+            _logger.exception('Zona: no se pudieron poner las tarjetas de la ubicación del caso %s.', caso_id)
+        return datos
+
+    @api.private
+    def _za_ventas_sin_entregar(self):
+        """La última venta confirmada del cliente que todavía no sale: solo para decir si con su ubicación nueva el
+        envío sería otro (nunca se cambia)."""
+        self.ensure_one()
+        return self.env['dcasa.envio.reglas']._ventas_sin_entregar(self.sudo().partner_id)

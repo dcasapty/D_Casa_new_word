@@ -37,6 +37,8 @@ export class ZaEnlaceDePago extends Component {
         this.panel = useRef("panel");
         this.state = useState({
             ordenId: this.props.ordenes[0]?.id || null, cargando: false, ocupado: "", error: "", enlace: null, copiado: false, enviado: false,
+            // Va a una zona sin tarifa: el aviso que hay que leer y aceptar antes de mandarlo.
+            confirmar: "",
         });
         this.previo = document.activeElement;
         useExternalListener(window, "keydown", (ev) => {
@@ -87,6 +89,7 @@ export class ZaEnlaceDePago extends Component {
         s.error = "";
         s.copiado = false;
         s.enviado = false;
+        s.confirmar = "";
         try {
             s.enlace = await this.llamarAlServidor(entrega ? { entrega } : {});
             if (entrega) {
@@ -128,10 +131,14 @@ export class ZaEnlaceDePago extends Component {
         s.error = "";
         try {
             const r = this.enviaElServidor
-                ? await this.llamarAlServidor({ enviar: true })
+                ? await this.llamarAlServidor({ enviar: true, ...(s.confirmar ? { confirmado: true } : {}) })
                 : await this.orm.call(MODELO, "za_enviar_pago", [this.props.casoId, this.orden.id, "web"]);
             if (!r) {
                 return;   // Conversaciones: se canceló el «¿lo tomas tú?» del cliente de otra vendedora; no salió nada
+            }
+            if (r.confirmar) {
+                s.confirmar = r.confirmar;   // no salió nada: el siguiente toque lo manda, ya leído
+                return;
             }
             // ``mensaje``: Conversaciones ya lo dejó en el chat (enviado o «por enviar», que se reintenta solo).
             if (this.enviaElServidor && !r.enviado && !r.programado && !r.ya_estaba && !r.mensaje) {

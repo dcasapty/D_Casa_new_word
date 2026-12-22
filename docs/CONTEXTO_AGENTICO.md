@@ -3106,4 +3106,10 @@ comprime** en producción (`br`): lo único sin comprimir son las 4 fuentes TTF 
   archivo no filtra y corre 0 pruebas sin avisar. Mirar siempre «N tests» en el resultado.
 - **Mantener la rama de trabajo quieta mientras se despliega lo probado:** si se empuja antes del squash con
   `-f sha=…`, GitHub rechaza la unión y hay que repetir 2 h de CI.
-
+- **`min()` y `max()` de CSS con unidades mezcladas (`min(420px, 92%)`) tumban TODO el CSS del panel:** libsass los calcula él
+  mismo y falla con «Incompatible units». La pantalla sale sin estilos y las pruebas dicen otra cosa («scroll de lado»). Usar
+  `width: fit-content` con `max-width`, y buscar «Incompatible» en el registro antes de culpar a la pantalla.
+- **Envío y retiro se prueban con y sin `dcasa_barras`:** «Es retiro en la tienda» vive ahí. Con ese módulo una prueba puede
+  pasar y sin él fallar, y al revés (2026-12-22, dos casos). Para saber si una venta se retira, `dcasa.enlace.pago._entrega(orden)`.
+- **Una franja nueva arriba del chat le quita alto:** correr `TestLaFichaEnElCelular` y `TestElChatOcupaLaPantalla` antes de darla
+  por buena. Y la suite entera de la Zona y Conversaciones pasa de 2 horas con varios agentes a la vez: partirla en dos corridas.

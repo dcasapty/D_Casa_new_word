@@ -2240,3 +2240,39 @@ Pasárselo a **otra persona** no existe en el servidor y no se agregó. «Cerrar
 
 Pruebas: `tests/test_guardia_todos_los_caminos.py`, `tests/test_lista_y_leido.py`, `tests/test_lista_y_ficha_navegador.py`
 y `juan/test/dcasa/enlaces-mapa.test.ts`.
+
+## El mismo envío de Juan para las personas: la Zona y Conversaciones (2026-12-22, rama `envio-avalon`, sin desplegar)
+
+El dueño aprobó que la persona de la Zona tenga la herramienta de envío que ya tiene Juan, con el mismo motor y la misma
+tabla (`dcasa.envio.*`), aquí y en Conversaciones. Ningún precio sale de otro lado.
+
+**Las reglas viven una sola vez** en `dcasa.envio.reglas` (`models/envio_reglas.py`, abstracto, como `dcasa.enlace.pago`). La
+Zona (`models/envio_ubicacion.py`, `za_*`) y Conversaciones (`models/envio_conversaciones.py`, `envio_*`) son solo puertas:
+cada una revisa sus permisos y llama a lo mismo.
+
+* **La tarjeta en el chat** (`dcasa.envio.tarjeta`, `models/envio_tarjeta.py`): debajo de la ubicación o del enlace de mapa del
+  cliente sale «📍 su zona · Envío $X» y **Sumar a la cotización**. Sin tarifa: «Este envío se cotiza aparte», sin botón. Con
+  varias cotizaciones abiertas, la persona escoge. Nunca se ven coordenadas. El precio lleva el ITBMS, como en la cotización.
+  Se amarra al mensaje del cliente por el texto que deja el Worker de Juan (hasta 15 minutos antes); si no lo encuentra, sale
+  debajo del aviso. El Worker no cambió.
+* **Se suma solo** únicamente si una persona pidió la ubicación **para esa cotización** y el cliente marcó su casa por ese
+  enlace. Si la mandó por su cuenta, solo sale el botón. El enlace vence en 24 horas: se ve «venció» y **Volver a mandar**;
+  al cliente no se le escribe solo.
+* **«🚚 ¿Cómo se entrega?»** arriba del chat mientras haya una cotización abierta sin decidir: A domicilio, Sucursal de
+  Ferguson, Uno Express o Retira en la tienda. Cambiarlo pone el total al día. Si ya se había mandado, dice «El total cambió»
+  y ofrece **Mandarla otra vez** (`sale.order.dcasa_envio_total_enviado`).
+  En el celular y en una laptop con zoom la barra se encoge a dos líneas o una: el chat conserva su alto.
+* **¿A la misma casa?** si el cliente tiene una dirección confirmada de una compra anterior.
+* **Lo que no se toca:** una venta confirmada, pagada, cerrada, con un pago en curso o con un comprobante por revisar en Caja.
+  Se bloquea la fila antes de escribir: dos toques no suman dos veces.
+* **Uno Express** (`dcasa_ubicacion/models/uno_express.py`): no tiene tarifa. Se ve «Tarifa por confirmar» (también en el PDF),
+  nunca «$0.00», y ni el enlace de pago ni el portal cobran hasta que una persona escribe el precio de esa cotización (hasta
+  $1,000, queda en la nota de la venta). No sale en la tienda en línea. Bodega y choferes lo tratan como Ferguson (se entrega
+  al transportista). **Falta que el dueño dé la tarifa.**
+* **A domicilio sin tarifa:** el enlace de pago avisa antes de salir que el envío no va en el total; la persona confirma.
+* **Interruptor:** «Envío en el chat para las vendedoras» en Ajustes (`dcasa.za.ajustes.envio_vendedoras`), **apagado** de
+  fábrica; solo Gerencia o un administrador lo cambia. Apagado, la vendedora no ve nada nuevo y el servidor la rechaza.
+  Encendido, solo trabaja los chats que atiende ella. La persona de la Zona, Gerencia y los administradores lo tienen siempre.
+
+Pruebas: `tests/test_envio_conversaciones.py`, `test_envio_entrega_zona.py` y `test_envio_entrega_navegador.py` (las capturas
+salen con `DCASA_CAPTURAS_DIR`). Capturas: `docs/capturas/envio_zona_*.png` y `envio_chat_*.png`.
