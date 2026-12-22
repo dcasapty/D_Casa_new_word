@@ -264,6 +264,8 @@ class EnlaceDePagoReglas(models.AbstractModel):
         """Deja ESA venta lista para pagarse completa sin firma ni sesión y devuelve su enlace con el ``access_token``.
         Quien llama ya revisó los datos y que se pueda cobrar."""
         orden = orden.sudo()
+        # Cada enlace que sale arranca su reloj (``enlace_pago_vigencia``): vale las horas de Ajustes de la Zona.
+        orden._dcasa_marcar_enlace()
         if orden.state in ('draft', 'sent'):
             valores = {'require_payment': True, 'require_signature': False, 'prepayment_percent': 1.0}
             if any(orden[campo] != valor for campo, valor in valores.items()):

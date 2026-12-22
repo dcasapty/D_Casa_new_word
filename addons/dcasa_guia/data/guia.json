@@ -3034,7 +3034,7 @@
    "grupo": "Hoy",
    "titulo": "Mandarle al cliente de Conversaciones el enlace para pagar su cotización",
    "logras": "En Conversaciones abres el chat del cliente y, en la fila de botones de la caja de escribir, tocas «🔗 Enlace de pago» (al lado de «Cotización»). Si el cliente tiene más de una cotización, escoges cuál. Si falta decir cómo se entrega, tocas «Retira en la tienda» o «Se le lleva a domicilio». Si a la ficha del cliente le falta algo, la ventana te lo dice en palabras sencillas (por ejemplo «Falta la cédula del cliente») y con «Completar los datos» lo arreglas ahí mismo. Con todo completo sale el enlace: lo copias o tocas «Enviar al cliente» y sale por su mismo chat. El cliente paga el total con tarjeta (o Yappy, si está encendido) sin crear cuenta.",
-   "nota": "Viene apagado. Lo enciende Gerencia o un administrador en CRM › Configuración › Zona de Ataque › Ajustes, en «Enlace de pago para las vendedoras»; mientras esté apagado nadie ve el botón ni lo puede usar. Hacen falta los cinco datos del cliente: nombre y apellidos, cédula, correo, celular y, si se le lleva, la dirección exacta. Cobra siempre el total, nunca un abono. Cada vendedora lo saca solo para sus chats y sus cotizaciones, y la venta sigue siendo suya.",
+   "nota": "Viene apagado. Lo enciende Gerencia o un administrador en CRM › Configuración › Zona de Ataque › Ajustes, en «Enlace de pago para las vendedoras»; mientras esté apagado nadie ve el botón ni lo puede usar. Encendido, el botón es un iconito de cadena 🔗 junto a «Cotización» y solo sale si el cliente de ese chat tiene una cotización sin pagar que tú puedas ver (recarga la página con Ctrl+F5 después de encenderlo). El enlace vence a las horas que diga Ajustes (8 de fábrica): el cliente ve cuánto le queda y, si vence, te pide uno nuevo. Hacen falta los cinco datos del cliente: nombre y apellidos, cédula, correo, celular y, si se le lleva, la dirección exacta. Cobra siempre el total, nunca un abono. Cada vendedora lo saca solo para sus chats y sus cotizaciones, y la venta sigue siendo suya.",
    "destino": {
     "menu": "dcasa_conversaciones.menu_dcasa_panel_conversaciones"
    },
@@ -5030,6 +5030,26 @@
     "venta no cuenta para la zona",
     "abrir caso al escribir",
     "le escribio desde conversaciones"
+   ]
+  },
+  {
+   "id": "enlace-de-pago-vence",
+   "categoria": "vender",
+   "grupo": "Ajustes",
+   "titulo": "Cambiar cuántas horas dura un enlace de pago",
+   "logras": "Cada enlace de pago (el de la Zona, el de Conversaciones y el de Ventas › ⚙ › «Generar un enlace de pago») vale unas horas desde que se saca. El cliente ve en la página cuánto le queda para pagar; pasada la hora, la página le dice que venció y que le pida uno nuevo a su vendedora, y ya no deja pagar. Para darle otras horas completas, se saca el enlace otra vez. En CRM › Configuración › Zona de Ataque › Ajustes, en «Cuánto dura el enlace de pago», Gerencia cambia las horas y enciende o apaga «No cobrar en línea lo que se agotó».",
+   "destino": {
+    "menu": "dcasa_zona_ataque.menu_za_ajustes"
+   },
+   "nota": "De fábrica dura 8 horas (se puede poner de 1 a 72). Con «No cobrar en línea lo que se agotó» encendido (de fábrica), si un producto de la cotización ya no está en bodega cuando el cliente va a pagar, no se le cobra, la página le dice qué producto se agotó y a la vendedora le llega el aviso al instante por Telegram y como actividad en la venta. Una venta ya confirmada no se revisa porque lo suyo ya está apartado.",
+   "palabras": [
+    "enlace de pago vence",
+    "link de pago vencido",
+    "cuanto dura el link",
+    "caducidad del enlace",
+    "horas del enlace de pago",
+    "pago de producto agotado",
+    "no cobrar agotado"
    ]
   },
   {

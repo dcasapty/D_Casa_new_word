@@ -62,8 +62,14 @@ salida);
         'views/ajustes_fuera_de_cola_views.xml',
         # Varias cuentas, UNA persona (2026-12-20): «Cuentas de cada persona» y «Es una cuenta de…».
         'views/ajustes_cuentas_views.xml',
+        # El enlace de pago vence (horas en Ajustes, 8 de fábrica) y no cobra lo agotado (2026-12-22).
+        'views/enlace_vigencia_views.xml',
     ],
     'assets': {
+        # La cuenta regresiva del enlace de pago en la página del pedido (views/enlace_vigencia_views.xml).
+        'web.assets_frontend': [
+            'dcasa_zona_ataque/static/src/portal/enlace_reloj.js',
+        ],
         'web.assets_backend': [
             # La marca de la Zona en variables --za-* (antes que las pantallas: la de trabajo y la de Gerencia la leen).
             'dcasa_zona_ataque/static/src/comun/za_marca.scss',

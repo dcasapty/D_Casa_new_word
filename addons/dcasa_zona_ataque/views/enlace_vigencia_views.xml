@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- El enlace de pago vence y no cobra lo agotado (2026-12-22): models/enlace_pago_vigencia.py. -->
+
+    <!-- Ajustes de la Zona: cuántas horas dura el enlace y si se frena el pago de lo agotado. -->
+    <record id="vista_za_ajustes_form_enlace_vigencia" model="ir.ui.view">
+        <field name="name">dcasa.za.ajustes.form.enlace.vigencia</field>
+        <field name="model">dcasa.za.ajustes</field>
+        <field name="inherit_id" ref="vista_za_ajustes_form_entrega"/>
+        <field name="arch" type="xml">
+            <xpath expr="//group[@name='enlace_pago_vendedoras']" position="after">
+                <group string="Cuánto dura el enlace de pago" name="enlace_pago_vigencia">
+                    <field name="enlace_pago_horas"/>
+                    <field name="enlace_pago_frenar_agotados"/>
+                    <div class="text-muted" colspan="2">Desde que se saca un enlace de pago (en la Zona, en
+                        Conversaciones o en Ventas › ⚙ › «Generar un enlace de pago»), el cliente ve en la página cuánto le
+                        queda para pagar. Pasadas esas horas ya no puede pagar con ese enlace: la página le dice que venció y
+                        que le pida uno nuevo a su vendedora. Sacar el enlace otra vez le da las horas completas de nuevo.
+                        Con «No cobrar en línea lo que se agotó» encendido, si un producto de la cotización ya no está en
+                        bodega no deja pagar y la vendedora recibe el aviso al instante.</div>
+                </group>
+            </xpath>
+        </field>
+    </record>
+
+    <!-- Ventas › ⚙ › «Generar un enlace de pago»: dice hasta cuándo vale. -->
+    <record id="payment_link_wizard_view_form_vigencia" model="ir.ui.view">
+        <field name="name">payment.link.wizard.form.vigencia</field>
+        <field name="model">payment.link.wizard</field>
+        <field name="inherit_id" ref="payment.payment_link_wizard_view_form"/>
+        <field name="arch" type="xml">
+            <div name="payment_link_warning_information" position="after">
+                <div name="dcasa_enlace_vigencia" class="alert alert-info" role="alert"
+                     invisible="not dcasa_vence_texto">
+                    <field name="dcasa_vence_texto"/>
+                </div>
+            </div>
+        </field>
+    </record>
+
+    <!-- La página del pedido (la que abre el enlace): cuánto le queda o que venció. -->
+    <template id="pedido_enlace_vigencia" inherit_id="sale.sale_order_portal_template"
+              name="Enlace de pago: cuánto le queda para pagar">
+        <!-- Junto al botón de pagar (en el celular es lo primero que se ve, sin bajar). -->
+        <xpath expr="//div[@id='sale_order_sidebar_button']" position="before">
+            <t t-set="dcasa_reloj" t-value="report_type == 'html' and sale_order._dcasa_enlace_reloj()"/>
+            <div t-if="dcasa_reloj and dcasa_reloj['vencido']" role="alert"
+                 class="alert alert-warning d-print-none mb-0 o_dcasa_enlace_reloj o_dcasa_enlace_vencido">
+                <strong>Este enlace de pago venció</strong> (<t t-out="dcasa_reloj['vence']"/>).
+                Pídele a tu vendedora que te mande uno nuevo. No se te cobró nada.
+            </div>
+            <div t-elif="dcasa_reloj" role="status"
+                 class="alert alert-info d-print-none mb-0 o_dcasa_enlace_reloj"
+                 t-att-data-segundos="dcasa_reloj['segundos']">
+                <strong>Tienes <span class="o_dcasa_enlace_falta" t-out="dcasa_reloj['falta']"/> para pagar con este
+                    enlace.</strong>
+                Vence <t t-out="dcasa_reloj['vence']"/>; después tendrás que pedirle uno nuevo a tu vendedora.
+            </div>
+        </xpath>
+    </template>
+</odoo>
