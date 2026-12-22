@@ -3132,3 +3132,7 @@ comprime** en producción (`br`): lo único sin comprimir son las 4 fuentes TTF 
   sin que nadie recibiera la entrega. Al leer un registro, buscar siempre ` ERROR ` además de `FAIL:` (2026-12-22).
 - **Los títulos de la Guía compiten entre sí:** «pague» en un título nuevo sacó de las tres primeras a «Marcar como pagado lo que
   debes de la IA». Tras agregar una entrada, correr `/dcasa_guia` con todos los módulos instalados (2026-12-22).
+- **`/dcasa/juan/v1/config` da 404 desde fuera y está bien:** esa ruta solo la alcanza el Worker de Juan. Para saber si Juan lee los
+  ajustes tras subir Odoo, mirar `https://dcasa-juan.dcasapty.workers.dev/salud`: `tienda.ajustes` debe decir `odoo` (2026-12-22).
+- **Abrir el PR de la subida lanza un CI de `pull_request`** aunque el título lleve `[skip ci]`: cancelarlo después del squash
+  (51197300550, 2026-12-22).

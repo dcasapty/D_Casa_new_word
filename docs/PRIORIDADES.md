@@ -10,6 +10,14 @@ la producción. Apruébalo y punto.»); la revisión adversarial no se salta (re
 **Excepción desde el 2026-11-20: todo cambio de diseño se le muestra en capturas antes/después y espera su «sí»** («antes de cualquier cosa o
 cambio en el diseño me gustaría verlo antes»; ver LEEME_PRIMERO §2).
 
+## Estado al 2026-12-22 (noche): todo lo pendiente está en producción (`ec1c970d0d4d`, PR #184)
+
+1. **Probar el WhatsApp interno:** el dueño escanea el QR con el número interno; pasos en `docs/WHATSAPP_INTERNO.md`. Faltan de él:
+   su propio WhatsApp para la primera prueba, quién valida si Jorge no contesta y el número de Bodega.
+2. **Decisión del dueño:** dejar o apagar «No cobrar lo agotado» (93 productos figuraban en 0 o menos al subir).
+3. **Siguiente ronda (no urgente):** lo anotado en la bitácora del 2026-12-22 noche.
+4. Las tres secciones de abajo con fecha 2026-12-22 dicen «sin desplegar»: **ya están en producción**.
+
 ## Estado al 2026-12-22: el cliente completa sus datos y paga (rama `enlace-hibrido`, sin desplegar)
 
 Falta: 1) mostrarle al dueño las capturas; 2) CI y el despliegue conjunto; 3) decidir cuándo encender «El cliente puede

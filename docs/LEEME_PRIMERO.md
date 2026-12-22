@@ -130,7 +130,24 @@ La receta completa, la que se usó en los despliegues 31 a 47, está en un solo 
 > sigue. Se guardan las diez más recientes; las viejas se resumen en una línea abajo y su texto completo pasa a
 > [historico/BITACORA_ANTERIOR.md](historico/BITACORA_ANTERIOR.md).
 
-### 2026-12-22: el cliente completa sus datos y paga con un solo enlace (rama `enlace-hibrido`, NO desplegada)
+### 2026-12-22 (noche, 23:41 UTC): PAQUETE DE AVALON + ENLACE HÍBRIDO + WHATSAPP INTERNO EN PRODUCCIÓN `ec1c970d0d4d` (PR #184, squash `03b3f324`, Desplegar 51197347788, Juan 51200316707)
+
+- **Qué subió:** las ramas `enlace-hibrido`, `ultima-tanda`, `envio-avalon` y el WhatsApp interno por el QR, juntas. CI 51170183242
+  sobre `ec1c970d`: 12,778 pruebas, 0 fallas, 0 líneas ERROR. Staging sano antes de subir. Con el sí del dueño («sube el gran
+  despliegue, todo lo que tenemos pendiente»). Imagen `sha256:c444b526…` (el `DIGEST:` del trabajo de staging).
+- **Auditoría previa (tres revisores, solo lectura):** nada que frene. Ensayo de actualización de `main` a la rama con 41 módulos: limpio.
+- **Llega APAGADO:** `qr_interno_activo`, `qr_solo_interno`, `pagos_inicio_activo`, `pagos_wa_activo`, `envio_vendedoras`,
+  `enlace_pago_vendedoras`, `caja_conversaciones`, `cliente_completa_datos`.
+- **Llega ENCENDIDO (ojo):** `enlace_pago_horas` (8) y `enlace_pago_frenar_agotados`. Ese día había 93 productos en 0 o menos en
+  Odoo: un enlace nuevo no los deja pagar. El dueño decide si lo apaga en CRM › Configuración › Zona de Ataque › Ajustes.
+  También entran sin interruptor: comisión de la Zona por ventas propias, «Solo un abono: falta completarlo» y «Mis pedidos».
+- **Salud de Juan tras subir:** versión nueva y ajustes leídos de Odoo; avisa de un mensaje que Meta no dejó salir (131070: otra
+  aplicación tiene el control de ese chat). No es de la subida.
+- **Sigue:** el dueño escanea el QR con el número interno y se prueba el WhatsApp interno según `docs/WHATSAPP_INTERNO.md`
+  (primero él, luego Jorge y Hillary). Para la siguiente ronda: enlaces viejos sin vencimiento, «venció» en pedidos pagados en
+  Caja, aviso falso de `_sin_tarifa`, cancelar filas `enviando` al apagar, texto largo en `entregarInterno`, velocidad de «Mis pedidos».
+
+### 2026-12-22: el cliente completa sus datos y paga con un solo enlace (rama `enlace-hibrido`, en producción desde el 2026-12-22 noche, `ec1c970d0d4d`)
 
 - El enlace de pago sale aunque falten datos: el cliente los pone, dice cómo se entrega, ve el total y paga. **Apagado**
   (`cliente_completa_datos`). Lo guardado lo ve tapado y no lo cambia; un correo u otra dirección son solo para ese pedido.
@@ -138,14 +155,14 @@ La receta completa, la que se usó en los despliegues 31 a 47, está en un solo 
 - Cédula, pasaporte y RUC con una sola revisión; el pasaporte ya no frena a un extranjero.
 - Sigue: que el dueño vea las capturas y decida cuándo encenderlo.
 
-### 2026-12-22: la línea del pedido y «Mandar a Caja» en Conversaciones (rama `ultima-tanda`, NO desplegada)
+### 2026-12-22: la línea del pedido y «Mandar a Caja» en Conversaciones (rama `ultima-tanda`, en producción desde el 2026-12-22 noche, `ec1c970d0d4d`)
 
 - Una sola tira arriba del chat (pedido, Pago → Bodega → Chofer, cómo se entrega) en la Zona y en Conversaciones, con el mismo
   paso de «Mis pedidos». «Mandar a Caja» y «Mandar al chofer» en Conversaciones, **apagados** (`caja_conversaciones`).
 - Comprobantes sin caso de la Zona; las cédulas ya no piden «Mandar a Caja»; Uno Express como transportista en «Mis pedidos».
 - Sigue: que el dueño vea las capturas `docs/capturas/linea_pedido_*.png` y decida cuándo encenderlo.
 
-### 2026-12-22: el envío de Juan para las personas (rama `envio-avalon`, NO desplegada)
+### 2026-12-22: el envío de Juan para las personas (rama `envio-avalon`, en producción desde el 2026-12-22 noche, `ec1c970d0d4d`)
 
 - La Zona y Conversaciones: tarjeta de la ubicación en el chat, «¿Cómo se entrega?», «¿A la misma casa?» y «🚚 Envío» también en
   Conversaciones, con una sola regla (`dcasa.envio.reglas`). Para las vendedoras, **apagado** (`envio_vendedoras`).
