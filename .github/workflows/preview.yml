@@ -75,7 +75,7 @@ jobs:
           python-version: "3.12"
       - name: S3 local en lugar de R2
         run: |
-          sudo apt-get update && sudo apt-get install -y --no-install-recommends stunnel4
+          sudo rm -f /etc/apt/sources.list.d/microsoft*.list && sudo apt-get update && sudo apt-get install -y --no-install-recommends stunnel4
           pip install "moto[server]>=5,<6" boto3
           .github/scripts/s3_local.sh "$RUNNER_TEMP/s3" 9100 dcasa-preview
 
