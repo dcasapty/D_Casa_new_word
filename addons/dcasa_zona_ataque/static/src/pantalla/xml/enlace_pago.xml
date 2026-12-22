@@ -31,7 +31,8 @@
                         <p t-if="state.error" class="o_dcj_error o_za_pago_error" role="alert" style="white-space: pre-line" t-esc="state.error"/>
 
                         <div t-if="state.enlace and !state.enlace.listo and !state.cargando" class="o_za_pago_faltan" role="alert">
-                            <p><strong>Todavía no sale el enlace.</strong> Le falta a la ficha del cliente:</p>
+                            <p t-if="state.enlace.completa_cliente"><strong>Falta esto.</strong> Mándale el enlace y el cliente lo completa antes de pagar, o complétalo tú:</p>
+                            <p t-else=""><strong>Todavía no sale el enlace.</strong> Le falta a la ficha del cliente:</p>
                             <ul>
                                 <li t-foreach="state.enlace.faltan" t-as="falta" t-key="falta_index" t-esc="falta"/>
                             </ul>
@@ -45,9 +46,14 @@
                                     <i class="fa fa-truck" aria-hidden="true"/> Se le lleva a domicilio
                                 </button>
                             </div>
-                            <p t-elif="!state.enlace.retiro" class="o_dcj_ayuda">La dirección exacta solo se pide si se le lleva a su casa: con «Retira en la tienda» no hace falta.</p>
+                            <p t-elif="!state.enlace.retiro and !state.enlace.completa_cliente" class="o_dcj_ayuda">La dirección exacta solo se pide si se le lleva a su casa: con «Retira en la tienda» no hace falta.</p>
                         </div>
-                        <div t-elif="state.enlace and state.enlace.enlace and !state.cargando" class="o_za_pago_listo" role="status">
+                        <!-- «El cliente puede completar sus datos» (2026-12-22): el enlace sale aunque falten. -->
+                        <div t-if="state.enlace and state.enlace.completa_cliente and state.enlace.enlace and !state.cargando" class="o_za_pago_listo o_za_pago_completa">
+                            <p t-if="state.enlace.avance and state.enlace.avance.texto" class="o_za_pago_avance" role="status" t-esc="state.enlace.avance.texto"/>
+                            <input type="text" class="o_dcj_input o_za_pago_url" readonly="readonly" t-att-value="state.enlace.enlace" aria-label="Enlace para que el cliente complete sus datos y pague" t-on-focus="(ev) => ev.target.select()"/>
+                        </div>
+                        <div t-if="state.enlace and state.enlace.listo and state.enlace.enlace and !state.cargando" class="o_za_pago_listo" role="status">
                             <p><i class="fa fa-check-circle" aria-hidden="true"/> Listo: con este enlace el cliente paga <strong t-esc="dolares(state.enlace.total)"/> en línea, sin crear cuenta.</p>
                             <input type="text" class="o_dcj_input o_za_pago_url" readonly="readonly" t-att-value="state.enlace.enlace" aria-label="Enlace de pago" t-on-focus="(ev) => ev.target.select()"/>
                         </div>
@@ -58,11 +64,25 @@
                             <li t-foreach="state.enlace.avisos" t-as="aviso" t-key="aviso_index" t-esc="aviso"/>
                         </ul>
                         <p t-if="state.confirmar" class="o_za_pago_faltan o_za_pago_confirmar" role="alert"><strong>Todavía no se lo mandé.</strong> <t t-esc="state.confirmar"/></p>
+                        <ZaCopiarDatos t-if="props.pedirTexto and state.enlace and !state.cargando" t-key="state.ordenId + '-' + (state.enlace.faltan || []).length + '-' + state.enlace.total + state.enlace.entrega"
+                                       pedir.bind="pedirTexto" ponerEnCaja.bind="ponerEnCaja" antes="true"/>
                         <p t-if="!state.enlace and !state.cargando and !state.error" class="o_dcj_ayuda">El cliente paga el total con tarjeta (o Yappy) sin crear cuenta. Hace falta su nombre y apellidos, cédula, correo, celular y, si se le lleva, la dirección exacta.</p>
                     </t>
                 </div>
                 <footer t-if="props.ordenes.length" class="o_dcj_hoja_pie">
-                    <t t-if="state.enlace and !state.enlace.listo">
+                    <t t-if="state.enlace and state.enlace.completa_cliente">
+                        <button type="button" class="btn btn-secondary o_dcj_boton o_za_pago_completar" t-att-disabled="state.cargando" t-on-click="completarDatos">
+                            <i class="fa fa-pencil" aria-hidden="true"/> Completar los datos
+                        </button>
+                        <span class="o_dcj_espaciador"/>
+                        <button t-if="state.enlace.enlace" type="button" class="btn btn-secondary o_dcj_boton o_za_pago_copiar" t-on-click="copiar">
+                            <i t-att-class="state.copiado ? 'fa fa-check' : 'fa fa-clipboard'" aria-hidden="true"/> <t t-esc="state.copiado ? 'Copiado' : 'Copiar enlace'"/>
+                        </button>
+                        <button type="button" class="btn btn-primary o_dcj_boton o_za_pago_enviar" t-att-disabled="!!state.ocupado or state.cargando or !props.puedeEscribir" t-on-click="enviar">
+                            <i t-att-class="state.ocupado === 'enviar' ? 'fa fa-circle-o-notch fa-spin' : 'fa fa-paper-plane'" aria-hidden="true"/> <t t-esc="state.confirmar ? 'Ya lo sé: enviarlo así' : 'Enviar enlace'"/>
+                        </button>
+                    </t>
+                    <t t-elif="state.enlace and !state.enlace.listo">
                         <button type="button" class="btn btn-secondary o_dcj_boton o_za_pago_revisar" t-att-disabled="state.cargando" t-on-click="() => this.pedir()">
                             <i class="fa fa-refresh" aria-hidden="true"/> Revisar otra vez
                         </button>

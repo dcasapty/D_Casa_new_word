@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- «El cliente puede completar sus datos» (2026-12-22, models/compra_cliente.py): apagado de fábrica; lo cambian solo
+         Gerencia y los administradores, como los demás ajustes de la Zona. -->
+    <record id="vista_za_ajustes_form_compra" model="ir.ui.view">
+        <field name="name">dcasa.za.ajustes.form.compra</field>
+        <field name="model">dcasa.za.ajustes</field>
+        <field name="inherit_id" ref="vista_za_ajustes_form_entrega"/>
+        <field name="arch" type="xml">
+            <xpath expr="//group[@name='enlace_pago_vendedoras']" position="after">
+                <group string="El cliente completa sus datos y paga" name="cliente_completa_datos">
+                    <field name="cliente_completa_datos"/>
+                    <div class="text-muted" colspan="2">Encendido, «🔗 Enlace de pago» sale aunque al cliente le falten datos: él
+                        lo abre sin crear cuenta, escribe lo que falta (nombre, cédula o pasaporte, correo), dice si retira
+                        en la tienda o marca su casa en el mapa, ve el total con su envío y paga. Lo que ya está guardado lo
+                        ve tapado y no lo puede cambiar; si algo está mal, te avisa. Una zona sin tarifa no se puede pagar
+                        hasta que una persona lo confirme. Las vendedoras lo usan solo si tienen encendido su enlace de pago.
+                        Apagado, todo queda como siempre.</div>
+                </group>
+            </xpath>
+        </field>
+    </record>
+
+    <!-- La cédula que ya era de otra ficha: a la vista del equipo en la venta hasta que la revisen. -->
+    <record id="view_order_form_compra_cedula" model="ir.ui.view">
+        <field name="name">sale.order.form.dcasa.compra.cedula</field>
+        <field name="model">sale.order</field>
+        <field name="inherit_id" ref="sale.view_order_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//sheet" position="before">
+                <div class="alert alert-warning mb-0" role="alert" invisible="not dcasa_compra_cedula">
+                    El cliente dio el documento <field name="dcasa_compra_cedula" class="fw-bold" readonly="1"/>, que ya está en
+                    la ficha de otro cliente. No se guardó en esta. Revisa si es la misma persona antes de facturar con él.
+                </div>
+            </xpath>
+        </field>
+    </record>
+
+    <!-- La página del pedido (donde se paga) enseña la dirección, el correo y el celular completos. Con un enlace que el
+         cliente pudo reenviar y sin sesión, no: ya los revisó, tapados, en su página. -->
+    <template id="pedido_sin_datos_del_cliente" inherit_id="sale.sale_order_portal_content" priority="99"
+              name="D'CASA: el pedido sin los datos del cliente">
+        <xpath expr="//div[@id='customer_info']" position="attributes">
+            <attribute name="t-if">not sale_order._dcasa_compra_oculta_datos()</attribute>
+        </xpath>
+        <xpath expr="//div[hasclass('o_dcasa_pedido_ubic_lista')]" position="attributes">
+            <attribute name="t-if">not sale_order._dcasa_compra_oculta_datos()</attribute>
+        </xpath>
+    </template>
+</odoo>

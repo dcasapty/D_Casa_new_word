@@ -128,3 +128,6 @@ from . import atribucion_propia, herramientas_za_ventas_propias
 # Validar pagos sin abrir la bandeja (2026-12-22, docs/WHATSAPP_INTERNO.md): por el WhatsApp interno y en el Inicio, con
 # el mismo camino del dinero que «Validar». Apagados de fábrica. Va al final: extiende el comprobante y los ajustes.
 from . import pago_cobro, pago_wa, pago_inicio
+# El cliente completa lo que falta de su pedido y paga con un solo enlace (2026-12-22, apagado de fábrica), y «Copiar
+# datos» / «Mandar al cliente». Van al final: extienden el enlace de pago, el envío y el enlace del mapa.
+from . import compra_cliente, datos_cliente

@@ -65,11 +65,15 @@ salida);
         # Validar pagos por el WhatsApp interno y en el Inicio (2026-12-22): apagados de fábrica.
         'data/ir_cron_pagos.xml',
         'views/pagos_views.xml',
+        # El cliente completa sus datos y paga con un solo enlace (2026-12-22): apagado de fábrica.
+        'views/compra_views.xml',
+        'views/compra_pagina.xml',
     ],
     'assets': {
         'web.assets_backend': [
             # La marca de la Zona en variables --za-* (antes que las pantallas: la de trabajo y la de Gerencia la leen).
             'dcasa_zona_ataque/static/src/comun/za_marca.scss',
+            'dcasa_zona_ataque/static/src/comun/copiar_datos.scss',
             # La bandeja de comprobantes de Caja (static/src/comprobantes): su noche sale de las variables --za-*.
             'dcasa_zona_ataque/static/src/comprobantes/scss/*.scss',
             # La pantalla de resultados de Gerencia (static/src/resultados).

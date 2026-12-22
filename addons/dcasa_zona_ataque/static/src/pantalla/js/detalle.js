@@ -34,6 +34,7 @@ import { ZaEtapaVenta } from "./etapa_venta";
 import { DcasaEtapaChip } from "@dcasa_conversaciones/js/etapa_venta";
 import { ZaCajaHerramientas, ZaPanelEnvio, ZaPanelFoto, cajaVacia } from "./caja_herramientas";
 import { ZaDialogoCotizacion } from "./cotizacion";
+import { ZaCopiarDatos } from "./copiar_datos";
 import { ZaEnlaceDePago } from "./enlace_pago";
 import { ZaSeparadorLado, estiloDelLado, fichaRecordada, recordarFicha, usarAnchoDelLado } from "./separador";
 import { TONOS } from "./tres_versiones";
@@ -246,7 +247,7 @@ export class ZaDetalle extends Component {
     static template = "dcasa_zona_ataque.Detalle";
     static components = {
         ZaMensaje, ZaFormularioComprobante, ZaPlantillaOficial, ZaCajaHerramientas, ZaPanelEnvio, ZaPanelFoto,
-        ZaDesenlace, ZaEtapaVenta, DcasaEtapaChip, ZaSeparadorLado, VisorImagenes, ZaDialogoCotizacion, ZaEnlaceDePago,
+        ZaDesenlace, ZaEtapaVenta, DcasaEtapaChip, ZaSeparadorLado, VisorImagenes, ZaDialogoCotizacion, ZaEnlaceDePago, ZaCopiarDatos,
     };
     static props = { casoId: Number, estrecha: { type: Boolean, optional: true }, alCerrar: Function };
 
@@ -1218,6 +1219,20 @@ export class ZaDetalle extends Component {
         this.state.ficha = false;
         if (!this.props.estrecha) {
             recordarFicha(false);
+        }
+    }
+
+    /** «Copiar datos» (copiar_datos.js): el texto lo arma el servidor; sin cotización elegida, la más reciente. */
+    pedirDatos(ordenId = null) {
+        return this.orm.call(MODELO, "za_datos_para_confirmar", [this.props.casoId], ordenId ? { orden_id: ordenId } : {});
+    }
+
+    /** «Mandar al cliente»: queda en la caja para revisarlo y enviarlo; lo que ya estaba escrito no se pierde. */
+    ponerDatosEnCaja(texto) {
+        const antes = (this.state.texto || "").trim();
+        this.ponerTexto(antes && antes !== texto ? `${antes}\n\n${texto}` : texto);
+        if (this.props.estrecha) {
+            this.state.ficha = false;   // en el celular la ficha tapa el chat
         }
     }
 

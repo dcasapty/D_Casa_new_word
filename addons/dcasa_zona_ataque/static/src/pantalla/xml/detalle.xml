@@ -521,7 +521,8 @@
                 <VisorImagenes t-if="visor.visor" almacen="visor"/>
                 <ZaDialogoCotizacion t-if="state.herramienta === 'cotizacion'" almacen="almacenDeCotizacion"/>
                 <ZaEnlaceDePago t-if="state.herramienta === 'pago'" casoId="props.casoId" ordenes="ordenesParaPago" puedeEscribir="puedeEscribir"
-                                cerrar.bind="cerrarHerramienta" alEnviar.bind="alEnviarDesdeHerramienta" alCambiar.bind="alCambiarElCaso"/>
+                                cerrar.bind="cerrarHerramienta" alEnviar.bind="alEnviarDesdeHerramienta" alCambiar.bind="alCambiarElCaso"
+                                pedirTexto.bind="pedirDatos" ponerEnCaja.bind="ponerDatosEnCaja"/>
             </div>
         </article>
     </t>
@@ -551,6 +552,7 @@
                     </p>
                 </div>
             </div>
+            <ZaCopiarDatos t-if="tarjeta.cliente and tarjeta.cliente.id" pedir.bind="pedirDatos" ponerEnCaja="puedeEscribir ? ponerDatosEnCaja.bind(this) : undefined"/>
             <button t-if="tarjeta.cliente and tarjeta.cliente.id" type="button" class="o_za_btn o_za_abrir_contacto" t-on-click="abrirContacto">Abrir el contacto</button>
         </section>
 

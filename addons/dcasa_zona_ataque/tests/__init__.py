@@ -130,3 +130,5 @@ from . import test_lista_y_leido
 from . import test_lista_y_ficha_navegador
 from . import test_pago_wa, test_pago_inicio, test_pago_inicio_navegador
 from . import test_solo_interno_caminos
+from . import test_compra_cliente
+from . import test_compra_cliente_navegador

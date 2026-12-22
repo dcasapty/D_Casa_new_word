@@ -112,6 +112,12 @@ class UbicacionEnlace(models.Model):
             base = dominio.rstrip('/')
         return f'{base}{RUTA}{token}'
 
+    def _url_de_vuelta(self):
+        """A dónde lleva «Volver a mi pedido» si vino de la página del pedido. PUNTO DE EXTENSIÓN: la Zona vuelve a la
+        página donde el cliente completa su compra."""
+        self.ensure_one()
+        return self.sudo().orden_id.get_portal_url()
+
     @api.model
     def _del_secreto(self, token):
         """El enlace de ese secreto (vigente, usado o vencido) o un registro vacío. Busca por la huella."""

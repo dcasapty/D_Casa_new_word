@@ -4,7 +4,8 @@
     <t t-name="dcasa_zona_ataque.EnlacePagoChat">
         <div class="o_dcj_pago_chat">
             <ZaEnlaceDePago ordenes="ordenes" puedeEscribir="true" llamar.bind="llamar"
-                            cerrar.bind="cerrar" alEnviar.bind="alEnviar" alCambiar.bind="alCambiar"/>
+                            cerrar.bind="cerrar" alEnviar.bind="alEnviar" alCambiar.bind="alCambiar"
+                            pedirTexto.bind="pedirTexto" ponerEnCaja.bind="ponerEnCaja"/>
         </div>
     </t>
 
@@ -15,6 +16,13 @@
                     aria-label="Enlace de pago" t-att-disabled="esNota" t-on-click="abrirEnlaceDePago">
                 <i class="fa fa-link" aria-hidden="true"/><span class="o_dcj_solo_lector">Enlace de pago</span>
             </button>
+        </xpath>
+    </t>
+
+    <t t-inherit="dcasa_conversaciones.Ficha" t-inherit-mode="extension">
+        <xpath expr="//button[@t-on-click='abrirContacto']" position="before">
+            <ZaCopiarDatos t-if="f.cliente.id and f.enlace_pago and f.enlace_pago.activo" t-key="'datos-' + almacen.seleccionadaId"
+                           pedir.bind="pedirDatos" ponerEnCaja.bind="ponerDatosEnCaja"/>
         </xpath>
     </t>
 

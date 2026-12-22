@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <!-- «Copiar datos» · «Mandar al cliente» (js/copiar_datos.js): en la ventana del enlace de pago y en la ficha del
+         cliente, en la Zona y en Conversaciones. -->
+    <t t-name="dcasa_zona_ataque.CopiarDatos">
+        <div class="o_za_copiar_datos">
+            <!-- En la ventana del enlace hay otro «Enviar»: se dice que esto es para confirmar los datos. -->
+            <p t-if="props.antes" class="o_za_copiar_datos_para">Para que el cliente confirme sus datos y su pedido:</p>
+            <div class="o_za_copiar_datos_fila">
+                <button type="button" class="btn btn-secondary o_za_copiar_datos_boton" title="Copiar los datos del cliente y su pedido, para que los confirme"
+                        t-att-disabled="!!state.ocupado" t-on-click="() => this.hacer('copiar')">
+                    <i t-att-class="state.copiado ? 'fa fa-check' : 'fa fa-clipboard'" aria-hidden="true"/> <span aria-live="polite" t-esc="state.copiado ? 'Copiado' : 'Copiar datos'"/>
+                </button>
+                <button t-if="props.ponerEnCaja" type="button" class="btn btn-secondary o_za_mandar_datos" title="Dejarlos escritos en el chat para revisarlos y enviarlos"
+                        t-att-disabled="!!state.ocupado" t-on-click="() => this.hacer('poner')">
+                    <i class="fa fa-commenting-o" aria-hidden="true"/> Mandar al cliente
+                </button>
+            </div>
+            <p t-if="state.error" class="o_za_copiar_datos_error" role="alert" t-esc="state.error"/>
+            <label t-if="state.texto" class="o_za_copiar_datos_a_mano">
+                <span>No se pudo copiar solo. Selecciónalo y cópialo:</span>
+                <textarea t-ref="area" rows="8" readonly="readonly" t-att-value="state.texto"/>
+            </label>
+        </div>
+    </t>
+</templates>

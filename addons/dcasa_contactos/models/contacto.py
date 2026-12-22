@@ -133,9 +133,11 @@ class ResPartner(models.Model):
         if vals.get('email'):
             escrito = vals['email']
             codigo, sugerencia = B.problema_del_correo(escrito)
-            if codigo:
+            # «El correo está bien escrito así»: un dominio raro pero de verdad, confirmado (identificacion_ficha.py).
+            raro = codigo == 'dedo' and vals.get('dcasa_correo_revisado')
+            if codigo and not raro:
                 raise ValidationError(B.mensaje_del_correo(self.env, escrito, codigo, sugerencia))
-            limpio = B.correo_limpio(escrito)
+            limpio = escrito.strip().lower() if raro else B.correo_limpio(escrito)
             if limpio in self._dcasa_correos_del_equipo(excepto=self):
                 raise ValidationError(B.mensaje_del_correo(self.env, escrito, 'equipo'))
             vals['email'] = limpio
@@ -251,7 +253,7 @@ class ResPartner(models.Model):
                 (self.supplier_rank > 0 and not self.customer_rank):
             return None
         origen = self._origin
-        if self.email and self.email != origen.email:
+        if self.email and self.email != origen.email and not self.dcasa_correo_revisado:
             codigo, sugerencia = B.problema_del_correo(self.email)
             if codigo:
                 return B.mensaje_del_correo(self.env, self.email, codigo, sugerencia)
@@ -293,13 +295,13 @@ class ResPartner(models.Model):
         for partner in cadena:
             if not partner.email:
                 continue
-            codigo, sugerencia = B.problema_del_correo(partner.email)
+            codigo, sugerencia = partner._dcasa_problema_del_correo()
             if not codigo and B.correo_limpio(partner.email) in equipo:
                 codigo, sugerencia = 'equipo', None
             if codigo:
                 datos['malos'].setdefault('correo', (partner.email, codigo, sugerencia))
                 continue
-            datos['correo'] = B.correo_limpio(partner.email)
+            datos['correo'] = B.correo_limpio(partner.email) or partner.email.strip().lower()
             break
         comercial = documento.commercial_partner_id
         for telefono in (documento.phone, comercial.phone, comercial.dcasa_celular):
