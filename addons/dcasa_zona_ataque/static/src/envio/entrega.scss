@@ -154,3 +154,29 @@
     }
     .o_dce .o_dce_boton, .o_dcu .o_dce_boton { min-height: 44px; }
 }
+
+// Laptop con zoom o ventana baja: la pregunta y las cuatro formas en UNA línea, para que los mensajes conserven más de la
+// mitad del alto (test_zona20_navegador). Los avisos, si los hay, van debajo.
+@media (min-width: 768px) and (max-height: 620px) {
+    .o_dce.o_sin_decir {
+        flex-flow: row wrap;
+        align-items: center;
+        gap: 2px 10px;
+        padding: 3px 12px;
+        > * { flex: 1 1 100%; }
+        > .o_dce_linea { flex: none; flex-flow: column nowrap; align-items: flex-start; gap: 0; line-height: 1.25; }
+        > .o_dce_opciones { flex: 1 1 210px; gap: 4px; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+        .o_dce_titulo { flex: none; white-space: nowrap; }
+        .o_dce_total { font-size: .78rem; }
+        .o_dce_opcion {
+            justify-content: center;
+            min-height: 36px;
+            padding: 2px 1px;
+            font-size: .72rem;
+            line-height: 1.15;
+            text-align: center;
+            > .fa:not(.fa-spin) { display: none; }
+            small { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+        }
+    }
+}

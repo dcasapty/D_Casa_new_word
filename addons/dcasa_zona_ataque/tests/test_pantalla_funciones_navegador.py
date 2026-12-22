@@ -307,7 +307,8 @@ class TestCerrarVentaEnElNavegador(FuncionesCase):
             await esperar(() => aqui('.o_za_msg', 'pagarlo directo en nuestro sitio'), 'el enlace de pago en el chat');
             await clic('.o_za_cv_pago[data-forma=tarjeta]');
             await esperar(() => document.querySelector('.o_za_cv_pago[data-forma=tarjeta]').disabled, 'que la tarjeta se apague');
-            const motivo = texto(document.querySelector('.o_za_cv_no_disponibles'));
+            // (el botón también se apaga mientras el servidor contesta: el motivo sale después)
+            const motivo = texto(await esperar(() => document.querySelector('.o_za_cv_no_disponibles'), 'el motivo'));
             if (!motivo.includes('no está habilitado todavía')) { throw new Error('Falta el motivo: ' + motivo); }
             if (/transferencia/i.test(motivo)) { throw new Error('El motivo ya no manda a transferir: ' + motivo); }
             if (document.querySelector('.o_za_cv_pago[data-forma=web]').disabled) { throw new Error('Una forma que sí sale no se apaga'); }
@@ -328,6 +329,32 @@ class TestCerrarVentaEnElNavegador(FuncionesCase):
             sinErrores();
         """, timeout=240)
         self.assertTrue(any(factura.name in e['texto'] or 'actura' in e['texto'] for e in self.envios_al_worker()))
+
+    def test_una_zona_sin_tarifa_avisa_en_la_pantalla_antes_de_decir_como_pagar(self):
+        caso = self.caso_con_chat('Gina Sin Tarifa')
+        caso.partner_id.sudo().write({'vat': '8-111-2222', 'street': 'Calle 1, Barriada El Prado',
+                                      'street2': 'Casa 3', 'city': 'La Chorrera'})
+        self.cotizada(caso)
+        reglas = type(self.env['dcasa.enlace.pago'])
+        with patch.object(reglas, '_aviso_sin_tarifa', lambda self_, orden: 'Este envío se cotiza aparte.'):
+            self.js("""
+                await abrirCierre('Gina Sin Tarifa');
+                await clic('.o_za_cv_pago[data-forma=web]');
+                const aviso = await esperar(() => document.querySelector('.o_za_cv_sin_tarifa'), 'el aviso');
+                if (!texto(aviso).includes('se cotiza aparte')) { throw new Error('Aviso: ' + texto(aviso)); }
+                if (document.querySelector('.o_za_cv_exito')) { throw new Error('No debía decir que salió'); }
+                await clic('.o_za_cv_no_mandar');
+                if (document.querySelector('.o_za_cv_sin_tarifa')) { throw new Error('No se fue el aviso'); }
+                sinErrores();
+            """, timeout=240)
+            self.assertFalse([e for e in self.envios_al_worker() if 'pagarlo directo' in e['texto']], 'no salió nada')
+            self.js("""
+                await abrirCierre('Gina Sin Tarifa');
+                await clic('.o_za_cv_pago[data-forma=web]');
+                await clic('.o_za_cv_mandar_asi');
+                await esperar(() => aqui('.o_za_msg', 'pagarlo directo en nuestro sitio'), 'ya leído, sí sale');
+                sinErrores();
+            """, timeout=240)
 
     def test_el_comprobante_se_manda_a_caja_con_el_pedido_y_su_estado_se_ve_sin_la_imagen(self):
         caso = self.caso_con_chat('Hilda Comprobante')

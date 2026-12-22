@@ -27,7 +27,7 @@ const [base, sid, ruta, salida, tema, ancho, pasos] = process.argv.slice(2);
 (async () => {
     const navegador = await chromium.launch({ executablePath: process.env.PW_CHROMIUM || undefined });
     const w = Number(ancho);
-    const ctx = await navegador.newContext({ viewport: { width: w, height: w < 600 ? 844 : 900 }, deviceScaleFactor: 2 });
+    const ctx = await navegador.newContext({ viewport: { width: w, height: w < 600 ? 844 : w < 1000 ? 512 : 900 }, deviceScaleFactor: 2 });
     await ctx.addCookies([{ name: 'session_id', value: sid, url: base }, { name: 'color_scheme', value: tema, url: base }]);
     const pagina = await ctx.newPage();
     await pagina.goto(base + ruta, { waitUntil: 'domcontentloaded', timeout: 120000 });
@@ -257,6 +257,7 @@ class TestCapturasDelEnvioEnLaZona(CapturasMixin, EnvioUbicacionNavegadorCase):
         self.Caso.with_user(self.persona).za_pedir_ubicacion(espera.id, orden.id)
         abrir = [['.o_za_tarjeta', 'Nayeli'], ['ver', '.o_dce'], ['ver', '.o_dcu']]
         self.capturar(PERSONA, ruta, 'envio_zona_esperando.png', 'light', 1440, abrir)
+        self.capturar(PERSONA, ruta, 'envio_zona_laptop_con_zoom.png', 'light', 911, [['.o_za_tarjeta', None], ['ver', '.o_dce']])
         self.env['dcasa.envio.tarjeta'].sudo().search([('orden_id', '=', orden.id)]).enlace_id._confirmar(
             *CERCA, 'pin', referencia='Casa 12, portón negro')
         self.el_cliente_contesta(espera, 'Listo, ya marqué mi casa')

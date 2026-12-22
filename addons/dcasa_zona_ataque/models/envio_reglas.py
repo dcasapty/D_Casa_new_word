@@ -192,7 +192,7 @@ class EnvioReglas(models.AbstractModel):
             # sumaría.
             orden.order_line.filtered(lambda lin: lin._dcasa_es_envio()).unlink()
             orden.carrier_id = False
-        elif self.env['dcasa.za.caso']._za_es_retiro(orden):
+        elif self.env['dcasa.enlace.pago']._entrega(orden) == 'retiro':
             orden.carrier_id = False   # ahora va a domicilio: el envío de abajo lo dice
 
     @api.private
@@ -354,7 +354,7 @@ class EnvioReglas(models.AbstractModel):
     def _opcion(self, orden):
         """``domicilio``, ``ferguson``, ``uno_express``, ``retiro`` o ``''`` (nadie lo ha dicho)."""
         orden = orden.sudo()
-        if self.env['dcasa.za.caso']._za_es_retiro(orden):
+        if self.env['dcasa.enlace.pago']._entrega(orden) == 'retiro':
             return 'retiro'
         return orden._dcasa_entrega_opcion() or ('domicilio' if orden.dcasa_za_a_domicilio else '')
 

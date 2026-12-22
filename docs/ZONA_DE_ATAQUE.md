@@ -2129,6 +2129,7 @@ cada una revisa sus permisos y llama a lo mismo.
 * **«🚚 ¿Cómo se entrega?»** arriba del chat mientras haya una cotización abierta sin decidir: A domicilio, Sucursal de
   Ferguson, Uno Express o Retira en la tienda. Cambiarlo pone el total al día. Si ya se había mandado, dice «El total cambió»
   y ofrece **Mandarla otra vez** (`sale.order.dcasa_envio_total_enviado`).
+  En el celular y en una laptop con zoom la barra se encoge a dos líneas o una: el chat conserva su alto.
 * **¿A la misma casa?** si el cliente tiene una dirección confirmada de una compra anterior.
 * **Lo que no se toca:** una venta confirmada, pagada, cerrada, con un pago en curso o con un comprobante por revisar en Caja.
   Se bloquea la fila antes de escribir: dos toques no suman dos veces.

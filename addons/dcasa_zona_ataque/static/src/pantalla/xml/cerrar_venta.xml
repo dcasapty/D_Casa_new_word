@@ -224,6 +224,14 @@
                         <i t-att-class="state.ocupado === 'pago:' + f.clave ? 'fa fa-circle-o-notch fa-spin' : 'fa ' + f.icono" aria-hidden="true"/> <t t-esc="f.nombre"/>
                     </button>
                 </div>
+                <div t-if="state.pagoPorConfirmar" class="o_za_confirmar_aqui o_za_cv_sin_tarifa" role="alertdialog" aria-label="El envío no va en el total">
+                    <p t-esc="state.pagoPorConfirmar.texto"/>
+                    <div class="o_za_confirmar_botones">
+                        <button type="button" class="o_za_btn o_za_primario o_za_cv_mandar_asi" t-att-disabled="!!state.ocupado"
+                                t-on-click="() => this.enviarPago(state.pagoPorConfirmar.forma, state.pagoPorConfirmar.orden)">Mandarlo así</button>
+                        <button type="button" class="o_za_btn o_za_cv_no_mandar" t-att-disabled="!!state.ocupado" t-on-click="() => { state.pagoPorConfirmar = null; }">No mandar</button>
+                    </div>
+                </div>
                 <ul t-if="formasSinHabilitar.length" class="o_za_cv_no_disponibles">
                     <li t-foreach="formasSinHabilitar" t-as="n" t-key="n.clave"><strong t-esc="n.nombre"/>: <t t-esc="n.motivo"/></li>
                 </ul>
