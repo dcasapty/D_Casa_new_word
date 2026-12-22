@@ -6,6 +6,7 @@ cliente sin nadie que lo siga, así que Juan sigue como antes MIENTRAS la Zona n
 pregunta, solo con lo que Odoo ya sabe (sin llamar al puente en cada conversación):
 
 * el WhatsApp de seguimiento (el QR) está apagado: la Zona no puede escribirle a nadie;
+* el QR es «Solo interno» (docs/WHATSAPP_INTERNO.md): por ahí ya no se le escribe a ningún cliente;
 * el botón rojo está puesto (la Zona está en pausa, a mano o porque WhatsApp bloqueó el número);
 * WhatsApp bloqueó o limitó el número (``bloqueo_desde``);
 * el QR lleva desconectado (``qr_caido_desde``: lo anota el vigilante de la conexión, cada minuto);
@@ -21,7 +22,7 @@ class JuanAjustesZona(models.Model):
     def _zona_atiende_los_seguimientos(self):
         """¿La Zona puede dar seguimiento ahora? Si no, Juan lo sigue dando (ver el módulo)."""
         self.ensure_one()
-        if not self.qr_seguimiento_activo or self.qr_caido_desde:
+        if not self.qr_seguimiento_activo or self.qr_caido_desde or self.sudo().qr_solo_interno:
             return False
         za = self.env['dcasa.za.ajustes'].obtener()
         if za.pausada or za.bloqueo_desde:

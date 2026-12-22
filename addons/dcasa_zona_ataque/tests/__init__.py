@@ -119,3 +119,5 @@ from . import test_entradas_por_mes
 
 from . import test_persona_unica
 from . import test_enlace_pago_vendedoras
+from . import test_pago_wa, test_pago_inicio
+from . import test_solo_interno_caminos

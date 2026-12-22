@@ -84,3 +84,4 @@ from . import test_ritmo_qr
 from . import test_desenlace
 from . import test_etapa_venta
 from . import test_etapa_venta_navegador
+from . import test_wa_interno

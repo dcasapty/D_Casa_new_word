@@ -9,6 +9,7 @@
 * ``POST /escribiendo``        — el asistente empezó (o terminó) de preparar una respuesta: la pantalla lo muestra.
 * ``POST /foto-perfil``        — la foto de perfil de quien escribe (base64), para el avatar de la pantalla.
 * ``POST /eventos``            — palomitas (enviado, entregado, leído, no llegó) y reacciones del cliente, en tandas.
+* ``POST /interno``            — un trabajador escribió por el QR (docs/WHATSAPP_INTERNO.md): lo atiende Odoo, no Juan.
 * ``POST /comentario``         — un comentario de Instagram o Facebook que Juan atendió: el aviso en el hilo y, si es
   una queja, Telegram a Gerencia (idempotente por red e id del comentario; ver ``models/comentario.py``).
 
@@ -356,6 +357,9 @@ class JuanAPI(http.Controller):
             'reenviado': _reenviado(cuerpo.get('reenviado')) if direccion == 'entrante' else None,
             'partes': _partes(cuerpo.get('partes')) if direccion == 'saliente' else None,
         }
+        interno = self._si_es_interno(entorno, datos)
+        if interno:
+            return _respuesta(interno)
         conversacion, mensaje, _creado = entorno['dcasa.conversacion']._registrar_mensaje(datos)
         # Todo lo de ``_estado_para_worker`` (estado, pausa, horario, nota y lo que agreguen otros módulos, como la
         # campaña de correo por la que llegó el cliente: ``campana_correo`` de dcasa_camila).
@@ -372,6 +376,54 @@ class JuanAPI(http.Controller):
                 respuesta['cita'] = {'id_canal': datos['cita']['id_canal'], 'autor': cita['autor'],
                                      'texto': cita['texto']}
         return _respuesta(respuesta)
+
+    # ------------------------------------------------------------------
+    # POST /interno (el WhatsApp interno)
+    # ------------------------------------------------------------------
+
+    @staticmethod
+    def _calla_juan(entorno):
+        """Lo que se le contesta a Juan de un número de un trabajador: aquí no hay conversación y no le toca a él."""
+        ajustes = entorno['dcasa.juan.ajustes'].obtener()
+        return {'ok': True, 'interno': True, 'conversacion_id': None, 'partner_id': None, 'bot_activo': False,
+                'estado': 'humano', 'pausada_hasta': None, 'nota_para_el_bot': None,
+                'dentro_de_horario': H.dentro_de_horario(fields.Datetime.now(), ajustes.horario())}
+
+    def _si_es_interno(self, entorno, datos):
+        """Segunda puerta: Juan guarda su configuración un minuto y puede no saber todavía que ese número es de un
+        trabajador. Aquí tampoco abre un chat."""
+        if datos['canal'] != 'whatsapp_qr':
+            return None
+        resultado = entorno['dcasa.wa.interno'].sudo()._recibir({
+            'id_externo': datos['id_externo'], 'id_mensaje': datos['id_mensaje'], 'texto': datos.get('texto'),
+            'tipo': 'archivo' if datos.get('adjuntos') else 'texto', 'propio': datos['direccion'] != 'entrante',
+            'reenviado': bool(datos.get('reenviado')), 'ts': datos['ts']})
+        return self._calla_juan(entorno) if resultado['interno'] else None
+
+    @http.route(f'{RAIZ}/interno', type='http', auth='none', methods=['POST'], csrf=False, save_session=False,
+                readonly=False)
+    def interno(self, **_kw):
+        return self._servir(self._interno)
+
+    def _interno(self, entorno):
+        """Un mensaje del QR de un número del directorio. ``interno: false`` = ya no es de un trabajador: Juan sigue con
+        él como siempre. Un choque entre dos entregas a la vez lo repite Odoo (``_servir``)."""
+        cuerpo = self._cuerpo()
+        id_mensaje = cuerpo.get('id_mensaje')
+        if not isinstance(id_mensaje, str) or not RE_ID_MENSAJE.match(id_mensaje):
+            raise _Error(400, '«id_mensaje» es obligatorio.')
+        if cuerpo.get('tipo') not in ('texto', 'archivo') or not isinstance(cuerpo.get('propio'), bool):
+            raise _Error(400, '«tipo» es «texto» o «archivo» y «propio», verdadero o falso.')
+        texto = _texto_opcional(cuerpo.get('texto'), MAX_TEXTO, 'texto')
+        try:
+            ts = H.de_iso(cuerpo.get('ts'))
+        except (ValueError, TypeError, AttributeError):
+            raise _Error(400, '«ts» debe ser una fecha ISO 8601.') from None
+        resultado = entorno['dcasa.wa.interno'].sudo()._recibir({
+            'id_externo': _id_externo(cuerpo.get('id_externo'), 'whatsapp_qr'), 'id_mensaje': id_mensaje,
+            'texto': RE_NO_GUARDABLE.sub('', texto or ''), 'tipo': cuerpo['tipo'], 'propio': cuerpo['propio'],
+            'reenviado': bool(cuerpo.get('reenviado')), 'ts': ts})
+        return _respuesta({'ok': True, **resultado})
 
     # ------------------------------------------------------------------
     # POST /eventos (palomitas y reacciones: no son mensajes)
@@ -469,6 +521,9 @@ class JuanAPI(http.Controller):
     def _estado(self, entorno, canal, id_externo):
         canal = _canal(canal)
         id_externo = _id_externo(id_externo, canal)
+        Interno = entorno['dcasa.wa.interno']
+        if canal == 'whatsapp_qr' and Interno._encendido() and Interno._de_numero(id_externo):
+            return _respuesta(self._calla_juan(entorno))
         Conversacion = entorno['dcasa.conversacion'].sudo()
         conversacion = Conversacion.search([('canal', '=', canal), ('id_externo', '=', id_externo)], limit=1)
         if conversacion:

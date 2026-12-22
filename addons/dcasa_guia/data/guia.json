@@ -4974,6 +4974,47 @@
    ]
   },
   {
+   "id": "pagos-por-validar",
+   "categoria": "facturar",
+   "grupo": "Cobrar",
+   "titulo": "Validar los pagos desde el Inicio o por WhatsApp",
+   "logras": "Los comprobantes que esperan salen en tu Inicio, en «Pagos por validar», con la foto y el monto. «Sí entró» registra el pago completo y, si hace falta, confirma la venta y la factura. «No entró» lo rechaza con su motivo y le avisa a quien lo mandó. Si te toca validar por WhatsApp, te llega la foto y contestas 1 si entró o 2 si no entró.",
+   "destino": {
+    "menu": "dcasa_zona_ataque.menu_za_comprobantes"
+   },
+   "nota": "Viene apagado: Gerencia lo enciende en los Ajustes de la Zona de Ataque, en «Pagos por validar». Quien mandó el comprobante no lo puede validar. Si el cliente pagó solo una parte, o hay que deshacer un pago, se hace en Odoo y no por WhatsApp.",
+   "palabras": [
+    "comprobante",
+    "yappy",
+    "validar pago",
+    "pagos por validar",
+    "si entro",
+    "no entro",
+    "whatsapp",
+    "caja"
+   ]
+  },
+  {
+   "id": "whatsapp-interno",
+   "categoria": "administrar",
+   "grupo": "Accesos",
+   "titulo": "Decir quién del equipo recibe avisos por WhatsApp",
+   "logras": "En Conversaciones › Configuración › WhatsApp interno anotas a cada persona con su WhatsApp y marcas si «Valida pagos». La primera de la lista recibe los pagos; la siguiente es su suplente, por si no contesta.",
+   "destino": {
+    "menu": "dcasa_conversaciones.menu_wa_interno"
+   },
+   "nota": "Con ese número la persona registra pagos: revísalo dos veces y apágalo si cambia de teléfono o deja de trabajar aquí. No sale nada hasta que enciendas «WhatsApp interno» en Ajustes de Juan. Ahí también está «Solo interno»: encendido, por el número del QR ya no se le escribe a ningún cliente.",
+   "palabras": [
+    "whatsapp interno",
+    "qr",
+    "numero del trabajador",
+    "suplente",
+    "solo interno",
+    "avisos al equipo",
+    "valida pagos"
+   ]
+  },
+  {
    "id": "zona-ataque-cliente-propio",
    "categoria": "vender",
    "grupo": "Hoy",

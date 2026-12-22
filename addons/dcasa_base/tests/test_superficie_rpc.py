@@ -1185,6 +1185,13 @@ LISTA_BLANCA = {
     ('dcasa_conversaciones', 'dcasa.juan.ajustes', 'write'):
         OVERRIDE + ' Si cambia el horario, solo anota «renovar la tienda» para el borde (models/horario_sitio.py); '
                    'sin sudo().',
+    # El WhatsApp interno (2026-12-22, docs/WHATSAPP_INTERNO.md): con el directorio se decide quién valida pagos.
+    ('dcasa_conversaciones', 'dcasa.wa.interno', 'create'):
+        OVERRIDE + ' Solo NIEGA: exige Gerencia o administrador y nunca un agente de IA; sin sudo().',
+    ('dcasa_conversaciones', 'dcasa.wa.interno', 'write'):
+        OVERRIDE + ' Solo NIEGA: exige Gerencia o administrador y nunca un agente de IA; sin sudo().',
+    ('dcasa_conversaciones', 'dcasa.wa.interno', 'unlink'):
+        OVERRIDE + ' Solo NIEGA: exige Gerencia o administrador y nunca un agente de IA; sin sudo().',
     ('dcasa_conversaciones', 'dcasa.juan.ajustes', 'action_abrir'):
         ACCION_VENTANA + ' Comprueba check_access("read") antes.',
     ('dcasa_conversaciones', 'dcasa.juan.ajustes', 'action_cargar_ejemplos'):
@@ -1471,6 +1478,18 @@ LISTA_BLANCA = {
     ('dcasa_zona_ataque', 'dcasa.za.comprobante', 'action_rechazar'):
         'Exige Caja (no un agente) en el servidor y solo devuelve la acción que abre el asistente; no escribe.',
     ('dcasa_zona_ataque', 'dcasa.za.comprobante', 'action_ver_pedido'): ACCION_VENTANA,
+    ('dcasa_zona_ataque', 'dcasa.za.comprobante', 'inicio_pagos'):
+        'Tarjeta «Pagos por validar» del Inicio: con su interruptor apagado, o si quien mira no es Caja (o es un '
+        'agente), devuelve None; nunca la imagen ni el texto del cliente.',
+    ('dcasa_zona_ataque', 'dcasa.za.comprobante', 'inicio_si_entro'):
+        'Exige el interruptor, Caja (no un agente) y no haberlo mandado uno mismo; bloquea la fila y registra el pago '
+        'con «Pagar» COMO EL USUARIO, sin sudo.',
+    ('dcasa_zona_ataque', 'dcasa.za.comprobante', 'inicio_no_entro'):
+        'Exige el interruptor, Caja (no un agente) y no haberlo mandado uno mismo; el sudo solo escribe el estado y el '
+        'motivo.',
+    ('dcasa_zona_ataque', 'dcasa.juan.ajustes', 'write'):
+        OVERRIDE + ' Al apagar «WhatsApp interno» cierra las preguntas de pago abiertas; no cambia quién puede '
+                   'escribir los ajustes.',
     ('dcasa_zona_ataque', 'dcasa.za.comprobante.validar', 'default_get'):
         OVERRIDE + ' Exige Caja y un comprobante por validar antes de ofrecer nada.',
     ('dcasa_zona_ataque', 'dcasa.za.comprobante.validar', 'action_confirmar'):

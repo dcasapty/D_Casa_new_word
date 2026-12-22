@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Cada minuto (y en cuanto se manda un comprobante o alguien contesta): cierra lo que ya se pagó por otro lado y,
+         con «Validar pagos por WhatsApp», pregunta, recuerda y pasa al suplente en horario laboral. Con los dos
+         interruptores apagados (de fábrica) no hace nada. -->
+    <record id="ir_cron_za_pagos" model="ir.cron">
+        <field name="name">Zona de Ataque: pagos por validar (WhatsApp interno e Inicio)</field>
+        <field name="model_id" ref="model_dcasa_za_pago_pregunta"/>
+        <field name="state">code</field>
+        <field name="code">model._cron_pagos()</field>
+        <field name="interval_number">1</field>
+        <field name="interval_type">minutes</field>
+        <field name="active" eval="True"/>
+    </record>
+</odoo>

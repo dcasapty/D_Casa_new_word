@@ -1,5 +1,8 @@
 # WhatsApp de seguimiento (número del QR)
 
+> **2026-12-22:** la dueña decidió que este número pase a ser interno, solo para trabajadores. El interruptor
+> («Solo interno») viene apagado: mientras tanto, todo lo de aquí sigue igual. Ver [WHATSAPP_INTERNO.md](WHATSAPP_INTERNO.md).
+
 Decisión de la dueña, 2026-12-02. Código: `addons/dcasa_conversaciones/models/seguimiento_qr.py`,
 `addons/dcasa_conversaciones/wizard/whatsapp_envio.py`, Sofía (`addons/dcasa_sofia`) y Juan (`juan/src/rutas.ts`,
 `juan/src/dcasa/prompt.ts`).

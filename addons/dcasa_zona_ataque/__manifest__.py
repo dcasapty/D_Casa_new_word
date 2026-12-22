@@ -62,6 +62,9 @@ salida);
         'views/ajustes_fuera_de_cola_views.xml',
         # Varias cuentas, UNA persona (2026-12-20): «Cuentas de cada persona» y «Es una cuenta de…».
         'views/ajustes_cuentas_views.xml',
+        # Validar pagos por el WhatsApp interno y en el Inicio (2026-12-22): apagados de fábrica.
+        'data/ir_cron_pagos.xml',
+        'views/pagos_views.xml',
     ],
     'assets': {
         'web.assets_backend': [

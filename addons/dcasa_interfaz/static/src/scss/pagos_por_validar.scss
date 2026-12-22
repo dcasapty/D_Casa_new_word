@@ -1,0 +1,67 @@
+// «Pagos por validar» del Inicio. Cabecera de los paneles de siempre (azul con el número en amarillo); lo demás, plano y
+// con las variables `--dc-*`, que de noche ya son los grises de Odoo.
+.o_dcasa_pagos {
+    margin-bottom: 20px;
+
+    .o_dcasa_pago {
+        display: grid;
+        grid-template-columns: 88px minmax(0, 1fr) auto;
+        gap: 6px 14px;
+        align-items: center;
+        padding: 12px 6px;
+    }
+
+    .o_dcasa_pago_foto {
+        width: 88px;
+        height: 88px;
+        padding: 0;
+        overflow: hidden;
+        border: 1px solid var(--dc-linea);
+        border-radius: 10px;
+        background: var(--dc-niebla);
+        color: var(--dc-tinta-3);
+        font-size: 1.5rem;
+
+        img { width: 100%; height: 100%; object-fit: cover; }
+        &:hover { border-color: var(--dc-azul-300); }
+        &:focus-visible { outline: none; box-shadow: var(--dc-foco); }
+    }
+
+    .o_dcasa_pago_datos {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        gap: 2px 12px;
+        color: var(--dc-tinta-2);
+        font-size: .875rem;
+
+        > span, > small, > p { grid-column: 1 / -1; }
+        small { color: var(--dc-tinta-3); }
+        .o_dcasa_pago_larga { color: var(--dc-falta); font-weight: 600; }
+    }
+    .o_dcasa_pago_cliente { color: var(--dc-tinta); font-size: 1rem; overflow-wrap: anywhere; }
+    .o_dcasa_pago_monto { color: var(--dc-azul-600); font-size: 1.05rem; font-variant-numeric: tabular-nums; }
+    .o_dcasa_pago_freno { margin: 2px 0 0; color: var(--dc-falta); }
+    .o_dcasa_pago_propio { margin: 0; max-width: 180px; color: var(--dc-tinta-3); font-size: .82rem; }
+
+    .o_dcasa_pago_acciones, .o_dcasa_pago_motivos, .o_dcasa_pago_otro { display: flex; flex-wrap: wrap; gap: 8px; }
+    .o_dcasa_pago_acciones .btn { min-height: 40px; }
+    .o_dcasa_pago_respuesta {
+        grid-column: 1 / -1;
+        padding: 12px;
+        border-radius: 10px;
+        background: var(--dc-azul-50);
+        color: var(--dc-tinta);
+
+        p { margin-bottom: 8px; }
+    }
+    .o_dcasa_pago_motivos { margin-bottom: 8px; }
+    .o_dcasa_pago_otro .form-control { flex: 1 1 180px; width: auto; }
+    .o_dcasa_error { grid-column: 1 / -1; margin: 0; }
+
+    @media (max-width: 767.98px) {
+        .o_dcasa_pago { grid-template-columns: 72px minmax(0, 1fr); }
+        .o_dcasa_pago_foto { width: 72px; height: 72px; }
+        .o_dcasa_pago_acciones, .o_dcasa_pago_propio { grid-column: 1 / -1; max-width: none; }
+        .o_dcasa_pago_acciones .btn { flex: 1 1 0; min-height: 44px; }
+    }
+}

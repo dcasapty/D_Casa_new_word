@@ -1,0 +1,106 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- El WhatsApp interno (2026-12-22, docs/WHATSAPP_INTERNO.md): solo Gerencia y los administradores. -->
+    <record id="vista_wa_interno_lista" model="ir.ui.view">
+        <field name="name">dcasa.wa.interno.list</field>
+        <field name="model">dcasa.wa.interno</field>
+        <field name="arch" type="xml">
+            <list>
+                <field name="orden" widget="handle"/>
+                <field name="usuario_id" widget="many2one_avatar_user"/>
+                <field name="celular"/>
+                <field name="valida_pagos" widget="boolean_toggle"/>
+                <field name="active" column_invisible="1"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="vista_wa_interno_form" model="ir.ui.view">
+        <field name="name">dcasa.wa.interno.form</field>
+        <field name="model">dcasa.wa.interno</field>
+        <field name="arch" type="xml">
+            <form>
+                <sheet>
+                    <widget name="web_ribbon" title="Apagado" bg_color="text-bg-secondary" invisible="active"/>
+                    <group>
+                        <group string="La persona">
+                            <field name="usuario_id" options="{'no_create': True}"/>
+                            <field name="celular" placeholder="6000-0000"/>
+                            <field name="active" widget="boolean_toggle"/>
+                        </group>
+                        <group string="Qué avisos recibe">
+                            <field name="valida_pagos"/>
+                            <field name="orden" invisible="not valida_pagos"/>
+                        </group>
+                    </group>
+                    <p class="text-muted">
+                        Con este número la persona contesta los avisos, y con «Valida pagos» registra pagos. Si cambia de
+                        teléfono o deja de trabajar aquí, corrígelo o apágalo enseguida.
+                    </p>
+                </sheet>
+                <chatter/>
+            </form>
+        </field>
+    </record>
+
+    <record id="accion_wa_interno" model="ir.actions.act_window">
+        <field name="name">WhatsApp interno</field>
+        <field name="res_model">dcasa.wa.interno</field>
+        <field name="view_mode">list,form</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Agrega a las personas del equipo que reciben avisos.</p>
+            <p>Cada una con su WhatsApp. El primero de la lista que «Valida pagos» recibe los comprobantes; el siguiente es
+                su suplente. No sale nada hasta que enciendas «WhatsApp interno» en Ajustes de Juan.</p>
+        </field>
+    </record>
+
+    <record id="vista_wa_interno_mensaje_lista" model="ir.ui.view">
+        <field name="name">dcasa.wa.interno.mensaje.list</field>
+        <field name="model">dcasa.wa.interno.mensaje</field>
+        <field name="arch" type="xml">
+            <list create="0" edit="0" delete="0" decoration-danger="estado == 'fallido'"
+                  decoration-muted="estado == 'cancelado'">
+                <field name="creado_en"/>
+                <field name="direccion"/>
+                <field name="usuario_id"/>
+                <field name="texto"/>
+                <field name="estado" widget="badge" decoration-warning="estado in ('pendiente', 'enviando')"
+                       decoration-success="estado in ('enviado', 'recibido')" decoration-danger="estado == 'fallido'"/>
+                <field name="error" optional="show"/>
+                <field name="enviado_en" optional="hide"/>
+                <field name="celular" optional="hide"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="accion_wa_interno_mensajes" model="ir.actions.act_window">
+        <field name="name">Mensajes del WhatsApp interno</field>
+        <field name="res_model">dcasa.wa.interno.mensaje</field>
+        <field name="view_mode">list</field>
+    </record>
+
+    <menuitem id="menu_wa_interno" name="WhatsApp interno" parent="menu_dcasa_conversaciones_config" sequence="12"
+              action="accion_wa_interno" groups="dcasa_base.group_gerencia,base.group_system"/>
+    <menuitem id="menu_wa_interno_mensajes" name="Mensajes del WhatsApp interno"
+              parent="menu_dcasa_conversaciones_config" sequence="13" action="accion_wa_interno_mensajes"
+              groups="dcasa_base.group_gerencia,base.group_system"/>
+
+    <record id="dcasa_juan_ajustes_form_wa_interno" model="ir.ui.view">
+        <field name="name">dcasa.juan.ajustes.form.wa.interno</field>
+        <field name="model">dcasa.juan.ajustes</field>
+        <field name="inherit_id" ref="dcasa_conversaciones.view_dcasa_juan_ajustes_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//group[@name='qr_seguimiento']" position="after">
+                <group string="WhatsApp interno (el número del QR, para el equipo)" name="qr_interno"
+                       groups="dcasa_base.group_gerencia,base.group_system">
+                    <field name="qr_interno_activo"/>
+                    <field name="qr_solo_interno" invisible="not qr_interno_activo and not qr_solo_interno"/>
+                    <div class="text-muted" colspan="2">
+                        Quién está en el equipo y qué recibe: Conversaciones › Configuración › WhatsApp interno. Con «Solo
+                        interno», por este número ya no se le escribe a ningún cliente.
+                    </div>
+                </group>
+            </xpath>
+        </field>
+    </record>
+</odoo>

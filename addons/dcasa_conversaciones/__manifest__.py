@@ -45,6 +45,7 @@ Contrato completo: docs/JUAN.md. Guía para la dueña: docs/JUAN_ODOO.md.
         'data/ir_cron_data.xml',
         'data/ir_cron_qr_caida.xml',
         'data/ir_cron_ritmo_qr.xml',
+        'data/ir_cron_wa_interno.xml',
         'data/ir_cron_panel.xml',
         'data/ir_cron_desenlace.xml',
         'data/ir_cron_grupos.xml',
@@ -67,6 +68,7 @@ Contrato completo: docs/JUAN.md. Guía para la dueña: docs/JUAN_ODOO.md.
         'views/panel_views.xml',
         'views/crm_lead_views.xml',
         'views/contactos_grupos_views.xml',
+        'views/wa_interno_views.xml',
     ],
     'assets': {
         'web.assets_backend': [

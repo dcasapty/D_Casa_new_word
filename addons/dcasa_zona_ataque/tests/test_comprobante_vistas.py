@@ -121,7 +121,8 @@ class TestLasVistasDeLaBandeja(BandejaCase):
         """El orden y las columnas vacías lo da ``group_expand`` (el navegador lo comprueba con la bandeja pintada)."""
         self.assertTrue(self.Comprobante._fields['estado'].group_expand)
         self.assertEqual([estado for estado, _nombre in self.Comprobante._fields['estado'].selection],
-                         ['pendiente', 'validado', 'rechazado'])
+                         ['pendiente', 'validado', 'rechazado', 'cerrado'])
+        # «Ya pagado» no tiene columna mientras no haya ninguno: la bandeja se ve como siempre.
         grupos = self.Comprobante.with_user(self.caja).web_read_group([], ['estado'], ['__count'])['groups']
         self.assertEqual({g['estado']: g['__count'] for g in grupos}, {'pendiente': 2, 'validado': 1, 'rechazado': 1})
 

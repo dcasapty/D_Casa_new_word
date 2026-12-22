@@ -25,7 +25,11 @@ _logger = logging.getLogger(__name__)
 
 # Quién ve la imagen del comprobante (nunca la persona de la Zona ni un agente).
 GRUPOS_DE_CAJA = 'dcasa_base.group_caja,account.group_account_user,account.group_account_manager,base.group_system'
-ESTADOS = [('pendiente', 'Por validar'), ('validado', 'Validado'), ('rechazado', 'Rechazado')]
+# «Ya pagado»: el pedido se pagó por otro lado mientras esperaba (solo con los pagos por WhatsApp o en el Inicio
+# encendidos; ver ``pago_wa.py``).
+ESTADOS = [('pendiente', 'Por validar'), ('validado', 'Validado'), ('rechazado', 'Rechazado'),
+           ('cerrado', 'Ya pagado')]
+RESUELTO_CANALES = [('odoo', 'Odoo'), ('inicio', 'Inicio'), ('whatsapp', 'WhatsApp'), ('sistema', 'Solo')]
 FORMAS = [('yappy', 'Yappy'), ('transferencia', 'Transferencia'), ('otra', 'Otra')]
 PROPUESTAS = [('cuadra', 'Cuadra'), ('no_cuadra', 'No cuadra')]
 # Solo pinta de ámbar lo que lleva rato esperando en la bandeja (no cambia nada del dinero ni de quién valida).
@@ -90,10 +94,11 @@ class ZaComprobante(models.Model):
     forma = fields.Selection(FORMAS, 'Cómo dijo que pagó', readonly=True)
     # ``group_expand``: en la bandeja de tarjetas las columnas salen siempre en este orden (por validar primero).
     estado = fields.Selection(ESTADOS, default='pendiente', required=True, readonly=True, index=True,
-                              group_expand=True)
+                              group_expand='_expandir_estados')
     motivo_rechazo = fields.Char('Por qué se rechazó', readonly=True)
     resuelto_por = fields.Many2one('res.users', 'Lo resolvió', readonly=True, ondelete='set null')
     resuelto_en = fields.Datetime('Resuelto el', readonly=True)
+    resuelto_canal = fields.Selection(RESUELTO_CANALES, 'Por dónde lo resolvió', readonly=True)
     pago_id = fields.Many2one('account.payment', 'Pago registrado', readonly=True, ondelete='set null')
     monto_pagado = fields.Monetary('Monto registrado', readonly=True)
     enviado_por = fields.Many2one('res.users', 'Lo mandó a Caja', readonly=True, ondelete='set null')
@@ -115,6 +120,11 @@ class ZaComprobante(models.Model):
     # ------------------------------------------------------------------
     # Calculados
     # ------------------------------------------------------------------
+
+    @api.model
+    def _expandir_estados(self, estados, dominio):
+        """Las columnas de la bandeja: las tres de siempre, y «Ya pagado» solo si hay alguno."""
+        return [clave for clave, _nombre in ESTADOS if clave != 'cerrado' or clave in estados]
 
     @api.depends('orden_id.name', 'partner_id.name')
     def _compute_name(self):
@@ -210,6 +220,15 @@ class ZaComprobante(models.Model):
         if self.sudo().estado != 'pendiente':
             raise UserError(self.env._('Ese comprobante ya está %s.', dict(ESTADOS)[self.sudo().estado].lower()))
 
+    @api.private
+    def _bloquear(self):
+        """Uno a la vez: quien llega segundo (otra persona, un doble clic, un WhatsApp repetido) espera al primero y, al
+        confirmarse, choca; Odoo repite su petición con una foto nueva, donde ya no está «por validar»."""
+        self.ensure_one()
+        self.flush_recordset(['estado'])
+        self.env.cr.execute('SELECT id FROM dcasa_za_comprobante WHERE id = %s FOR UPDATE', [self.id])
+        self.invalidate_recordset(['estado'])
+
     def action_validar(self):
         """«Validar»: abre el asistente donde Caja pone cómo y cuánto pagó el cliente."""
         self.ensure_one()
@@ -250,6 +269,32 @@ class ZaComprobante(models.Model):
         return facturas.sorted('id')[-1:]
 
     @api.private
+    def _registrar_el_pago(self, factura, monto, diario, fecha, canal='odoo'):
+        """Registra el pago con «Pagar» de siempre, con el usuario que valida y SIN sudo (exige quién cobra y el primer
+        abono de la mitad), y deja el comprobante validado. Es el único camino: el asistente, el Inicio y WhatsApp."""
+        self.ensure_one()
+        asistente = self.env['account.payment.register'].with_context(
+            active_model='account.move', active_ids=factura.ids).create({
+                'amount': monto, 'journal_id': diario.id, 'payment_date': fecha})
+        pagos = asistente._create_payments()
+        self.sudo().write({
+            'estado': 'validado', 'resuelto_por': self.env.uid, 'resuelto_en': fields.Datetime.now(),
+            'pago_id': pagos[:1].id or False, 'monto_pagado': monto, 'factura_id': factura.id,
+            'resuelto_canal': canal})
+        self.sudo()._despues_de_resolver('validado')
+
+    @api.private
+    def _rechazar(self, motivo, canal='odoo'):
+        """Lo deja rechazado con su motivo. Quien llama ya comprobó quién es y que está por validar."""
+        self.ensure_one()
+        motivo = ' '.join((motivo or '').split())[:MAX_MOTIVO]
+        if len(motivo) < 3:
+            raise UserError(self.env._('Escribe por qué se rechaza el comprobante.'))
+        self.sudo().write({'estado': 'rechazado', 'motivo_rechazo': motivo, 'resuelto_por': self.env.uid,
+                           'resuelto_en': fields.Datetime.now(), 'resuelto_canal': canal})
+        self.sudo()._despues_de_resolver('rechazado')
+
+    @api.private
     def _despues_de_resolver(self, estado):
         """Lo que queda dicho cuando Caja valida o rechaza (con sudo: quien llama ya comprobó que es Caja): una nota en
         el pedido, el libro de la Zona y un aviso a la persona. Un aviso que falle nunca deshace lo que hizo Caja."""
@@ -269,15 +314,36 @@ class ZaComprobante(models.Model):
             aviso = self.env._('⚠️ Caja rechazó el comprobante de %(cliente)s (pedido %(orden)s). Motivo: %(motivo)s. '
                                'Avísale al cliente para que mande otro.', cliente=caso.partner_id.display_name,
                                orden=orden.name, motivo=motivo)
+        # Desde WhatsApp o el Inicio queda dicho por dónde (por la bandeja, el texto de siempre).
+        por_donde = {'whatsapp': self.env._('Lo hizo por WhatsApp.'),
+                     'inicio': self.env._('Lo hizo desde el Inicio.')}.get(self.resuelto_canal)
+        if por_donde:
+            detalle = f'{detalle} {por_donde}'
         try:
             with self.env.cr.savepoint():
                 orden.message_post(body=detalle, subtype_xmlid='mail.mt_note')
                 self.env['dcasa.za.evento']._anotar(caso, 'nota', 'pantalla', detalle, caja,
                                                     datos={'comprobante_id': self.id, 'estado': estado})
                 if aviso:
-                    caso._za_avisar_a(caso.persona_id or self.env['res.users']._za_personas()[:1], aviso)
+                    persona = caso.persona_id or self.env['res.users']._za_personas()[:1]
+                    caso._za_avisar_a(persona, aviso)
+                    if por_donde:
+                        self._avisar_a_quien_lo_mando(aviso, persona)
         except Exception:   # noqa: BLE001 — el aviso es un extra: lo que Caja hizo ya quedó
             _logger.exception('Zona de Ataque: no se pudo dejar dicho lo del comprobante %s', self.id)
+
+    def _avisar_a_quien_lo_mando(self, aviso, ya_avisada):
+        """El rechazo le llega a quien mandó el comprobante: por Telegram o, si no lo tiene, en una tarea del pedido."""
+        caso, quien = self.caso_id, self.enviado_por
+        if not quien.active:
+            return
+        if caso._za_chats_de(quien):
+            if quien != ya_avisada:
+                caso._za_avisar_despues(quien, aviso)
+            return
+        self.orden_id.with_context(mail_activity_quick_update=True).activity_schedule(
+            'mail.mail_activity_data_todo', user_id=quien.id, summary=self.env._('Comprobante rechazado'),
+            note=aviso)
 
     @api.private
     def _proponer(self, cuadra, nota, usuario):
