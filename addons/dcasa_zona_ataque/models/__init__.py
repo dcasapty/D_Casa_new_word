@@ -121,3 +121,7 @@ from . import herramientas_za_cuentas
 # La persona de la Zona cobra por lo que vende en cualquier lado (2026-12-22): cuenta la venta que cotizó o de la que es
 # la vendedora, aunque no haya mensaje, y el reporte de las de antes. Va al final: usa las cuentas unidas.
 from . import atribucion_propia, herramientas_za_ventas_propias
+
+# Validar pagos sin abrir la bandeja (2026-12-22, docs/WHATSAPP_INTERNO.md): por el WhatsApp interno y en el Inicio, con
+# el mismo camino del dinero que «Validar». Apagados de fábrica. Va al final: extiende el comprobante y los ajustes.
+from . import pago_cobro, pago_wa, pago_inicio

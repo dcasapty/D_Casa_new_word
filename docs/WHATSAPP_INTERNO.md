@@ -1,0 +1,112 @@
+# WhatsApp interno y pagos por validar
+
+Decisión de la dueña, 2026-12-22: **los clientes se quedan en el WhatsApp oficial** y el número del QR pasa a ser
+**interno**, solo para escribirles a los trabajadores. Su primer uso: validar pagos desde el teléfono, sin abrir Odoo.
+
+**Todo viene APAGADO.** Con los interruptores apagados, nada cambia.
+
+## Los interruptores
+
+| Interruptor | Dónde | Qué hace |
+|---|---|---|
+| «Pagos por validar» en el Inicio (`pagos_inicio_activo`) | Ajustes de la Zona de Ataque | La tarjeta del Inicio, sin WhatsApp |
+| WhatsApp interno (`qr_interno_activo`) | Ajustes de Juan | Lo que escribe un trabajador lo atiende el sistema y no Juan; se le pueden mandar avisos |
+| Validar pagos por WhatsApp (`pagos_wa_activo`) | Ajustes de la Zona de Ataque | Pregunta por cada comprobante. Necesita el anterior |
+| Solo interno (`qr_solo_interno`) | Ajustes de Juan | Por el QR no se le escribe a nadie más |
+
+Los cambian solo Gerencia y los administradores, nunca un agente de IA. En Ajustes de la Zona también se escoge en qué
+cuenta entra cada pago: `pagos_diario_yappy_id`, `pagos_diario_transferencia_id` y `pagos_diario_otra_id`.
+
+## Cómo encenderlo, paso a paso
+
+1. **Ajustes de la Zona › Pagos por validar:** escoge en qué cuenta entra un Yappy, una transferencia y un pago que no dice
+   cómo fue.
+2. Enciende **«Pagos por validar» en el Inicio** y úsalo unos días. Es el mismo camino del dinero que WhatsApp.
+3. **Conversaciones › Configuración › WhatsApp interno:** agrega a la persona con su WhatsApp y marca «Valida pagos».
+   Revisa el número dos veces: quien tenga ese teléfono registra pagos. Agrega a su suplente debajo.
+4. Mira en Conexiones que el QR esté conectado.
+5. **Ajustes de Juan:** enciende «WhatsApp interno». Pídele a la persona que escriba «hola» al número del QR: le tiene que
+   contestar el sistema, no Juan. (Juan tarda hasta un minuto en enterarse de un cambio.)
+6. **Ajustes de la Zona:** enciende «Validar pagos por WhatsApp» y prueba con un comprobante de verdad y poco dinero.
+7. **«Solo interno», al final**, cuando ya nadie le escriba a un cliente por el QR. Lee antes «Qué pierde la Zona».
+
+Para apagar todo: apaga «WhatsApp interno». Se cancelan las preguntas abiertas y los avisos que esperaban.
+
+### Qué revisar mientras se prueba
+
+- Cada pago registrado: monto, cuenta, pedido y quién (el comprobante y el pedido dicen «por WhatsApp» o «desde el Inicio»).
+- **Conversaciones › Configuración › Mensajes del WhatsApp interno:** todo lo que salió y lo que contestaron.
+- Que quien mandó un comprobante no lo pueda validar.
+- Con el QR desconectado: la venta sigue igual y el pago se ve en el Inicio.
+
+## Cómo se valida por WhatsApp
+
+Al mandar un comprobante a Caja le llega la foto con el cliente, el pedido, el monto y cómo dijo que pagó.
+
+- **1, entró:** registra el monto completo con «Pagar» de siempre, a nombre de esa persona. Si el pedido no tiene factura,
+  antes confirma la venta, crea la factura y la publica, todo junto. Si una regla lo frena (la entrega sin decidir,
+  mercancía apartada, un dato del cliente), no queda nada a medias: le dice por qué y sigue por validar en Odoo.
+- **2, no entró:** pregunta por qué, lo rechaza y le avisa a quien lo mandó (Telegram o una tarea en el pedido).
+- **Otra cosa** (un audio, una foto, «sí», «1.»): no cambia nada y recuerda qué contestar.
+- **Entró otro monto:** se resuelve en Odoo con «Validar». Deshacer un pago, también en Odoo.
+
+Por qué un «1» nunca es de otro cliente:
+
+- Una pregunta abierta por persona; la siguiente sale después de contestar.
+- Una respuesta que llega antes de la pregunta, o en sus primeros 5 segundos, no vale.
+- Si una pregunta se cierra sin su respuesta (se pagó por otro lado o pasó al suplente), no recibe otra hasta que escriba
+  algo; por eso el mensaje dice «Escríbeme OK». Un teléfono sin señal puede entregar tarde un «1» viejo.
+- Si el monto cambió, no registra: manda el nuevo y pregunta otra vez.
+- El mismo mensaje entregado dos veces cuenta una vez, y el comprobante se bloquea mientras se registra.
+
+**Tiempos:** a los 30 minutos sin respuesta, un recordatorio; 30 minutos después, al suplente. Si no hay suplente, sigue
+esperando y está en el Inicio. Los avisos salen solo en el horario de Ajustes de Juan. Con el QR caído esperan hasta un día.
+
+**Si el pedido se paga por otro lado,** el comprobante queda «Ya pagado» solo y la pregunta se cancela.
+
+## «Solo interno»
+
+El candado está en `dcasa.juan.cliente._llamar`, por donde pasa todo lo que Odoo le pide al Worker que mande; Juan tiene el
+suyo en `emitir` (`juan/src/motor/conversacion.ts`), su única salida. Caminos cubiertos, con su prueba en
+`test_solo_interno_caminos.py`, `test_wa_interno.py` y `juan/test/whatsapp-interno.test.ts`:
+
+- **Conversaciones:** responder, fotos del catálogo, cotizaciones, enlace de pago de las vendedoras, la ficha, Telegram.
+- **Primer mensaje:** Sofía, la factura, la ficha del cliente, los clientes de la web.
+- **Zona:** mensajes, ráfaga, envío masivo, cotización, fotos, cómo pagar, enlace de pago, factura y pedir la ubicación.
+- **Herramientas del MCP y Brian:** `escribir_al_cliente`, `responder_conversacion`, `enviar_…_por_qr` y las de ubicación.
+- **Solos:** programados, la fila del ritmo, reintentos, seguimientos de Juan, la ubicación y «hoy te llega».
+- **Juan:** respuestas, el pase a una persona, el tope del día y los seguimientos.
+
+Lo que alguien escribe a mano desde el teléfono del QR no pasa por el sistema y no se puede frenar.
+
+Quien no es del equipo y escribe al QR recibe una vez al día el enlace al WhatsApp oficial (el del sitio), y su mensaje
+queda en Conversaciones y se le pasa a una persona. A quien pidió que no le escriban no se le manda.
+
+### Qué pierde la Zona
+
+- **El primer mensaje y el seguimiento pasadas las 24 horas.** Por el oficial solo queda una plantilla aprobada por Meta
+  (con costo) o esperar a que el cliente escriba. Es el cambio grande: la ráfaga y el envío masivo dejan de servir.
+- La pantalla muestra el QR como no disponible, con el motivo. Los botones y textos que dicen «por el QR» habría que
+  cambiarlos. Dentro de las 24 horas, la Zona sigue escribiendo por el oficial.
+- Sofía propone llamar en vez de seguir por WhatsApp.
+- Los chats abiertos por el QR quedan para leer. Avísales a esos clientes antes de encenderlo.
+- Los seguimientos automáticos de Juan por el oficial vuelven, aunque estén apagados para dárselos a la Zona.
+
+## Seguridad
+
+- El número se compara completo (`claves.llave_telefono`), nunca por el final. Un `…@lid`, un grupo o un estado no es de nadie.
+- La foto sigue marcada sensible: va del chat al teléfono de quien valida por una dirección firmada de 15 minutos. No pasa por
+  la IA, no queda en la memoria de Juan ni en un registro.
+- **Límite conocido, los reenviados:** el puente de hoy no dice si un mensaje es reenviado, así que un «1» que la persona
+  *reenvíe* a este número cuenta como escrito por ella. Odoo y Juan ya lo rechazan si llega la marca `reenviado: true`; falta
+  que `puente-wa` la mande (no se tocó).
+- **Límite conocido, los `@lid`:** si WhatsApp no deja ver el teléfono de un trabajador, no se le reconoce: no puede validar y
+  su mensaje sigue el camino de siempre.
+
+## Para quien programa
+
+- `dcasa_conversaciones`: `wa_interno.py` (directorio y entrada), `wa_interno_mensaje.py` (cola; `_poner` es la única puerta
+  para escribirle a un trabajador), `wa_solo_interno.py` (interruptores y candado), `POST /dcasa/juan/v1/interno`.
+- `dcasa_zona_ataque`: `pago_cobro.py` (el dinero), `pago_wa.py` (preguntas y cron), `pago_inicio.py` (la tarjeta).
+- `juan`: Odoo manda los números en `GET /config` (`qr_interno`) solo con el interruptor encendido.
+- Capturas: `docs/capturas/wa_interno_*.png`.

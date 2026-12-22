@@ -60,6 +60,7 @@ class ZaComprobanteValidar(models.TransientModel):
         self.ensure_one()
         comprobante = self.comprobante_id
         comprobante._exigir_caja()
+        comprobante._bloquear()
         comprobante._exigir_pendiente()
         factura = comprobante.sudo()._factura_para_cobrar()
         if not factura:
@@ -71,15 +72,7 @@ class ZaComprobanteValidar(models.TransientModel):
         if moneda.compare_amounts(self.monto, 0) <= 0 or moneda.compare_amounts(self.monto, residual) > 0:
             raise UserError(self.env._('El monto tiene que ser mayor que cero y hasta lo que falta por cobrar (%s).',
                                        f'${factura.amount_residual:,.2f}'))
-        # Con el usuario de Caja y SIN sudo: «Pagar» exige quién cobra y el primer abono de la mitad (los de siempre).
-        asistente = self.env['account.payment.register'].with_context(
-            active_model='account.move', active_ids=factura.ids).create({
-                'amount': self.monto, 'journal_id': self.diario_id.id, 'payment_date': self.fecha})
-        pagos = asistente._create_payments()
-        comprobante.sudo().write({
-            'estado': 'validado', 'resuelto_por': self.env.uid, 'resuelto_en': fields.Datetime.now(),
-            'pago_id': pagos[:1].id or False, 'monto_pagado': self.monto, 'factura_id': factura.id})
-        comprobante.sudo()._despues_de_resolver('validado')
+        comprobante._registrar_el_pago(factura, self.monto, self.diario_id, self.fecha)
         return {'type': 'ir.actions.act_window_close'}
 
 
@@ -107,11 +100,7 @@ class ZaComprobanteRechazar(models.TransientModel):
         self.ensure_one()
         comprobante = self.comprobante_id
         comprobante._exigir_caja()
+        comprobante._bloquear()
         comprobante._exigir_pendiente()
-        motivo = ' '.join((self.motivo or '').split())[:MAX_MOTIVO]
-        if len(motivo) < 3:
-            raise UserError(self.env._('Escribe por qué se rechaza el comprobante.'))
-        comprobante.sudo().write({'estado': 'rechazado', 'motivo_rechazo': motivo, 'resuelto_por': self.env.uid,
-                                  'resuelto_en': fields.Datetime.now()})
-        comprobante.sudo()._despues_de_resolver('rechazado')
+        comprobante._rechazar(self.motivo)
         return {'type': 'ir.actions.act_window_close'}

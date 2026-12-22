@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Validar pagos por WhatsApp y en el Inicio (2026-12-22): solo Gerencia y los administradores lo encienden. -->
+    <record id="vista_za_ajustes_form_pagos" model="ir.ui.view">
+        <field name="name">dcasa.za.ajustes.form.pagos</field>
+        <field name="model">dcasa.za.ajustes</field>
+        <field name="inherit_id" ref="vista_za_ajustes_form_entrega"/>
+        <field name="arch" type="xml">
+            <xpath expr="//group[@name='enlace_pago_vendedoras']" position="after">
+                <group string="Pagos por validar" name="pagos_por_validar"
+                       groups="dcasa_base.group_gerencia,base.group_system">
+                    <field name="pagos_inicio_activo"/>
+                    <field name="pagos_wa_activo"/>
+                    <field name="pagos_diario_yappy_id" options="{'no_create': True}"/>
+                    <field name="pagos_diario_transferencia_id" options="{'no_create': True}"/>
+                    <field name="pagos_diario_otra_id" options="{'no_create': True}"/>
+                    <div class="text-muted" colspan="2">«Sí entró» registra el monto completo en la cuenta de aquí y, si
+                        hace falta, confirma la venta y la factura. Un abono se valida en la bandeja de siempre. Para
+                        WhatsApp, enciende también «WhatsApp interno» en Ajustes de Juan y marca «Valida pagos» a la
+                        persona.</div>
+                </group>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="vista_za_comprobante_form_pagos" model="ir.ui.view">
+        <field name="name">dcasa.za.comprobante.form.pagos</field>
+        <field name="model">dcasa.za.comprobante</field>
+        <field name="inherit_id" ref="vista_za_comprobante_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='resuelto_en']/.." position="after">
+                <div class="o_za_cmp_dato" invisible="resuelto_canal not in ('whatsapp', 'inicio')">
+                    <span class="o_za_cmp_rotulo">Por dónde</span>
+                    <field name="resuelto_canal" nolabel="1"/>
+                </div>
+                <div class="o_za_cmp_dato" invisible="not wa_freno or estado != 'pendiente'">
+                    <span class="o_za_cmp_rotulo">No se registró por WhatsApp</span>
+                    <field name="wa_freno" nolabel="1"/>
+                </div>
+            </xpath>
+        </field>
+    </record>
+</odoo>

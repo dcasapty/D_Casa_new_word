@@ -222,6 +222,17 @@ export type ResultadoUbicacion =
   | { ok: true; resultado: { guardada: boolean; zona: string | null; envio?: unknown } }
   | { ok: false; error: string; motivo?: string; estado?: number };
 
+/** Lo que escribió un trabajador por el QR (`POST /interno`, docs/WHATSAPP_INTERNO.md). Nunca el archivo: solo que había uno. */
+export interface CuerpoInterno {
+  id_externo: string;
+  id_mensaje: string;
+  tipo: "texto" | "archivo";
+  texto?: string;
+  propio: boolean;
+  reenviado: boolean;
+  ts: string;
+}
+
 /** Lo que el motor necesita de Odoo. En las pruebas se sustituye por un doble. */
 export interface OdooApi {
   mensaje(cuerpo: CuerpoMensaje): Promise<RespuestaMensaje>;
@@ -373,6 +384,11 @@ export class OdooCliente implements OdooApi {
       const o = e instanceof OdooError ? e : null;
       return { ok: false, error: o ? `Odoo contestó ${o.estado || "sin respuesta"}` : "no se pudo hablar con Odoo", ...(o?.motivo ? { motivo: o.motivo } : {}), estado: o?.estado ?? 0 };
     }
+  }
+
+  /** Idempotente por `id_mensaje`. Sin reintentos aquí: si falla, el puente lo vuelve a entregar. `false` = ya no es de un trabajador. */
+  async interno(cuerpo: CuerpoInterno): Promise<boolean> {
+    return (await this.llamar<{ interno?: boolean }>("POST", "/interno", cuerpo, 0, 35_000)).interno === true;
   }
 
   async seguimientoHecho(cuerpo: CuerpoSeguimientoHecho): Promise<void> {

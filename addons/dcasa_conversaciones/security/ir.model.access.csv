@@ -30,3 +30,7 @@ access_dcasa_plantilla_meta_gerente,dcasa.plantilla.meta gerente,model_dcasa_pla
 access_dcasa_contacto_tablero_gerente,dcasa.contacto.tablero gerente,model_dcasa_contacto_tablero,sales_team.group_sale_manager,1,0,0,0
 access_dcasa_invitacion_ola_gerente,dcasa.invitacion.ola gerente,model_dcasa_invitacion_ola,sales_team.group_sale_manager,1,1,0,0
 access_dcasa_invitacion_ola_asistente_gerente,dcasa.invitacion.ola.asistente gerente,model_dcasa_invitacion_ola_asistente,sales_team.group_sale_manager,1,1,1,1
+access_dcasa_wa_interno_gerencia,dcasa.wa.interno gerencia,model_dcasa_wa_interno,dcasa_base.group_gerencia,1,1,1,1
+access_dcasa_wa_interno_admin,dcasa.wa.interno admin,model_dcasa_wa_interno,base.group_system,1,1,1,1
+access_dcasa_wa_interno_mensaje_gerencia,dcasa.wa.interno.mensaje gerencia,model_dcasa_wa_interno_mensaje,dcasa_base.group_gerencia,1,0,0,0
+access_dcasa_wa_interno_mensaje_admin,dcasa.wa.interno.mensaje admin,model_dcasa_wa_interno_mensaje,base.group_system,1,0,0,0
