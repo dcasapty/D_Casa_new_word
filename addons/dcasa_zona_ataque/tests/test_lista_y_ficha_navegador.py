@@ -17,7 +17,7 @@ from .test_pantalla_comun import PERSONA, PantallaCase
 class ListaYFichaCase(PantallaCase):
 
     def sembrar(self):
-        self.persona.name = 'Hillary Medina'
+        self.persona.name = 'Hillary Muestra'
         self.beto = self.cliente('Beto Castro', cotizar=True, persona=self.persona)
         self.la_zona_escribe(self.beto)
         self.el_cliente_contesta(self.beto, 'Hola, me interesa la cama queen', minutos=4)
@@ -46,7 +46,7 @@ class TestLaListaYLaFichaEnElNavegador(ListaYFichaCase):
             const beto = de('Beto Castro');
             if (ultimo(beto) !== '¿Entregan en Chorrera?' || peso(beto) < 700) { throw new Error('Beto: ' + ultimo(beto) + ' ' + peso(beto)); }
             if (texto(beto.querySelector('.o_za_sin_leer [aria-hidden]')) !== '2') { throw new Error('Beto tiene 2 sin leer'); }
-            if (quien(beto) !== 'Hillary Medina' || !beto.querySelector('.o_za_atiende.o_persona')) { throw new Error('Atiende a Beto: ' + quien(beto)); }
+            if (quien(beto) !== 'Hillary Muestra' || !beto.querySelector('.o_za_atiende.o_persona')) { throw new Error('Atiende a Beto: ' + quien(beto)); }
             const rosa = de('Rosa Méndez');
             if (ultimo(rosa) !== 'Tú: Claro, te la aparto con el abono' || peso(rosa) >= 700 || rosa.querySelector('.o_za_sin_leer')) { throw new Error('Rosa: ' + ultimo(rosa)); }
             if (!rosa.querySelector('.o_dcev_chip.o_dcev_prioridad')) { throw new Error('Falta «A punto de pagar»'); }
@@ -94,13 +94,13 @@ class TestLaListaYLaFichaEnElNavegador(ListaYFichaCase):
             // «Atiende»: elegir el asistente pide la nota de siempre; después dice «Asistente» y se puede volver a tomar
             const elegir = () => ficha.querySelector('#o_za_atiende');
             const cambiar = (v) => { elegir().value = v; elegir().dispatchEvent(new Event('change', { bubbles: true })); };
-            if (elegir().selectedOptions[0].textContent !== 'Hillary Medina') { throw new Error('Atiende: ' + elegir().selectedOptions[0].textContent); }
+            if (elegir().selectedOptions[0].textContent !== 'Hillary Muestra') { throw new Error('Atiende: ' + elegir().selectedOptions[0].textContent); }
             cambiar('asistente');
             (await esperar(() => document.querySelector('.o_za_confirmar_devolver'), 'la nota para el asistente')).click();
             await esperar(() => elegir().selectedOptions[0].textContent === 'Asistente' && !elegir().disabled, 'que atienda el asistente');
             await esperar(() => texto(de('Rosa Méndez').querySelector('.o_za_atiende_nombre')) === 'Asistente', 'la tarjeta también');
             cambiar('yo');
-            await esperar(() => elegir().selectedOptions[0].textContent === 'Hillary Medina', 'que atienda Hillary');
+            await esperar(() => elegir().selectedOptions[0].textContent === 'Hillary Muestra', 'que atienda Hillary');
             // «Cerrar venta» y «⋯» siguen
             if (!visible(document.querySelector('[data-funcion=cerrar_venta]')) || !visible(document.querySelector('.o_za_mas_acciones'))) { throw new Error('Faltan «Cerrar venta» o «⋯»'); }
             ficha.querySelector('.o_za_abrir_contacto').click();
@@ -131,7 +131,7 @@ const [base, sid, salida] = process.argv.slice(2);
         if (!movil && await pagina.locator('.o_lista_compacta .o_za_lista_alternar').count()) { await pagina.locator('.o_za_lista_alternar').evaluate((el) => el.click()); }
         await pagina.waitForTimeout(700);
         await pagina.screenshot({ path: `${salida}/zona_lista_ficha_${movil ? 'ficha_' : ''}${nombre}.png` });
-        await pagina.locator('.o_za_ficha_historial > summary').evaluate((el) => { el.click(); el.scrollIntoView({ block: 'start' }); });
+        await pagina.locator('.o_za_ficha_historial > summary').evaluate((el) => { el.click(); el.style.scrollMarginTop = '70px'; el.scrollIntoView({ block: 'start' }); });
         await pagina.waitForTimeout(500);
         await pagina.screenshot({ path: `${salida}/zona_lista_ficha_historial_${nombre}.png` });
         await ctx.close();

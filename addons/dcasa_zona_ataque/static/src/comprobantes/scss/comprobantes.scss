@@ -295,6 +295,7 @@
     }
     .o_za_cmp_sub, .o_za_cmp_nota, .o_za_cmp_quien { margin: 0; color: za(tinta-2, #44506A); font-size: 14.5px; line-height: 1.5; }
     .o_za_cmp_nota { color: za(tinta, #0E1A33); font-size: 16px; }
+    .o_za_cmp_freno p .o_field_widget::first-letter { text-transform: uppercase; }     // el mismo motivo va a mitad de frase en otras pantallas
 
     .o_za_cmp_datos { display: grid; grid-template-columns: 1fr 1fr; gap: 16px 20px; }
     .o_za_cmp_dato { display: flex; flex-direction: column; gap: 4px; min-width: 0; font-size: 15px; color: za(tinta, #0E1A33); }

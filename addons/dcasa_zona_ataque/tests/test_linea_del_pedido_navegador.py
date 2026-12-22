@@ -25,7 +25,7 @@ from .test_pantalla_comun import PERSONA, URL
 VISTAS = {'escritorio': (1440, 900, False), 'telefono': (390, 844, True), 'laptop_150': (911, 512, False)}
 CAPTURAS_JS = r"""
 const { chromium } = require(process.env.PW_MODULO);
-const [base, sid, ruta, salida, tema, w, h, tactil, pasos] = process.argv.slice(2);
+const [base, sid, ruta, salida, tema, w, h, tactil, pasos, elemento] = process.argv.slice(2);
 (async () => {
     const navegador = await chromium.launch({ executablePath: process.env.PW_CHROMIUM || undefined });
     const ctx = await navegador.newContext({ viewport: { width: +w, height: +h }, deviceScaleFactor: 2, hasTouch: tactil === '1', isMobile: tactil === '1' });
@@ -47,7 +47,7 @@ const [base, sid, ruta, salida, tema, w, h, tactil, pasos] = process.argv.slice(
     await pagina.waitForTimeout(1500);
     const lado = await pagina.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     if (lado > 1) { throw new Error('scroll de lado: ' + lado); }
-    await pagina.screenshot({ path: salida });
+    if (elemento) { await pagina.locator(elemento).first().screenshot({ path: salida }); } else { await pagina.screenshot({ path: salida }); }
     await navegador.close();
 })().catch((e) => { console.error(e); process.exit(1); });
 """
@@ -67,6 +67,31 @@ def recibo(monto='$336.00', color=(230, 244, 234)):
     salida = io.BytesIO()
     lienzo.save(salida, 'PNG')
     return salida.getvalue()
+
+
+class CapturasMixin:
+    """Capturas a escala 2 con Playwright de Node, en la carpeta de ``DCASA_CAPTURAS_DIR``. ``vista``: una de ``VISTAS`` o
+    ``(ancho, alto, celular)``; ``elemento``: solo esa parte de la pantalla."""
+    PREFIJO = ''
+
+    def capturar(self, ruta, nombre, vista, tema, pasos, login=PERSONA, elemento=''):
+        salida = os.environ['DCASA_CAPTURAS_DIR']
+        os.makedirs(salida, exist_ok=True)
+        script = os.path.join(salida, f'_capturas_{os.getpid()}.js')
+        with open(script, 'w', encoding='utf-8') as archivo:
+            archivo.write(CAPTURAS_JS)
+        ancho, alto, tactil = VISTAS.get(vista, vista)
+        self.authenticate(login, login.ljust(8, 'x'))       # la contraseña que pone ``new_test_user``
+        self.env.cr.flush()
+        with self.allow_requests(all_requests=True):
+            r = subprocess.run(
+                [shutil.which('node') or 'node', script, self.base_url(), self.session.sid, ruta,
+                 os.path.join(salida, f'{self.PREFIJO}{nombre}.png'), tema, str(ancho), str(alto), '1' if tactil else '0',
+                 json.dumps(pasos), elemento],
+                env={**os.environ, 'PW_MODULO': os.environ.get('PW_MODULO', '/opt/node-tools/node_modules/playwright')},
+                capture_output=True, text=True, timeout=600, check=False)
+        os.remove(script)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
 
 
 class LineaDelPedidoCase(EnvioUbicacionNavegadorCase):
@@ -257,26 +282,9 @@ class TestLaLineaEnConversaciones(LineaDelPedidoCase):
 
 @tagged('post_install', '-at_install')
 @unittest.skipUnless(os.environ.get('DCASA_CAPTURAS_DIR'), 'solo para sacar capturas a mano')
-class TestCapturasDeLaLinea(LineaDelPedidoCase):
+class TestCapturasDeLaLinea(CapturasMixin, LineaDelPedidoCase):
 
-    def capturar(self, ruta, nombre, vista, tema, pasos, login=PERSONA):
-        salida = os.environ['DCASA_CAPTURAS_DIR']
-        os.makedirs(salida, exist_ok=True)
-        script = os.path.join(salida, '_capturas_linea.js')
-        with open(script, 'w', encoding='utf-8') as archivo:
-            archivo.write(CAPTURAS_JS)
-        ancho, alto, tactil = VISTAS[vista]
-        self.authenticate(login, login)
-        self.env.cr.flush()
-        with self.allow_requests(all_requests=True):
-            r = subprocess.run(
-                [shutil.which('node') or 'node', script, self.base_url(), self.session.sid, ruta,
-                 os.path.join(salida, f'linea_pedido_{nombre}.png'), tema, str(ancho), str(alto), '1' if tactil else '0',
-                 json.dumps(pasos)],
-                env={**os.environ, 'PW_MODULO': os.environ.get('PW_MODULO', '/opt/node-tools/node_modules/playwright')},
-                capture_output=True, text=True, timeout=600, check=False)
-        os.remove(script)
-        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+    PREFIJO = 'linea_pedido_'
 
     def cuatro_vistas(self, ruta, nombre, abrir, ficha):
         """De día y de noche, el celular y la laptop con zoom. La ficha va abierta donde cabe al lado."""

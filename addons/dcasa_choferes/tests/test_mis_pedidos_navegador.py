@@ -1,17 +1,27 @@
 # ruff: noqa: E501  (JavaScript del navegador embebido en texto, como en las demás pruebas *_navegador.py)
 """«Mis pedidos» en Chromium de verdad: los cuadros, las dos pestañas, el problema primero y en rojo, un solo botón, el
-buscador, «Ver días anteriores», tocar el cuadro (la Zona o Conversaciones) y el celular. Datos inventados."""
+buscador, «Ver días anteriores», tocar el cuadro (la Zona o Conversaciones) y el celular. Datos inventados.
+
+``TestCapturasDeMisPedidos``: solo con ``DCASA_CAPTURAS_DIR`` y Playwright de Node; deja ``mis_pedidos_mandar_a_caja.png``."""
+import base64
+import io
+import itertools
 import os
+import unittest
 from datetime import timedelta
 from unittest.mock import patch
 
+from PIL import Image, ImageDraw
+
 from odoo import fields
 from odoo.addons.dcasa_conversaciones.tests.common import TOKEN_ODOO, TOKEN_WORKER, URL_WORKER, respuesta_http
+from odoo.addons.dcasa_zona_ataque.tests.test_linea_del_pedido_navegador import CapturasMixin, recibo
 from odoo.addons.dcasa_zona_ataque.tests.test_pantalla_comun import CONTRASTE, ESPERAR
 from odoo.tests import HttpCase, tagged
 
 from .test_mis_pedidos import MisPedidosComun
 
+_celulares = itertools.count(1)
 AYUDAS = """
 const cuadros = (dentro = '.o_mp') => [...document.querySelectorAll(dentro + ' .o_mp_cuadro')];
 const cuadro = (nombre) => cuadros().find((c) => texto(c).includes(nombre));
@@ -199,3 +209,57 @@ class TestMisPedidosNavegador(MisPedidosComun, HttpCase):
             boton.click();
             await lista();
         """, url='/odoo/zona-de-ataque')
+
+
+@tagged('post_install', '-at_install')
+@unittest.skipUnless(os.environ.get('DCASA_CAPTURAS_DIR'), 'solo para sacar capturas a mano')
+class TestCapturasDeMisPedidos(CapturasMixin, MisPedidosComun, HttpCase):
+
+    def dibujo(self, *piezas):
+        lienzo, salida = Image.new('RGB', (400, 400), (234, 239, 248)), io.BytesIO()
+        for pieza in piezas:
+            ImageDraw.Draw(lienzo).rectangle(pieza, fill=(10, 28, 80))
+        lienzo.save(salida, 'PNG')
+        return salida.getvalue()
+
+    def mueble(self, nombre, precio, *piezas):
+        """Un producto con su dibujo plano (``piezas``: rectángulos), sin la foto de nadie."""
+        producto = self.producto(nombre, nombre, barcode=nombre, unidades=5)
+        producto.write({'name': nombre, 'list_price': precio, 'image_1920': base64.b64encode(self.dibujo(*piezas))})
+        return producto
+
+    def pedido(self, cliente, distrito, mueble, metodo=False, confirmar=True):
+        ficha = self.cliente(cliente, telefono=f'6000-01{next(_celulares):02d}', calle='Calle inventada')
+        ficha.write({'partner_latitude': 8.9, 'partner_longitude': -79.8, 'dcasa_ubic_origen': 'pin',
+                     'dcasa_ubic_confirmada': True, 'dcasa_distrito': distrito, 'dcasa_barriada': 'Barrio Inventado',
+                     'dcasa_ubic_lugar_id': self.lugar.id})
+        orden = self.env['sale.order'].create({
+            'partner_id': ficha.id, 'carrier_id': metodo and metodo.id,
+            'order_line': [(0, 0, {'product_id': mueble.id, 'product_uom_qty': 1, 'price_unit': mueble.list_price})]})
+        if not confirmar:      # con su envío cobrado: ya dice cómo se entrega
+            orden.sudo().set_delivery_line(self.env['sale.order'].sudo()._dcasa_envio_transportista(), 25.0)
+            orden.sudo().order_line.filtered('is_delivery').dcasa_envio_lugar_id = self.lugar
+        else:
+            orden.action_confirm()
+            self.cobrar(orden)
+        return self.de_la_zona(orden)
+
+    def test_mandar_a_caja(self):
+        cama = self.mueble('CAMA QUEEN', 368.69, (80, 110, 110, 300), (80, 200, 320, 260), (300, 260, 320, 300))
+        colchon = self.mueble('COLCHÓN FULL', 200.0, (60, 170, 340, 250))
+        mesa = self.mueble('COMEDOR', 304.67, (60, 130, 340, 150), (90, 150, 110, 290), (290, 150, 310, 290))
+        dora = self.pedido('Dora Díaz', 'Arraiján', colchon, self.metodo_envio, confirmar=False)
+        self.comprobante(dora, 'rechazado')
+        self.pedido('Ana Solís', 'Arraiján', colchon, self.metodo_envio)
+        self.comprobante(self.pedido('Beto Castro', 'La Chorrera', mesa, self.metodo_envio, confirmar=False))
+        rosa = self.pedido('Rosa Méndez', 'La Chorrera', cama, self.metodo_envio, confirmar=False)
+        for minutos, clase, imagen in ((1, False, self.dibujo((60, 60, 340, 80), (60, 80, 80, 340), (320, 80, 340, 340))),
+                                       (2, 'comprobante', recibo('$394.50'))):
+            foto = self.mensaje_con_foto(rosa.partner_id, ts=fields.Datetime.now() + timedelta(minutes=minutos),
+                                         sensible=bool(clase), clase=clase)
+            foto.adjunto_ids.write({'raw': imagen, 'mimetype': 'image/png'})
+            rosa.sudo().dcasa_za_caso_id.conversacion_oficial_id = foto.conversacion_id
+        self.assertEqual(self.Mis._pasos(rosa)[rosa.id]['paso'], 'comprobante')
+        self.capturar('/odoo/mis-pedidos', 'mis_pedidos_mandar_a_caja', (1440, 810, False), 'light',
+                      [['ver', '.o_mp_cuadro'], ['.o_mp_boton', 'Mandar a Caja'], ['ver', '.o_mp_foto_chat img']],
+                      'zona_choferes')
