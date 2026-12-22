@@ -84,6 +84,8 @@ Dos perfiles: el **agente de la Zona** (solo la cola de la Zona, solo el QR) y e
 24 h, «No contactar», guardia de salida, bloqueos del agente).
 
 **Cómo se mide** (lo más importante para gerencia):
+* **Desde el 2026-12-22 también cuenta, sin mensaje, la venta que la persona de la Zona cotizó o de la que es la
+  vendedora**: ver «Cobra por lo que vende en cualquier lado», al final.
 * **Venta atribuida** = pagada hasta **30 días** después del último mensaje de la Zona, **y la Zona tiene que haberle escrito
   al cliente ANTES del pago** (regla del dueño, 2026-12-12: caer a la zona roja ya no basta; ver «La Zona tiene que
   haberle escrito antes del pago» más abajo); los **abonos cuentan al completar el pago**; las **devoluciones y
@@ -668,6 +670,9 @@ la entrega no cuenta). Se mantienen los 30 días (contados desde el último mens
 canal (tienda · web · chat) y la doble atribución de tienda (la factura sigue siendo de la vendedora). Cambia: el pase, la zona roja
 y el cierre **ya no son ancla**; sin mensaje de la Zona antes del pago, no hay venta de la Zona (tampoco la que la Zona «cerró»
 sin haberle escrito).
+
+*(Desde el 2026-12-22 hay dos motivos más, sin mensaje: la cotizó o es su vendedora; ver «Cobra por lo que vende en
+cualquier lado».)*
 
 **Qué es «antes del pago».** El mensaje tiene que haber salido antes del final del día de pago (hora de Panamá) y, si el sistema
 registró el cobro ese mismo día, antes de ese momento (un «gracias por tu compra» a las 6:00 p. m. de quien pagó a las 10:00 a. m. no
@@ -2108,3 +2113,66 @@ mandar el enlace de pago.
     ganarse su oportunidad, entra al envío masivo y avisa).
   * Queda igual (no es de casos abiertos): la cadena de la etiqueta de venta de los casos cerrados
     (`etapa_venta.py`, `LIMITE_DEL_CRON`).
+
+## Cobra por lo que vende en cualquier lado (2026-12-22)
+
+Decisión de la dueña (2026-12-21/22): la comisión de la persona de la Zona es **3 % venda donde venda** (Zona,
+Conversaciones o la tienda), y cada venta la paga **una sola vez**. No cambió ningún porcentaje ni se creó una versión de
+las cifras. Código: `models/atribucion_propia.py`; pruebas: `tests/test_venta_propia.py`.
+
+**Qué cuenta.** Manda la regla de siempre (la Zona le escribió antes del pago, hasta 30 días). Si no hay ese mensaje, la
+venta pagada también cuenta cuando es suya. El `motivo` queda escrito en la venta:
+
+| `motivo` | Cuándo |
+|---|---|
+| `mensaje` · «Le escribió antes del pago» | La regla de siempre |
+| `cotizacion` · «Armó la cotización» | El pedido lo creó ella, otra cuenta suya o un agente de la Zona (`create_uid`), o lo armó «cotizar» de la Zona |
+| `vendedora` · «Es la vendedora de la venta» | Es la vendedora del pedido **al cobrarse**, o de la factura si no hay pedido |
+
+**Cómo queda cada caso:**
+
+| Cómo vende | Antes | Ahora |
+|---|---|---|
+| Caso de la Zona, con mensaje | 3 % | 3 % |
+| Conversaciones (QR u oficial), cliente sin caso | 3 % (el mensaje abre el caso) | 3 % |
+| Instagram, Messenger o chat de la web, solo mensajes | No contaba | No cuenta por el mensaje; **sí** si cotizó o es la vendedora |
+| Enlace de pago desde Conversaciones | Solo si hubo mensaje por QR u oficial | 3 % si la cotización es suya |
+| Su cotización, sin mensaje | No contaba | 3 % |
+| Es la vendedora del pedido, sin mensaje | No contaba | 3 % |
+| Venta de mostrador que ella registra | No contaba | 3 % |
+| Pagó más de 30 días después de su último mensaje | No contaba | 3 % si cotizó o es la vendedora; si no, no |
+| Venta que también es de una vendedora | 3 % con mensaje; la vendedora gana lo suyo | Igual, y también si ella la cotizó |
+| Caso descartado que paga | Dato, sin comisión | 3 % si cotizó o es la vendedora; si no, igual |
+| Compra en el sitio web | Dato, sin comisión | Igual |
+| Solo estuvo en la cola | No cuenta | Igual |
+
+* **Quién es «ella».** Su cuenta principal, las cuentas unidas («Es una cuenta de…», aunque no tengan el rol de la Zona) y
+  sus agentes de IA. Lo que cotiza un agente que no está unido a nadie es de la persona vendedora o del caso; si no hay,
+  queda «sin persona». Una cuenta unida sin el rol, al escribir, también abre el caso.
+* **Qué porcentaje si un día son distintos.** `chat` solo si la venta se cerró desde un caso de la Zona; estos casos
+  nuevos pagan el de **tienda**, porque no pasaron por el cierre de la Zona, que es lo que paga el de chat.
+* **Una sola vez.** Todos los caminos entran por `_atribuir_factura`: si la factura ya tiene una venta activa, devuelve
+  esa; el índice único `(move_id) WHERE estado = 'activa'` lo garantiza en la base aunque dos cobros lleguen a la vez, y
+  el libro solo asienta la diferencia entre lo que lleva y lo que debe llevar, con la fila bloqueada. Un pedido con
+  varias facturas paga cada una sobre lo suyo (suman el pedido). Devolver, cancelar o volver a borrador resta con un
+  asiento contrario. Todo corre en el savepoint de siempre: un error no frena el cobro y el cron lo recupera.
+* **Arreglo de paso.** Una factura con comisión que volvía a borrador y se publicaba otra vez con su pago puesto perdía
+  la comisión para siempre. Ahora la recupera al publicarse, con las cifras de cuando se cobró.
+* **Varias personas.** Si una le escribió y otra cotizó, cobra la del mensaje (la regla de siempre). Una factura que junta
+  pedidos de varias vendedoras cuenta completa si uno es suyo.
+* **Cerrar en la Zona** le pasa el pedido a quien coordina la entrega; quién lo vendió queda en `dcasa_za_vendio_id` (lo
+  escribe solo el sistema). Ponerla de vendedora **después** del pago no cuenta.
+* **Una venta suya de un cliente sin caso** queda sin caso (`caso_id` vacío) y «por su cuenta»: suma en Dólares vendidos y
+  en la comisión, no en el embudo ni en la tasa de cierre, que miran casos.
+
+**Solo hacia adelante.** Rige desde `dcasa.za.ajustes.venta_propia_desde`: la hora de la actualización, a la vista en los
+Ajustes de la Zona y sin poder cambiarse a mano. Tienen que ser de esa fecha en adelante el día del pago **y** la hora en
+que se registró el pago que completó la factura. Vacía, la regla no rige.
+
+**Las de antes: `ventas_de_la_zona_sin_contar(desde?, hasta?)`** (Brian, solo lectura, Gerencia y sus asistentes). Lista
+las ventas suyas pagadas antes, con el motivo, lo vendido y la comisión que serían con las cifras de hoy, y los totales
+por persona. Sin fechas, desde que empezó la Zona. **No acredita nada**: si la dueña decide pagarlas, Gerencia anota un
+ajuste con su motivo.
+
+**Dónde se ve.** Resultados › «Ventas y de quién son» dice «Cuenta porque: …» en cada venta; «Ventas atribuidas» tiene la
+columna y se agrupa por «Por qué cuenta»; el aviso de Telegram lo dice cuando no fue por mensaje.

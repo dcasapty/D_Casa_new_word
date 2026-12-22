@@ -140,6 +140,7 @@ class ZaCasoResultados(models.Model):
             'cliente': {'id': venta.partner_id.id, 'nombre': venta.partner_id.display_name},
             'fecha': fields.Date.to_string(venta.pagada_el),
             'canal': venta.canal_de_compra, 'canal_nombre': AR.NOMBRE_DEL_CANAL[venta.canal_de_compra],
+            'motivo': venta.motivo or 'mensaje', 'motivo_nombre': AR.NOMBRE_DEL_MOTIVO[venta.motivo or 'mensaje'],
             'via': venta.via, 'via_nombre': dict(AR.VIAS).get(venta.via, ''),
             'origen': venta.origen, 'forma': venta.forma, 'forma_nombre': dict(AR.FORMAS)[venta.forma],
             'neto': dinero(venta.neto_centavos), 'devuelto': dinero(venta.devuelto_centavos),

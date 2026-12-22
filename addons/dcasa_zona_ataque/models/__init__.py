@@ -111,3 +111,6 @@ from . import herramientas_za_entradas
 # ``unir_cuentas_de_la_zona``. Va al final: extiende los resultados, el libro, la atribución y los ajustes.
 from . import persona_unica
 from . import herramientas_za_cuentas
+# La persona de la Zona cobra por lo que vende en cualquier lado (2026-12-22): cuenta la venta que cotizó o de la que es
+# la vendedora, aunque no haya mensaje, y el reporte de las de antes. Va al final: usa las cuentas unidas.
+from . import atribucion_propia, herramientas_za_ventas_propias

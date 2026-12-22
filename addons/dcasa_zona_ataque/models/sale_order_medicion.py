@@ -13,7 +13,7 @@ from .reglas import GRUPOS_DE_LA_ZONA
 # Un objeto, no ``True``: el contexto que llega por RPC es JSON y nunca puede traerlo.
 ESCRIBIR_MEDICION = object()
 CLAVE_MEDICION = 'dcasa_za_escribir_medicion'
-CAMPOS_DE_MEDICION = ('dcasa_za_codigo', 'dcasa_za_canal_de_compra', 'dcasa_za_atribuida_caso_id')
+CAMPOS_DE_MEDICION = ('dcasa_za_codigo', 'dcasa_za_canal_de_compra', 'dcasa_za_atribuida_caso_id', 'dcasa_za_vendio_id')
 
 
 class SaleOrderMedicion(models.Model):
@@ -33,6 +33,11 @@ class SaleOrderMedicion(models.Model):
         AR.CANALES_DE_COMPRA, 'Cómo compró (Zona)', readonly=True, copy=False, groups=GRUPOS_DE_LA_ZONA,
         help='Por dónde se cerró esta venta que la Zona atribuye: el chat, la tienda física o el sitio web. En el '
              'sitio web la comisión web de siempre no cambia: la Zona queda solo como un dato.')
+
+    dcasa_za_vendio_id = fields.Many2one(
+        'res.users', 'La vendió (Zona)', readonly=True, copy=False, ondelete='set null', groups=GRUPOS_DE_LA_ZONA,
+        help='Quién de la Zona era la vendedora del pedido antes de que el cierre se lo diera a quien coordina la '
+             'entrega: la venta sigue contando para esa persona. Lo escribe el sistema, nunca a mano.')
 
     @api.model
     def default_get(self, fields_list):

@@ -304,6 +304,7 @@
                                                 <span t-if="v.forma_nombre" t-attf-class="o_zr_etiqueta o_forma_{{ v.forma }}" t-esc="v.forma_nombre"/>
                                                 <span t-else="" class="o_zr_menos">—</span>
                                                 <span t-if="v.recupera_cotizacion" class="o_zr_etiqueta o_recupera">Cotización recuperada</span>
+                                                <span t-if="v.motivo_nombre" class="o_zr_menos o_zr_motivo">Cuenta porque: <t t-esc="v.motivo_nombre.toLowerCase()"/></span>
                                             </td>
                                             <td data-label="Persona" t-esc="v.persona ? v.persona.nombre : '—'"/>
                                             <td data-label="Vendedora" t-esc="v.vendedora ? v.vendedora.nombre : '—'"/>
