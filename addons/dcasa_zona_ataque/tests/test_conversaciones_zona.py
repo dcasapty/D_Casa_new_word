@@ -162,12 +162,13 @@ class TestElPrimerMensaje(ZonaEnElQr):
             self.assertFalse(caso._za_oficial_para_escribir())
 
     def test_la_guardia_de_salida_falla_cerrado(self):
+        """Para un agente de IA; lo que escribe a mano una persona sale igual (``test_guardia_todos_los_caminos``)."""
         _p, _c, _l, caso = self.cliente_de_la_zona('Guardia', '61007801')
         self.guardia.side_effect = lambda texto, canal='whatsapp_qr', precios_ok=None, **kw: {
             'ok': False, 'texto': '', 'quitado': [], 'avisos': [], 'causa': 'no_se_pudo_revisar'}
         antes = len(self.envios())
         with self.assertRaisesRegex(UserError, 'guardia de salida'):
-            self.Caso.with_user(self.persona).za_enviar(caso.id, 'Mensaje cualquiera')
+            self.por_el_mcp(self.agente).za_enviar(caso.id, 'Mensaje cualquiera')
         self.assertEqual(len(self.envios()), antes, 'no salió nada')
         self.assertFalse(caso.conversacion_id)
         self.assertTrue(self.Evento.search([('caso_id', '=', caso.id), ('tipo', '=', 'bloqueo')]))
@@ -178,7 +179,7 @@ class TestElPrimerMensaje(ZonaEnElQr):
         with patch.object(cliente, 'revisar_texto', None):
             antes = len(self.envios())
             with self.assertRaisesRegex(UserError, 'guardia de salida'):
-                self.Caso.with_user(self.persona).za_enviar(caso.id, 'Hola')
+                self.por_el_mcp(self.agente).za_enviar(caso.id, 'Hola')
             self.assertEqual(len(self.envios()), antes)
 
     def test_la_guardia_quita_lo_grave_y_sale_el_texto_limpio(self):

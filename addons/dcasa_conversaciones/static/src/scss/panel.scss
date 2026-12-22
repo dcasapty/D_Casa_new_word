@@ -681,6 +681,8 @@ body.o_dcj_arrastrando_ancho { cursor: col-resize; user-select: none; }
     .o_dcj_foto { position: relative; }
     .o_dcj_foto_boton {
         display: block;
+        min-width: 44px;      // se puede tocar aunque la foto todavía no haya bajado
+        min-height: 44px;
         padding: 0;
         border: 1px solid var(--dc-linea, #E2E7F0);
         border-radius: var(--dc-r-sm, 8px);

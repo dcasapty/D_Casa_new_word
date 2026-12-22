@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <!-- «Mandar a Caja» en la foto del comprobante, en Conversaciones: ver caja_chat.js. -->
+    <t t-name="dcasa_zona_ataque.CajaDelChat">
+        <div t-if="enviado or es or noEs" class="o_dcf_chat">
+            <p t-if="enviado" class="o_dcf_estado" t-att-class="'o_' + enviado.estado" role="status">
+                <i t-attf-class="fa {{ enviado.estado === 'pendiente' ? 'fa-clock-o' : enviado.estado === 'rechazado' ? 'fa-times' : 'fa-check' }}" aria-hidden="true"/> <t t-esc="enviado.nombre"/>
+            </p>
+            <t t-if="porMandar">
+                <ZaFormularioComprobante t-if="state.form" estado="state.form" ordenes="caja.ordenes" alElegirOrden.bind="elegirOrden"
+                                         alElegirForma.bind="elegirForma" alMandar.bind="mandar" alCancelar.bind="cerrar"/>
+                <button t-elif="es and enviado" type="button" class="o_dcj_enlace o_dcf_abrir" t-on-click="abrir">Mandarla otra vez</button>
+                <button t-elif="es" type="button" class="o_dcf_mandar o_dcf_abrir" t-on-click="abrir"><i class="fa fa-money" aria-hidden="true"/> Mandar a Caja</button>
+                <button t-if="!state.form and (es or noEs)" type="button" class="o_dcj_enlace o_dcf_si_es" t-att-disabled="state.ocupado" t-on-click="() => this.decir(noEs)">
+                    <t t-esc="noEs ? 'Sí es un comprobante' : 'No es un comprobante'"/>
+                </button>
+            </t>
+        </div>
+    </t>
+
+    <t t-inherit="dcasa_conversaciones.Burbuja" t-inherit-mode="extension">
+        <xpath expr="//div[hasclass('o_dcj_burbuja_acciones')]" position="before">
+            <DcCajaDelChat t-if="almacen.ficha and almacen.ficha.caja and almacen.ficha.caja.activa and m.autor === 'cliente' and m.tipo === 'mensaje' and m.adjuntos.length"
+                           m="m" almacen="almacen"/>
+        </xpath>
+    </t>
+</templates>

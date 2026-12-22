@@ -140,11 +140,11 @@ class DcasaConversacionEnlacePago(models.Model):
         return datos
 
     @api.model
-    def enlace_de_pago(self, conversacion_id, orden_id, entrega=None, enviar=False, tomar_de=None):
+    def enlace_de_pago(self, conversacion_id, orden_id, entrega=None, enviar=False, tomar_de=None, confirmado=False):
         """«🔗 Enlace de pago» de Conversaciones. La misma forma que ``za_enlace_de_pago`` de la Zona::
 
             {listo, faltan, enlace, total, orden, partner_id, retiro, entrega, falta_entrega, avisos, cobra,
-             enviado, programado, programado_para, ya_estaba}
+             enviado, programado, programado_para, ya_estaba, confirmar}
 
         * ``listo`` falso: ``faltan`` dice, una por una, lo que le falta a la ficha del cliente; no se manda nada ni se
           toca el cobro de la venta. ``falta_entrega``: solo falta contestar «¿envío o retiro?» (``entrega='retiro'`` o
@@ -152,6 +152,8 @@ class DcasaConversacionEnlacePago(models.Model):
         * ``listo`` verdadero: la venta queda para pagarse COMPLETA en línea y ``enlace`` es lo que se copia o se manda.
         * ``enviar=True``: además sale por el canal del chat, como una respuesta del panel (``enviar_respuesta``; trae
           ``mensaje`` y ``conversacion``).
+        * ``confirmar``: va a una zona sin tarifa: no salió nada (tampoco para copiar) y se vuelve a llamar con
+          ``confirmado=True`` cuando la persona leyó el aviso.
         * ``tomar_de``: como en ``enviar_respuesta``: el cliente que atiende otra vendedora activa no se toca (ni para
           sacarle el enlace) sin que quien llama lo haya confirmado contra ella (``ClienteDeOtraVendedora``).
         """
@@ -172,7 +174,16 @@ class DcasaConversacionEnlacePago(models.Model):
         faltan = Reglas._datos_que_faltan(orden)
         respuesta = {'orden': self._orden_para_enlace_como_dict(orden), **Reglas._respuesta(orden)}
         if faltan:
-            return {**respuesta, 'listo': False, 'faltan': faltan, 'enlace': None}
+            # Con «El cliente puede completar sus datos» (compra_cliente.py), el enlace para que los ponga él.
+            return self._enlace_que_completa(conv, orden, respuesta, enviar=enviar, confirmado=confirmado is True,
+                                             tomar_de=tomar_de) or {
+                **respuesta, 'listo': False, 'faltan': faltan, 'enlace': None}
+        if confirmado is True:
+            self.env['dcasa.envio.reglas']._confirmar_aparte(orden, self.env.user)
+        if orden._dcasa_aparte_por_confirmar() or (enviar and confirmado is not True):
+            sin_tarifa = Reglas._aviso_sin_tarifa(orden)
+            if sin_tarifa:
+                return {**respuesta, 'listo': True, 'faltan': [], 'enlace': None, 'confirmar': sin_tarifa}
         if not enviar:
             enlace = Reglas._url_de_pago(orden)
             self._anotar_enlace(conv, orden, self.env._('Sacó el enlace de pago de %s desde Conversaciones.',
@@ -180,6 +191,7 @@ class DcasaConversacionEnlacePago(models.Model):
             return {**respuesta, 'listo': True, 'faltan': [], 'enlace': enlace}
         # El mismo texto que manda la Zona con «Enviar al cliente» (``_za_texto_de_pago`` con la forma «web»).
         texto, esencial = self.env['dcasa.za.caso']._za_texto_de_pago(orden, 'web')
+        self.env['dcasa.envio.reglas']._tiene_el_enlace(orden)
         if self._enlace_ya_salio(conv, texto):
             return {**respuesta, 'listo': True, 'faltan': [], 'enlace': esencial[0], 'ya_estaba': True}
         enviado = self.with_context(**RQ.con_material()).enviar_respuesta(conv.id, texto, tomar_de=tomar_de)

@@ -79,8 +79,9 @@ export class ZaBarra extends Component {
         this.haySonido = haySonido();
     }
 
+    /** Las que abren otra página (``accion``) no son una pestaña de la Zona: solo salen en la barra del celular. */
     get pestanas() {
-        return this.za.funcionesEn("pestana");
+        return this.za.funcionesEn("pestana").filter((f) => !f.accion);
     }
 
     get botones() {
@@ -137,6 +138,7 @@ export class ZaNavInferior extends Component {
 
     setup() {
         this.za = useState(useEnv().za);
+        this.action = useService("action");
     }
 
     get items() {
@@ -155,7 +157,9 @@ export class ZaNavInferior extends Component {
                 id: f.id, etiqueta: f.corta || f.etiqueta, icono: f.icono, nav: f.nav ?? 5 + (f.orden || 0) / 100,
                 activo: f.lugar === "pestana" ? za.pestana === f.id && !za.panel : za.panel === f.id,
                 alTocar: () => {
-                    if (f.lugar === "pestana") {
+                    if (f.accion) {
+                        this.action.doAction(f.accion);   // p. ej. «Mis pedidos», que es una página propia
+                    } else if (f.lugar === "pestana") {
                         za.irA(f.id);
                     } else {
                         za.abrirPanel(za.panel === f.id ? null : f.id);
@@ -229,6 +233,11 @@ export class ZaPantalla extends Component {
             ZaStore.actual = this.za;   // el estado reactivo (así lo que se cambie desde fuera también vuelve a pintar)
             this.za.iniciar();
             this.za.iniciarReloj();
+            // «Mis pedidos» (y quien quiera) abre la Zona ya con un cliente: ``params.caso_id`` de la acción.
+            const casoPedido = Number(this.props.action?.params?.caso_id);
+            if (casoPedido) {
+                this.abrirCaso(casoPedido);
+            }
             document.addEventListener("pointerdown", this.alTocar, { passive: true });
             document.addEventListener("keydown", this.alTocar, { passive: true });
             try {

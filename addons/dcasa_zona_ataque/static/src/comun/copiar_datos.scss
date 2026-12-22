@@ -1,0 +1,33 @@
+// «Copiar datos» y «Mandar al cliente» (js/copiar_datos.js). Vive en la Zona y en Conversaciones: los colores salen de los
+// botones y las variables de Odoo, que ya tienen su noche gris.
+.o_za_copiar_datos {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+    margin: 8px 0;
+
+    .o_za_copiar_datos_fila { display: flex; flex-wrap: wrap; gap: 8px; }
+    .btn { flex: 1 1 140px; min-height: 40px; border-radius: 8px; font-weight: 600; white-space: nowrap; }
+    .o_za_copiar_datos_para { margin: 0; font-size: .9rem; opacity: .85; }
+    .o_za_copiar_datos_error { margin: 0; font-weight: 600; }
+    .o_za_copiar_datos_a_mano { display: flex; flex-direction: column; gap: 4px; margin: 0; }
+    textarea {
+        width: 100%;
+        padding: 8px 10px;
+        border: 1px solid var(--border-color, #CED4DA);
+        border-radius: 8px;
+        background: var(--body-bg, #{$o-view-background-color});
+        color: var(--body-color, inherit);
+        font-size: .9rem;
+    }
+}
+
+// En el celular, los botones de la ventana del enlace llenan el renglón: ninguno queda suelto a un lado.
+@media (max-width: 575px) {
+    .o_za_pago_hoja .o_dcj_hoja_pie {
+        flex-wrap: wrap;
+        .o_dcj_espaciador { display: none; }
+        .btn { flex: 1 1 auto; justify-content: center; }
+    }
+}

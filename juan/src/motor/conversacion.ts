@@ -12,7 +12,7 @@
 // Eso es de Odoo (docs/JUAN.md → «Quién sabe qué»).
 
 import type { ModelMessage } from "ai";
-import { atiendeEntrante, canalActivo, CONFIG_POR_DEFECTO, dentroDeHorario, diaDelNegocio, mesDelNegocio, porQueNoContesta, type Config } from "../config";
+import { atiendeEntrante, canalActivo, CONFIG_POR_DEFECTO, dentroDeHorario, diaDelNegocio, mesDelNegocio, porQueNoContesta, qrSinConfigurar, vedadoPorSoloInterno, type Config } from "../config";
 import type { AdaptadorCanal, CanalId, CitaEntrante, ComentarioEntrante, Entrante, MedioSaliente, Saliente } from "../canales/tipos";
 import { VIDA_DE_UN_COMENTARIO_MS } from "../canales/metaComentarios";
 import { EnvioParcialError, EnvioRechazadoError, enlaceDeMedio, partirPorLargo, sinNegritas } from "../canales/tipos";
@@ -351,6 +351,11 @@ export interface SolicitudEnviar {
   adjuntos?: { tipo: string; url: string; nombre?: string; mime?: string }[];
   /** «Responder» desde Odoo: el id en el canal del mensaje del cliente que se cita. */
   responde_a?: string;
+  /**
+   * Un aviso a un trabajador (docs/WHATSAPP_INTERNO.md). Sale igual, pero NO queda en la historia de la conversación: lleva el nombre y el
+   * pago de un cliente, y si un día ese número deja de ser de un trabajador, el modelo lo leería.
+   */
+  interno?: true;
   /**
    * «bot» (2026-11-25, docs/UBICACION.md): Odoo escribe a nombre del asistente (la zona y el precio del envío cuando el cliente confirma su
    * punto con el enlace de un solo uso). No calla al bot ni corta lo que traiga, y queda en la historia como del asistente (el modelo lo
@@ -2021,9 +2026,16 @@ export class MotorConversacion {
     const epoca0 = this.epoca();
     const cfg = await this.deps.config();
     const ahora = this.deps.ahora();
+    if (qrSinConfigurar(cfg, this.canalId())) {
+      // El mensaje sigue pendiente (y ya va para Odoo por la cola): se contesta cuando se sepa si el QR es «Solo interno».
+      this.mensajes.marcarPendientes(ids, true);
+      this.kv.poner("t_rafaga", ahora + RESCATE_MS);
+      this.log("warn", "sin la configuración de Odoo no se contesta por el QR; se mira otra vez en 2 minutos");
+      return;
+    }
     await this.actualizarFotoDePerfil(cfg);
 
-    if (!cfg.bot_activo_global || !canalActivo(cfg, this.canalId())) {
+    if (!cfg.bot_activo_global || !canalActivo(cfg, this.canalId()) || vedadoPorSoloInterno(cfg, this.canalId(), this.idExterno())) {
       this.log("info", "bot apagado en Odoo para este canal: se guarda el mensaje y no se contesta");
       return;
     }
@@ -2609,8 +2621,13 @@ export class MotorConversacion {
    * Si el canal se corta a la mitad (`EnvioParcialError`), lo ya enviado no se repite: se reintenta solo lo que falta, y lo que sí
    * salió igual queda anotado. `progreso` permite seguir donde se quedó un envío anterior (el reintento de Odoo con el mismo `id_envio`).
    */
-  private async emitir(o: { burbujas: string[]; medios: MedioSaliente[]; autor: "bot" | "vendedora"; registrar: boolean; modelo?: string; progreso?: ProgresoDeEnvio; alAvanzar?: (p: ProgresoDeEnvio) => void; responderA?: string; alTerminar?: (partes: ParteOdoo[]) => void; escribiendo?: boolean; pedirUbicacion?: string }): Promise<string[]> {
+  private async emitir(o: { burbujas: string[]; medios: MedioSaliente[]; autor: "bot" | "vendedora"; registrar: boolean; modelo?: string; progreso?: ProgresoDeEnvio; alAvanzar?: (p: ProgresoDeEnvio) => void; responderA?: string; alTerminar?: (partes: ParteOdoo[]) => void; escribiendo?: boolean; pedirUbicacion?: string; desdeOdoo?: true; interno?: true }): Promise<string[]> {
     const canalId = this.canalId();
+    // «Solo interno»: Juan no le escribe a nadie de afuera por el QR, por ningún camino. Lo que manda Odoo ya lo revisó Odoo.
+    if (canalId === "whatsapp_qr" && !o.desdeOdoo && vedadoPorSoloInterno(await this.deps.config(), canalId, this.idExterno())) {
+      this.log("info", "el WhatsApp del QR es solo interno: no se le escribe a un cliente");
+      return [];
+    }
     const adaptador = this.deps.canal(canalId);
     if (!adaptador) throw new Error(`no hay adaptador para el canal ${canalId}`);
     const cap = adaptador.capacidades(canalId, this.deps.env);
@@ -2685,8 +2702,8 @@ export class MotorConversacion {
     const alineados = idsNuevos.length === cosas.length;
     const idDe = (i: number) => (alineados && !this.mensajes.existe(idsNuevos[i]) ? idsNuevos[i] : null);
     // El pie de lo que escribió una vendedora se guarda con la foto: así el asistente sabe qué se le dijo al cliente.
-    cosas.forEach((c, i) => this.mensajes.insertar({ id_mensaje: idDe(i), rol: o.autor, texto: c.texto, ts: ahora, modelo: o.modelo }));
-    if (o.autor === "bot") this.recordarFotos(salieronMedios.filter((m) => m.tipo === "imagen").map((m) => m.url));
+    if (!o.interno) cosas.forEach((c, i) => this.mensajes.insertar({ id_mensaje: idDe(i), rol: o.autor, texto: c.texto, ts: ahora, modelo: o.modelo }));
+    if (o.autor === "bot" && !o.interno) this.recordarFotos(salieronMedios.filter((m) => m.tipo === "imagen").map((m) => m.url));
     // Ya quedó anotado por su texto y sus ids: lo «en vuelo» se suelta.
     this.kv.poner(vuelo, null);
     const partes: ParteOdoo[] = alineados
@@ -2785,6 +2802,8 @@ export class MotorConversacion {
         burbujas,
         medios,
         autor,
+        desdeOdoo: true,
+        ...(s.interno ? { interno: true as const } : {}),
         // Lo manda Odoo, no el modelo: no hay nada que «escribir» en las pantallas ni en el canal.
         escribiendo: false,
         registrar: false,
@@ -2910,7 +2929,7 @@ export class MotorConversacion {
     const ahora = this.deps.ahora();
     const canalId = this.canalId();
     if (!canalId) return { ok: false, error: "conversación desconocida para este Worker" };
-    if (!cfg.bot_activo_global || !canalActivo(cfg, canalId)) return { ok: true, resultado: "pospuesto", motivo: "el bot está apagado" };
+    if (!cfg.bot_activo_global || !canalActivo(cfg, canalId) || vedadoPorSoloInterno(cfg, canalId, this.idExterno())) return { ok: true, resultado: "pospuesto", motivo: "el bot está apagado" };
 
     const cierra = async (resultado: "descartado", motivo: string): Promise<ResultadoSeguimiento> => {
       await this.deps.odoo.seguimientoHecho({ conversacion_id: s.conversacion_id, numero, resultado, motivo }).catch((e) => this.log("warn", "seguimiento/hecho", String(e)));

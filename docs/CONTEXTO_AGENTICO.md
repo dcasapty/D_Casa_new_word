@@ -3106,4 +3106,29 @@ comprime** en producción (`br`): lo único sin comprimir son las 4 fuentes TTF 
   archivo no filtra y corre 0 pruebas sin avisar. Mirar siempre «N tests» en el resultado.
 - **Mantener la rama de trabajo quieta mientras se despliega lo probado:** si se empuja antes del squash con
   `-f sha=…`, GitHub rechaza la unión y hay que repetir 2 h de CI.
-
+- **`min()` y `max()` de CSS con unidades mezcladas (`min(420px, 92%)`) tumban TODO el CSS del panel:** libsass los calcula él
+  mismo y falla con «Incompatible units». La pantalla sale sin estilos y las pruebas dicen otra cosa («scroll de lado»). Usar
+  `width: fit-content` con `max-width`, y buscar «Incompatible» en el registro antes de culpar a la pantalla.
+- **Envío y retiro se prueban con y sin `dcasa_barras`:** «Es retiro en la tienda» vive ahí. Con ese módulo una prueba puede
+  pasar y sin él fallar, y al revés (2026-12-22, dos casos). Para saber si una venta se retira, `dcasa.enlace.pago._entrega(orden)`.
+- **Una franja nueva arriba del chat le quita alto:** correr `TestLaFichaEnElCelular` y `TestElChatOcupaLaPantalla` antes de darla
+  por buena. Y la suite entera de la Zona y Conversaciones pasa de 2 horas con varios agentes a la vez: partirla en dos corridas.
+- **Medir la Zona justo después de abrir o cerrar el panel da una medida de en medio:** la lista se recoge o se abre en el
+  repintado siguiente (`ladoAbierto` llega por un `useEffect`). En la prueba se espera la medida, no un tiempo. Lo mismo en el
+  celular: entre mover el scroll y medir la caja no puede haber una pausa, porque la ficha llega y la caja crece; y una foto que no ha bajado
+  medía 2 px (ahora su botón mide 44 px desde el principio) (2026-12-22).
+- **`TestMenusSinOdoo` falla sin `dcasa_equipo`:** ese módulo pone el ícono propio de «Empleados». Si falla en una base local,
+  mirar primero qué módulos faltan (2026-12-22).
+- **En Conversaciones un botón propio sale con el texto oscuro** (`.o_dcj button:not(.btn) { color: inherit }`): su color necesita
+  más peso que esa regla (2026-12-22).
+- **En la página del pedido del portal el usuario del registro es OdooBot, no el visitante:** `_document_check_access` abre la
+  venta con el superusuario, así que `orden.env.user._is_public()` da falso para todos. Quien mira es `request.env.user`
+  (2026-12-22).
+- **La vista previa de WhatsApp abre los enlaces:** un `GET` que marque «lo abrió», redirija al pago o lleve datos del cliente
+  se dispara solo al mandarlo. En `/mi-compra/` el `GET` no toca nada y los datos los pide la página (2026-12-22).
+- **«0 failed, 0 error(s)» no quiere decir verde:** `scripts/test.sh` también falla si alguna línea del registro sale como `ERROR`
+  o `CRITICAL`, aunque la prueba pase. En la CI 51148012062 pasaron las 12,778 y la tumbó un `_logger.exception` atrapado. Era un
+  error de verdad: `es_persona()` y `es_agente()` reventaban con un usuario vacío, y una venta de la Zona sin vendedora se pagaba
+  sin que nadie recibiera la entrega. Al leer un registro, buscar siempre ` ERROR ` además de `FAIL:` (2026-12-22).
+- **Los títulos de la Guía compiten entre sí:** «pague» en un título nuevo sacó de las tres primeras a «Marcar como pagado lo que
+  debes de la IA». Tras agregar una entrada, correr `/dcasa_guia` con todos los módulos instalados (2026-12-22).

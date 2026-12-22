@@ -1,103 +1,58 @@
-// La franja del pedido en la ficha (boceto de Hillary, 2026-12-19): «Pedido S04053 · 💵 Pago → 📦 Bodega → 🚚 Chofer».
-// Tres tarjetitas con su ícono y flechas; lo que todavía espera va en gris; los botones van DENTRO de su paso. En el
-// teléfono la fila se desliza de lado. Sistema plano (sin sombras ni degradados) y solo variables --za-* (la noche sale
-// de comun/za_marca.dark.scss, en el paquete oscuro).
+// El detalle de los tres pasos del pedido, dentro de lo que abre la línea del pedido (envio/entrega.scss): un renglón por paso,
+// con su botón a la derecha. Plano y solo con variables --za-* (la noche sale de comun/za_marca.dark.scss).
 .o_za .o_za_franja {
     display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 8px 12px;
-    margin: 0 12px 8px;
-    border: 1px solid var(--za-linea);
-    border-radius: var(--za-radio-chico);
-    padding: 8px 12px;
-    background: var(--za-superficie);
-    font-size: 0.84rem;
+    flex-direction: column;
+    gap: 6px;
+    font-size: 0.86rem;
     color: var(--za-tinta);
 
-    .o_za_franja_pedido { font-weight: 600; color: var(--za-marino); white-space: nowrap; }
-
-    .o_za_franja_pasos {
-        display: flex;
-        flex: 1 1 auto;
-        align-items: stretch;
-        gap: 6px;
-        min-width: 0;
-        margin: 0;
-        padding: 0 0 2px;
-        list-style: none;
-        overflow-x: auto;
-        overscroll-behavior-x: contain;
-        scroll-snap-type: x proximity;
-    }
-    .o_za_franja_flecha { align-self: center; color: var(--za-tinta-3); }
-
+    .o_za_franja_pasos { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
     .o_za_franja_paso {
         display: flex;
-        flex: 0 0 auto;
+        flex-wrap: wrap;
         align-items: center;
-        gap: 8px;
-        border: 1px solid var(--za-linea);
-        border-radius: 10px;
-        padding: 6px 10px;
-        background: var(--za-superficie);
-        scroll-snap-align: start;
+        gap: 6px 10px;
+        min-height: 44px;
+        padding: 6px 0;
+        & + .o_za_franja_paso { border-top: 1px solid var(--za-linea); }
     }
-    .o_za_franja_icono { font-size: 1rem; line-height: 1; }
-    .o_za_franja_cuerpo { display: flex; flex-direction: column; min-width: 0; }
-    .o_za_franja_texto { font-weight: 700; white-space: nowrap; }
-    .o_za_franja_detalle { max-width: 220px; overflow: hidden; font-size: 0.75rem; color: var(--za-tinta-2); text-overflow: ellipsis; white-space: nowrap; }
-
-    // Los estados: hecho (verde), mal (rojo), lo que pasa ahora (tinta) y lo que espera (gris, apagado).
+    .o_za_franja_icono { flex: none; width: 20px; text-align: center; color: var(--za-tinta-2); }
+    .o_za_franja_cuerpo { display: flex; flex: 1 1 150px; flex-direction: column; min-width: 0; }
+    .o_za_franja_texto { font-weight: 700; }
+    .o_za_franja_detalle { font-size: 0.8rem; color: var(--za-tinta-2); overflow-wrap: anywhere; }
     .o_hecho .o_za_franja_texto { color: var(--za-bien); }
     .o_mal .o_za_franja_texto { color: var(--za-mal); }
-    .o_activo.o_za_paso_pago[data-estado=por_validar] .o_za_franja_texto { color: var(--za-falta); }
-    .o_espera {
-        border-style: dashed;
-        background: transparent;
-        .o_za_franja_texto { font-weight: 500; color: var(--za-tinta-3); }
-        .o_za_franja_icono { opacity: 0.45; }
-    }
+    .o_espera .o_za_franja_texto { font-weight: 500; color: var(--za-tinta-2); }
 
-    // Los botones de un paso: tinte azul con tinta azul (nunca amarillo sobre blanco).
     .o_za_franja_boton {
+        min-height: 34px;
         border: 0;
-        border-radius: 8px;
-        padding: 4px 10px;
+        border-radius: var(--za-radio-chico);
+        padding: 4px 12px;
         background: var(--za-azul-100);
         color: var(--za-azul);
-        font-size: 0.8rem;
+        font-size: 0.82rem;
         font-weight: 700;
-        white-space: nowrap;
-        cursor: pointer;
-        transition: background var(--za-trans);
         &:hover:not(:disabled) { background: var(--za-azul-borde); }
-        &:disabled { opacity: 0.6; cursor: default; }
+        &:disabled { opacity: 0.6; }
         &:focus-visible { outline: 2px solid var(--za-foco); outline-offset: 2px; }
         &.o_peligro { background: var(--za-mal-fondo); color: var(--za-mal); }
     }
     .o_za_franja_enlace {
+        align-self: flex-start;
         border: 0;
         padding: 0;
         background: none;
         color: var(--za-azul);
-        font-size: 0.75rem;
+        font-size: 0.8rem;
         font-weight: 600;
         text-align: left;
         text-decoration: underline;
-        cursor: pointer;
     }
-
-    .o_za_franja_siguiente, .o_za_franja_faltas, .o_za_franja_avisos, .o_za_error, .o_za_exito { flex-basis: 100%; margin: 0; }
-    .o_za_franja_siguiente { font-size: 0.8rem; color: var(--za-tinta-2); }
-    .o_za_franja_faltas { padding-left: 18px; font-size: 0.78rem; color: var(--za-falta); }
+    .o_za_franja_siguiente, .o_za_franja_faltas, .o_za_error, .o_za_exito { margin: 0; }
+    .o_za_franja_siguiente { font-size: 0.82rem; color: var(--za-tinta-2); }
+    .o_za_franja_faltas { padding-left: 18px; font-size: 0.82rem; color: var(--za-falta); }
     .o_za_franja_avisos { display: flex; flex-wrap: wrap; gap: 4px 14px; }
 }
-
-// En el teléfono: el número arriba y las tarjetitas se deslizan de lado.
-@media (max-width: 767.98px) {
-    .o_za .o_za_franja {
-        .o_za_franja_pedido { flex-basis: 100%; }
-        .o_za_franja_detalle { max-width: 160px; }
-    }
-}
+.o_za.o_estrecha .o_za_franja .o_za_franja_boton { min-height: 44px; }

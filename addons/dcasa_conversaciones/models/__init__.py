@@ -51,3 +51,6 @@ from . import ejemplos
 from . import desenlace_reglas, desenlace
 # La etiqueta de venta (2026-12-20): un solo vocabulario con la Zona («Super CRM de ventas»), espejo del desenlace.
 from . import etapa_venta_reglas, etapa_venta, brian_etapa_venta
+# El WhatsApp interno (2026-12-22, docs/WHATSAPP_INTERNO.md): el directorio de trabajadores, sus avisos por el QR y
+# «Solo interno». Apagado de fábrica. Va al final: sus candados corren antes que los demás.
+from . import wa_interno, wa_interno_mensaje, wa_solo_interno

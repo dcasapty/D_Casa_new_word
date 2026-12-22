@@ -105,6 +105,37 @@ export interface Config {
    * 123»). Vacíos si Odoo no los manda: entonces todo sigue como antes (solo la herramienta).
    */
   tienda_datos: { direccion: string; telefono: string };
+  /**
+   * El WhatsApp interno (2026-12-22, docs/WHATSAPP_INTERNO.md): el número del QR es para los trabajadores. Odoo manda la clave SOLO con
+   * «WhatsApp interno» encendido; sin ella, `null` y todo sigue como siempre.
+   */
+  qr_interno: ConfigQrInterno | null;
+}
+
+export interface ConfigQrInterno {
+  /** Los números de los trabajadores (E.164 sin «+»): lo que escriben lo atiende Odoo, nunca Juan. */
+  numeros: string[];
+  /** «Solo interno»: Juan no le escribe a nadie más por el QR. */
+  solo_interno: boolean;
+}
+
+/** ¿Escribió un trabajador? El número COMPLETO e igual, nunca por el final; un `…@lid` no es de nadie. */
+export function esTrabajador(cfg: Config, canal: CanalId, idExterno: string): boolean {
+  return canal === "whatsapp_qr" && !!cfg.qr_interno && cfg.qr_interno.numeros.includes(idExterno);
+}
+
+/**
+ * ¿Todavía no se ha leído ninguna configuración de Odoo (el Worker acaba de arrancar y Odoo no contesta)? Entonces no se sabe si el QR es
+ * «Solo interno» ni quién es trabajador: por ese canal no se contesta ni se atiende nada hasta saberlo.
+ */
+export function qrSinConfigurar(cfg: Config, canal: CanalId): boolean {
+  return canal === "whatsapp_qr" && cfg === CONFIG_POR_DEFECTO;
+}
+
+/** ¿Tiene Juan prohibido escribirle a este número por el QR? Sin configuración de verdad, a nadie. */
+export function vedadoPorSoloInterno(cfg: Config, canal: CanalId, idExterno: string): boolean {
+  if (qrSinConfigurar(cfg, canal)) return true;
+  return canal === "whatsapp_qr" && !!cfg.qr_interno?.solo_interno && !esTrabajador(cfg, canal, idExterno);
 }
 
 /**
@@ -235,6 +266,7 @@ export const CONFIG_POR_DEFECTO: Config = {
   },
   tienda: TIENDA_POR_DEFECTO,
   tienda_datos: { direccion: "", telefono: "" },
+  qr_interno: null,
 };
 
 /** Canales que arrancan encendidos si Odoo no dice nada. La Cloud API y Meta empiezan APAGADOS. */
@@ -378,6 +410,12 @@ export function normalizarPrecios(v: unknown): Record<string, PrecioModelo> {
   return salida;
 }
 
+function normalizarQrInterno(v: unknown): ConfigQrInterno | null {
+  if (!esObjeto(v) || v.activo !== true) return null;
+  const numeros = (Array.isArray(v.numeros) ? v.numeros : []).filter((x): x is string => typeof x === "string" && /^[1-9]\d{8,14}$/.test(x));
+  return { numeros, solo_interno: v.solo_interno === true };
+}
+
 /** Convierte lo que conteste Odoo en una Config completa y segura. Nunca lanza. */
 export function normalizarConfig(crudo: unknown): Config {
   const d = CONFIG_POR_DEFECTO;
@@ -434,6 +472,7 @@ export function normalizarConfig(crudo: unknown): Config {
     pausa_por_defecto_minutos: numero(c.pausa_por_defecto_minutos, d.pausa_por_defecto_minutos, 1, 60 * 24 * 14),
     guardar_foto_perfil: typeof c.guardar_foto_perfil === "boolean" ? c.guardar_foto_perfil : d.guardar_foto_perfil,
     telegram_chats: normalizarChats(c.telegram_chats),
+    qr_interno: normalizarQrInterno(c.qr_interno),
     telegram_abierto: c.telegram_abierto === true,
     comentarios: normalizarComentarios(c.comentarios),
     tienda: normalizarTienda(c.brian_tienda),

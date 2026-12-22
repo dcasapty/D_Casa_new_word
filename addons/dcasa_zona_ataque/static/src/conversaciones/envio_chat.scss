@@ -1,0 +1,8 @@
+// «🚚 Envío» en Conversaciones (2026-12-22): el panel de la Zona dentro de una hoja del chat. ``o_za`` trae sus colores (los
+// mismos tokens --dc-* de Conversaciones, con su noche gris).
+.o_dcj_capa .o_dcj_hoja.o_dcj_envio_hoja { max-width: 520px; }
+.o_dcj_capa .o_dcj_envio_cuerpo.o_za {
+    background: var(--dc-blanco, #FFFFFF);
+    .o_za_panel_envio { padding-top: 0; }
+    .o_za_btn { min-height: 40px; }
+}

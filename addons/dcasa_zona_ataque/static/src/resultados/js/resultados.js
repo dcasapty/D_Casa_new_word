@@ -219,7 +219,7 @@ export class ZaResultados extends Component {
             partes.push(`ventas cerradas por el chat ${porcentaje(r.comision_pct)}`);
         }
         if (r.tienda_pct) {
-            partes.push(`ventas en tienda de clientes a quienes escribió ${porcentaje(r.tienda_pct)} (se suma, no se le quita a la vendedora)`);
+            partes.push(`ventas en tienda de clientes a quienes escribió, o que ella cotizó o vendió, ${porcentaje(r.tienda_pct)} (se suma, no se le quita a la vendedora)`);
         }
         if (r.bono_pct) {
             partes.push(`bono por meta ${porcentaje(r.bono_pct)}`);

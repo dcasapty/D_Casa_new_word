@@ -48,6 +48,7 @@ class TestElDetalleDiceCuandoVenceYComoVaLaEntrega(PantallaCase):
                 for (const parte of partes) {
                     if (!entrega.includes(parte)) { throw new Error('Falta «' + parte + '» en: ' + entrega); }
                 }
+                document.querySelector('.o_za_ficha_historial').open = true;
                 if (contraste(document.querySelector('.o_za_datos dd')) < 4.5) { throw new Error('Se lee mal'); }
                 sinScrollDeLado('el detalle');
                 sinErrores();

@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="dcasa_interfaz.PagosPorValidar">
+        <section class="o_dcasa_panel o_dcasa_lista o_dcasa_pagos" aria-label="Pagos por validar">
+            <div class="o_dcasa_lista_cabeza">
+                <h2><i class="fa fa-check-square-o" aria-hidden="true"/>Pagos por validar</h2>
+                <button type="button" class="o_dcasa_lista_cuenta" t-on-click="verTodos">
+                    <span class="o_dcasa_lista_numero" t-out="state.datos.cantidad"/>
+                    <span>ver todos</span>
+                </button>
+            </div>
+            <ul t-if="state.datos.filas.length" class="list-unstyled mb-0">
+                <li t-foreach="state.datos.filas" t-as="fila" t-key="fila.id" class="o_dcasa_pago" t-att-data-id="fila.id">
+                    <button type="button" class="o_dcasa_pago_foto" t-on-click="() => this.verComprobante(fila)"
+                            t-att-aria-label="'Ver el comprobante de ' + fila.cliente">
+                        <img t-if="fila.imagen" loading="lazy" alt=""
+                             t-attf-src="/web/image/dcasa.za.comprobante/{{fila.id}}/imagen/520x520"/>
+                        <i t-else="" class="fa fa-file-o" aria-hidden="true"/>
+                    </button>
+                    <div class="o_dcasa_pago_datos">
+                        <strong class="o_dcasa_pago_cliente" t-out="fila.cliente"/>
+                        <strong class="o_dcasa_pago_monto" t-out="props.dinero(fila.monto)"/>
+                        <span>Pedido <t t-out="fila.orden"/> · <t t-out="fila.forma or 'No dijo cómo pagó'"/></span>
+                        <small t-attf-class="{{fila.espera_larga ? 'o_dcasa_pago_larga' : ''}}" t-out="fila.espera"/>
+                        <p t-if="fila.freno" class="o_dcasa_pago_freno"><t t-out="fila.a_mano ? 'Se resuelve en Odoo' : 'No se registró por WhatsApp'"/>: <t t-out="fila.freno"/></p>
+                    </div>
+                    <p t-if="fila.propio" class="o_dcasa_pago_propio">Lo mandaste tú: lo valida otra persona.</p>
+                    <p t-elif="fila.su_compra" class="o_dcasa_pago_propio">Es una compra tuya: lo valida otra persona.</p>
+                    <div t-elif="fila.a_mano" class="o_dcasa_pago_acciones">
+                        <button type="button" class="btn btn-outline-primary o_dcasa_pago_abrir"
+                                t-on-click="() => this.verComprobante(fila)">Abrir</button>
+                    </div>
+                    <div t-elif="state.abierto !== fila.id" class="o_dcasa_pago_acciones">
+                        <button type="button" class="btn btn-outline-primary o_dcasa_pago_no"
+                                t-on-click="() => this.abrir(fila, 'no')">No entró</button>
+                        <button type="button" class="btn btn-outline-primary o_dcasa_pago_otro_monto"
+                                t-on-click="() => this.abrir(fila, 'otro')">Entró otro monto</button>
+                        <button type="button" class="btn btn-primary o_dcasa_pago_si"
+                                t-on-click="() => this.abrir(fila, 'si')">Sí entró</button>
+                    </div>
+                    <div t-elif="state.que === 'si'" class="o_dcasa_pago_respuesta">
+                        <p>Se registra el pago completo de <strong t-out="props.dinero(fila.monto)"/>. Si fue otro
+                            monto, toca «Volver» y «Entró otro monto».</p>
+                        <div class="o_dcasa_pago_acciones">
+                            <button type="button" class="btn btn-outline-primary" t-att-disabled="state.ocupado"
+                                    t-on-click="volver">Volver</button>
+                            <button type="button" class="btn btn-primary o_dcasa_pago_registrar" t-att-disabled="state.ocupado"
+                                    t-on-click="() => this.siEntro(fila)">Registrar pago</button>
+                        </div>
+                    </div>
+                    <div t-elif="state.que === 'otro'" class="o_dcasa_pago_respuesta">
+                        <p>No se registra nada todavía. Queda para resolverlo en Odoo, donde se pone lo que entró, y se le
+                            avisa a quien lo mandó.</p>
+                        <div class="o_dcasa_pago_acciones">
+                            <button type="button" class="btn btn-outline-primary" t-att-disabled="state.ocupado"
+                                    t-on-click="volver">Volver</button>
+                            <button type="button" class="btn btn-primary o_dcasa_pago_dejar" t-att-disabled="state.ocupado"
+                                    t-on-click="() => this.otroMonto(fila)">Dejarlo para Odoo</button>
+                        </div>
+                    </div>
+                    <div t-else="" class="o_dcasa_pago_respuesta">
+                        <p>¿Por qué no entró?</p>
+                        <div class="o_dcasa_pago_motivos">
+                            <button t-foreach="state.datos.motivos" t-as="motivo" t-key="motivo" type="button"
+                                    class="btn btn-outline-primary" t-att-disabled="state.ocupado"
+                                    t-on-click="() => this.noEntro(fila, motivo)" t-out="motivo"/>
+                        </div>
+                        <form class="o_dcasa_pago_otro" t-on-submit.prevent="() => this.noEntro(fila, state.motivo)">
+                            <input type="text" class="form-control" maxlength="300" placeholder="Otro motivo"
+                                   aria-label="Otro motivo" t-model="state.motivo"/>
+                            <button type="submit" class="btn btn-primary" t-att-disabled="state.ocupado">Rechazar</button>
+                            <button type="button" class="btn btn-outline-primary" t-att-disabled="state.ocupado"
+                                    t-on-click="volver">Volver</button>
+                        </form>
+                    </div>
+                    <p t-if="state.error and state.abierto === fila.id" class="o_dcasa_error" role="alert" t-out="state.error"/>
+                </li>
+            </ul>
+            <p t-else="" class="o_dcasa_vacio">No hay pagos por validar.</p>
+        </section>
+    </t>
+</templates>

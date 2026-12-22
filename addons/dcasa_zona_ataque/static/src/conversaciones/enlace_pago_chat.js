@@ -14,9 +14,20 @@ import { patch } from "@web/core/utils/patch";
 import { useService } from "@web/core/utils/hooks";
 import { CajaRespuesta } from "@dcasa_conversaciones/js/caja";
 import { DcasaConversaciones } from "@dcasa_conversaciones/js/conversaciones";
+import { esCelular } from "@dcasa_conversaciones/js/preferencias";
+import { FichaCliente } from "@dcasa_conversaciones/js/ficha";
+import { ZaCopiarDatos } from "../pantalla/js/copiar_datos";
 import { ZaEnlaceDePago } from "../pantalla/js/enlace_pago";
 
 const MODELO_CHAT = "dcasa.conversacion";
+
+/** «Mandar al cliente»: queda escrito en la caja de ESE chat, sin enviarse; lo que ya estaba escrito no se pierde. */
+function ponerEnElBorrador(almacen, conversacionId, texto) {
+    const borrador = almacen.borradorDe(conversacionId);
+    const antes = (borrador.texto || "").trim();
+    borrador.texto = antes && antes !== texto ? `${antes}\n\n${texto}` : texto;
+    borrador.modo = "respuesta";
+}
 
 export class DcEnlacePagoChat extends Component {
     static template = "dcasa_zona_ataque.EnlacePagoChat";
@@ -47,6 +58,14 @@ export class DcEnlacePagoChat extends Component {
         this.almacen.cerrarPanel();
     }
 
+    pedirTexto(ordenId) {
+        return this.orm.call(MODELO_CHAT, "datos_para_confirmar", [this.conversacionId], { orden_id: ordenId });
+    }
+
+    ponerEnCaja(texto) {
+        ponerEnElBorrador(this.almacen, this.conversacionId, texto);
+    }
+
     async alEnviar(r) {
         if (r.conversacion) {
             this.almacen.actualizarFila(r.conversacion);
@@ -74,3 +93,17 @@ patch(CajaRespuesta.prototype, {
 });
 
 DcasaConversaciones.components = { ...DcasaConversaciones.components, DcEnlacePagoChat };
+
+// «Copiar datos» en la ficha del cliente (2026-12-22): con el mismo interruptor del enlace de pago de las vendedoras.
+FichaCliente.components = { ...FichaCliente.components, ZaCopiarDatos };
+patch(FichaCliente.prototype, {
+    pedirDatos() {
+        return this.almacen.orm.call(MODELO_CHAT, "datos_para_confirmar", [this.almacen.seleccionadaId]);
+    },
+    ponerDatosEnCaja(texto) {
+        ponerEnElBorrador(this.almacen, this.almacen.seleccionadaId, texto);
+        if (this.almacen.fichaAbierta && esCelular()) {
+            this.almacen.cerrarFicha();   // en el celular la ficha tapa el chat
+        }
+    },
+});

@@ -19,6 +19,9 @@ Telegram; solo informa en Resultados «Compraron sin que la Zona les escribiera�
   misma ficha del cliente o el mismo celular.
 * A quién se le acredita: a la PERSONA de la Zona cuyo mensaje cuenta (el último que renueva los 30 días, antes del
 pago); si lo escribió un agente de IA o Juan en modo Zona, a la persona del caso.
+* Desde el 2026-12-22 también cuenta, sin mensaje, la venta que la persona de la Zona cotizó o de la que es la
+vendedora (``atribucion_propia.py``; solo pagos desde ``dcasa.za.ajustes.venta_propia_desde``). ``motivo`` dice por qué
+cuenta cada venta. Esas ventas pueden no tener caso.
 * ``origen`` y ``forma``: si la Zona lo consiguió por su cuenta o si hizo todo el recorrido (Juan → vendedora → ventana
   perdida → zona roja → compró); el recorrido viene de ``dcasa.za.ruta``.
 * La atribución NUNCA hace fallar un cobro: quien la llama la envuelve en un savepoint (ver ``atribucion_move.py``).
@@ -40,7 +43,7 @@ from odoo.exceptions import UserError
 
 from . import atribucion_reglas as AR
 from . import reglas as R
-from .ajustes import GRUPO_AGENTE, GRUPO_PERSONA
+from .ajustes import GRUPO_AGENTE, GRUPO_PERSONA, es_persona
 
 _logger = logging.getLogger(__name__)
 
@@ -66,8 +69,8 @@ class ZaAtribucion(models.Model):
     move_id = fields.Many2one('account.move', 'Factura de Odoo', readonly=True, index='btree_not_null',
                               ondelete='set null')
     orden_id = fields.Many2one('sale.order', 'Pedido', readonly=True, index='btree_not_null', ondelete='set null')
-    caso_id = fields.Many2one('dcasa.za.caso', 'Caso de la Zona', required=True, readonly=True, index=True,
-                              ondelete='restrict')
+    caso_id = fields.Many2one('dcasa.za.caso', 'Caso de la Zona', readonly=True, index=True, ondelete='restrict',
+                              help='Vacío: la persona de la Zona hizo la venta de un cliente que no tenía caso.')
     partner_id = fields.Many2one('res.partner', 'Cliente', required=True, readonly=True, index=True,
                                  ondelete='restrict')
     persona_id = fields.Many2one('res.users', 'Persona de la Zona', readonly=True, index='btree_not_null',
@@ -82,6 +85,10 @@ class ZaAtribucion(models.Model):
     forma = fields.Selection(AR.FORMAS, 'Recorrido', compute='_compute_forma', store=True)
     canal_de_compra = fields.Selection(AR.CANALES_DE_COMPRA, 'Dónde compró', required=True, readonly=True, index=True)
     via = fields.Selection(AR.VIAS, 'Cómo supimos que es suya', readonly=True)
+    motivo = fields.Selection(
+        AR.MOTIVOS, 'Por qué cuenta', readonly=True,
+        help='La Zona le escribió al cliente antes del pago, armó la cotización o es la vendedora de la venta. Si se '
+             'cumplen varias, sale la primera; la venta paga una sola vez.')
     pagada_el = fields.Date('Pagada el (hora de Panamá)', required=True, readonly=True, index=True)
     ultimo_mensaje_en = fields.Datetime(
         'Último mensaje de la Zona', readonly=True,
@@ -333,9 +340,9 @@ class ZaAtribucion(models.Model):
         return list(vistos.values())
 
     @api.model
-    def _usuarios_de_la_zona(self):
+    def _usuarios_de_la_zona(self, antes_de=None):
         """Quienes escriben por la Zona: las personas y los agentes (también los que ya se fueron: lo que escribieron
-        sigue contando)."""
+        sigue contando). ``antes_de``: el límite del pago que se mira (lo usa ``atribucion_propia.py``)."""
         grupos = self.env.ref(GRUPO_PERSONA) | self.env.ref(GRUPO_AGENTE)
         Usuario = self.env['res.users'].sudo().with_context(active_test=False)
         return Usuario.search([('all_group_ids', 'in', grupos.ids)])
@@ -351,7 +358,7 @@ class ZaAtribucion(models.Model):
         sin_usuario = self.env['res.users']
         eventos = []
         if chat:
-            zona = self._usuarios_de_la_zona() | caso.persona_id
+            zona = self._usuarios_de_la_zona(antes_de) | caso.persona_id
             mensajes = self.env['dcasa.mensaje'].sudo().search([
                 ('conversacion_id', '=', chat.id), ('tipo', '=', 'mensaje'), ('ts', '>=', caso.pasado_en),
                 ('ts', '<', antes_de), '|',
@@ -379,7 +386,7 @@ class ZaAtribucion(models.Model):
             return []
         try:
             with self.env.cr.savepoint():
-                zona = self._usuarios_de_la_zona() | caso.persona_id
+                zona = self._usuarios_de_la_zona(antes_de) | caso.persona_id
                 mensajes = self.env['dcasa.mensaje'].sudo().search([
                     ('conversacion_id', '=', oficial.id), ('tipo', '=', 'mensaje'), ('ts', '>=', caso.pasado_en),
                     ('ts', '<', antes_de), ('plantilla_id', '=', False), '|',
@@ -524,9 +531,15 @@ class ZaAtribucion(models.Model):
         return max(cobros.mapped('create_date'), default=False) or fields.Datetime.now()
 
     @api.model
+    def _cerrada_por_la_zona(self, ordenes):
+        return bool(ordenes.sudo().filtered(lambda o: o.dcasa_za_canal_de_compra == 'chat' or (
+            o.dcasa_za_caso_id and not o.dcasa_za_canal_de_compra)))
+
+    @api.model
     def _atribuir_factura(self, move, en_vivo=True):
         """Atribuye la factura pagada a la Zona si la Zona le escribió al cliente ANTES del pago y cae dentro de los 30
-        días del último mensaje de algún caso. Idempotente. Devuelve la atribución (vacía si no es de la Zona). Corre
+        días del último mensaje de algún caso o, si no, si la venta es de la persona de la Zona (la cotizó o es su
+        vendedora: ``_venta_propia``). Idempotente. Devuelve la atribución (vacía si no es de la Zona). Corre
         con sudo: quien llama ya la envolvió en un savepoint. ``en_vivo``: se atribuye en el momento del cobro (el
         cron, que llega tarde, lo pone en falso).
 
@@ -557,17 +570,24 @@ class ZaAtribucion(models.Model):
                 if habria:
                     sin_mensaje.append((caso.id, via, caso.pasado_en, viejos))
         elegido = AR.elegir([(c[0], c[1], c[2]) for c in validos])
-        if not elegido:
+        propia = self._venta_propia(move, ordenes, dia_de_pago)
+        if not elegido and not propia:
             self._anotar_sin_mensaje(move, ordenes, dia_de_pago, cobrada_en, neto, sin_mensaje)
             return self.browse()
-        caso = self.env['dcasa.za.caso'].sudo().browse(elegido[0])
-        via = elegido[1]
-        _caso_id, _via, _pase, datos, usuario = next(c for c in validos if c[0] == caso.id)
+        if elegido:
+            caso, via = self.env['dcasa.za.caso'].sudo().browse(elegido[0]), elegido[1]
+            _caso_id, _via, _pase, datos, usuario = next(c for c in validos if c[0] == caso.id)
+            motivo, persona = 'mensaje', self._persona_de(caso, usuario)
+            de_nadie = not persona or not es_persona(persona._za_principal())
+            if propia and (caso.etapa == 'perdido' or (de_nadie and propia[1])):
+                # Había descartado el caso, o el mensaje que cuenta no es de nadie (Juan, una plantilla) y el caso no
+                # tiene persona: la venta la hizo ella, sí da comisión.
+                motivo, persona = propia
+        else:
+            caso, via = self._caso_de_la_venta_propia(move, ordenes, dia_de_pago, limite)
+            (motivo, persona), datos = propia, {}
         es_web = self._es_web(move)
-        cerrada = bool(ordenes.filtered(lambda o: o.dcasa_za_canal_de_compra == 'chat'
-                                        or (o.dcasa_za_caso_id and not o.dcasa_za_canal_de_compra)))
-        canal = AR.canal_de_compra(es_web=es_web, cerrada_por_la_zona=cerrada)
-        persona = self._persona_de(caso, usuario)
+        canal = AR.canal_de_compra(es_web=es_web, cerrada_por_la_zona=self._cerrada_por_la_zona(ordenes))
         vendedora = self._vendedora_de(caso, move, ordenes, canal, persona)
         # «Recuperó una cotización muerta» (el dueño, 2026-12-12: «las vendedoras no lograron vender, quedó la
         # cotización
@@ -577,7 +597,7 @@ class ZaAtribucion(models.Model):
         # mensaje antes del pago); no cambia ninguna comisión. Un cliente propio de la Zona no «recupera» nada: lo
         # que ya
         # estaba cotizado con una vendedora no es una cotización muerta de la Zona.
-        recupera = caso.origen != 'propio' and (caso.motivo_ingreso == 'cotizacion' or any(
+        recupera = bool(caso) and caso.origen != 'propio' and (caso.motivo_ingreso == 'cotizacion' or any(
             o.create_date and o.create_date < caso.pasado_en for o in ordenes))
         # Si antes había quedado como «sin mensaje» (el pago se rehízo y ahora la Zona sí le había escrito), esa nota ya
         # no dice la verdad: pasa a anulada para que no cuente dos veces.
@@ -585,8 +605,9 @@ class ZaAtribucion(models.Model):
             self.env._('La factura %s ahora sí cuenta como venta de la Zona.', move.name))
         atribucion = self.sudo().create({
             'name': move.name, 'move_id': move.id, 'orden_id': ordenes[:1].id or False, 'caso_id': caso.id,
-            'partner_id': move.commercial_partner_id.id, 'persona_id': persona.id or False,
-            'vendedora_id': vendedora.id or False, 'origen': caso.origen, 'canal_de_compra': canal, 'via': via,
+            'partner_id': move.commercial_partner_id.id, 'persona_id': persona.id or False, 'motivo': motivo,
+            'vendedora_id': vendedora.id or False, 'origen': caso.origen or 'propio', 'canal_de_compra': canal,
+            'via': via,
             'pagada_el': dia_de_pago, 'neto_centavos': neto, 'recupera_cotizacion': recupera, 'regla_mensaje': True,
             'cobrada_en': cobrada_en, 'envio_centavos': envio, **dict(zip(
                 ('devuelto_centavos', 'devuelto_envio_centavos'), self._devuelto_y_envio_de(move, neto, envio),
@@ -610,8 +631,7 @@ class ZaAtribucion(models.Model):
             return self.browse()
         caso = self.env['dcasa.za.caso'].sudo().browse(elegido[0])
         datos = next(c[3] for c in candidatos if c[0] == caso.id)
-        canal = AR.canal_de_compra(es_web=self._es_web(move), cerrada_por_la_zona=bool(ordenes.filtered(
-            lambda o: o.dcasa_za_canal_de_compra == 'chat' or (o.dcasa_za_caso_id and not o.dcasa_za_canal_de_compra))))
+        canal = AR.canal_de_compra(es_web=self._es_web(move), cerrada_por_la_zona=self._cerrada_por_la_zona(ordenes))
         return self.sudo().create({
             'name': move.name, 'move_id': move.id, 'orden_id': ordenes[:1].id or False, 'caso_id': caso.id,
             'partner_id': move.commercial_partner_id.id, 'origen': caso.origen, 'canal_de_compra': canal,
@@ -689,7 +709,7 @@ class ZaAtribucion(models.Model):
         def la_ruta():
             # Lo que la Zona cerró ya lo anotó el cierre con el primer pago («Compró» una sola vez por pedido); aquí se
             # anota lo que compró por su lado (tienda, sitio web o el mismo cliente por otra vía).
-            if not ordenes.filtered(lambda o: o.dcasa_za_caso_id == caso):
+            if not caso or not ordenes.filtered(lambda o: o.dcasa_za_caso_id == caso):
                 Ruta._anotar(partner, 'compro', None, caso, persona, detalle=move.name, orden=ordenes[:1],
                              canal_de_compra=self.canal_de_compra)
 
@@ -699,7 +719,8 @@ class ZaAtribucion(models.Model):
                                                     factura=move.name, canal=canal,
                                                     monto=f'{self.neto_centavos / 100:,.2f}'),
                 persona, datos={'atribucion_id': self.id, 'factura': move.name, 'canal': self.canal_de_compra,
-                                'via': self.via, 'neto_centavos': self.neto_centavos})
+                                'via': self.via, 'motivo': self.motivo, 'neto_centavos': self.neto_centavos},
+                cliente=partner)
 
         def el_dato():
             # Solo un DATO en la orden. Nunca ``dcasa_za_caso_id``: esa marca es de «la cerró la Zona» y dispara la
@@ -755,7 +776,7 @@ class ZaAtribucion(models.Model):
             venta.write({'comision_estado': 'sin-mensaje' if estado == 'sin_mensaje' else 'anulada'})
             self.env['dcasa.za.evento']._anotar(venta.caso_id, 'nota', 'sistema', self.env._(
                 'La venta %(factura)s dejó de contar: %(motivo)s', factura=venta.name, motivo=motivo), None,
-                datos={'atribucion_id': venta.id})
+                datos={'atribucion_id': venta.id}, cliente=venta.partner_id)
 
     def _cerrar_sin_mensaje(self, motivo):
         """Una fila «sin mensaje» que ya no dice la verdad (la factura ahora sí es de la Zona, o ya no está pagada)

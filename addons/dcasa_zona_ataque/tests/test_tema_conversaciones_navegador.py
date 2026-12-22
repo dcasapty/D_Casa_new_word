@@ -42,7 +42,8 @@ class TestLaZonaSeVeComoConversaciones(PantallaCase):
     def recorrido(self):
         return TOKEN + """
             await esperar(() => tarjetas().length === 2, 'las tarjetas');
-            // Se abre con «Míos» prendido (pedido del dueño): así se ve el elegido.
+            // Se abre sin filtros: se prende «Míos» para ver el elegido.
+            document.querySelector('.o_za_chips .o_za_chip[data-filtro=mios]').click();
             await esperar(() => document.querySelector('.o_za_chips .o_za_chip.o_activa[data-filtro=mios]'), 'Míos prendido');
             await pausa(600);   // que terminen las transiciones de color (180 ms) del filtro elegido
             // El fondo y las superficies son los de Conversaciones (los `--dc-*`), no el hueso.
@@ -59,7 +60,7 @@ class TestLaZonaSeVeComoConversaciones(PantallaCase):
             igual(getComputedStyle(chip.querySelector('.o_za_cuenta')).color, token('--dc-azul-600'), 'El número del filtro elegido');
             leible([['.o_za_pestana', 4.5], ['.o_za_atajo span', 4.5], ['.o_za_chip', 4.5], ['.o_za_chip_mas', 4.5],
                     ['.o_za_seccion_titulo span', 4.5],
-                    ['.o_za_tarjeta .o_za_cliente', 4.5], ['.o_za_porque', 4.5]]);
+                    ['.o_za_tarjeta .o_za_cliente', 4.5], ['.o_za_ultimo', 4.5], ['.o_za_atiende', 4.5]]);
             // Sin títulos en Anton ni Oswald: la letra del panel (Inter), como Conversaciones.
             for (const sel of ['.o_za_pestana', '.o_za_seccion_titulo']) {
                 const letra = getComputedStyle(document.querySelector(sel)).fontFamily;

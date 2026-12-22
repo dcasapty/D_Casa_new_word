@@ -28,6 +28,14 @@ VIAS = [
 ]
 PRIORIDAD_DE_LA_VIA = {'cierre': 0, 'codigo': 1, 'cliente': 2, 'celular': 3}
 
+# Por qué cuenta la venta (2026-12-22, ``atribucion_propia.py``).
+MOTIVOS = [
+    ('mensaje', 'Le escribió antes del pago'),
+    ('cotizacion', 'Armó la cotización'),
+    ('vendedora', 'Es la vendedora de la venta'),
+]
+NOMBRE_DEL_MOTIVO = dict(MOTIVOS)
+
 # Por qué la comisión de una venta salió así. Lo que no es «calculada» queda escrito y no se vuelve a calcular: las
 # cifras solo rigen hacia adelante.
 ESTADOS_DE_COMISION = [

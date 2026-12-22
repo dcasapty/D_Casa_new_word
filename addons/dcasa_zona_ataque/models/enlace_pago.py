@@ -33,12 +33,9 @@ se ajustan TRES valores de ESA cotización (no los de la empresa): ``require_pay
 Odoo confirma la venta sola y la Zona la cierra como siempre (``cierre_pago``). Una venta ya confirmada que aún no tiene
 pago (``sale``) se cobra con ``payment_amount`` = su total.
 """
-import re
-
 from odoo import api, fields, models
 from odoo.addons.dcasa_contactos.models import claves
-from odoo.addons.dcasa_contactos.models.coincidencias import CEDULA_O_RUC
-from odoo.addons.dcasa_socios.models import bien_escrito as B
+from odoo.addons.dcasa_contactos.models import identificacion as I
 from odoo.addons.dcasa_sofia.models import reglas as RS
 from odoo.exceptions import UserError
 
@@ -46,20 +43,15 @@ from .cierre_api import ESTADOS_PARA_COBRAR
 
 # Lo que se le agrega a la página del pedido para que abra directo la ventana «Pagar» (``sale_sidebar.js``).
 ABRIR_EL_PAGO = '&allow_payment=yes'
-# El «DV» del RUC de una empresa («155779346-2-2026 DV7»): es parte del RUC, no estorba.
-_DV = re.compile(r'-?DV-?\d{1,2}$')
 MINIMO_CALLE = 4   # letras que hacen falta para que la calle o la barriada diga algo («Ca», «-» no dicen nada)
 # Lo que la persona contesta a «¿envío o retiro?» desde el botón del enlace.
 ENTREGAS_DEL_ENLACE = ('retiro', 'domicilio')
 
 
-def cedula_valida(texto):
-    """¿``texto`` es una cédula o un RUC de Panamá? Se normaliza como en dcasa_contactos (``llave_vat``) y se mira que
-    tenga la forma de dos guiones («8-123-456», «E-8-123456», «PE-12-345», «155779346-2-2026», con o sin su DV)."""
-    llave = claves.llave_vat(texto)
-    if not llave:
-        return False
-    return bool(CEDULA_O_RUC.match(_DV.sub('', llave)))
+def cedula_valida(texto, tipo=None):
+    """¿``texto`` es una cédula, un RUC o un pasaporte? Una sola revisión para el equipo y para el cliente
+    (``dcasa_contactos/models/identificacion.py``). ``tipo``: lo que dice la ficha (``dcasa_tipo_id``), si lo dice."""
+    return I.revisar(texto, tipo)['ok']
 
 
 def _con_letras(texto, minimo=1):
@@ -91,7 +83,8 @@ class EnlaceDePagoReglas(models.AbstractModel):
     @api.private
     @api.model
     def _entrega(self, orden):
-        """Cómo se entrega, para el enlace: ``retiro``, ``ferguson``, ``domicilio`` o ``''`` (falta decirlo). No mira
+        """Cómo se entrega, para el enlace: ``retiro``, ``ferguson``, ``uno_express``, ``domicilio`` o ``''`` (falta
+        decirlo). No mira
         la zona, el precio del envío ni el punto del mapa: eso no frena el enlace. Con «Envío o retiro obligatorio»
         apagado (o sin un método de retiro que escoger) lo que no dice nada se toma como a domicilio, como siempre."""
         Caso = self.env['dcasa.za.caso']
@@ -128,10 +121,13 @@ class EnlaceDePagoReglas(models.AbstractModel):
         if entrega not in ENTREGAS_DEL_ENLACE:
             raise UserError(self.env._('«entrega» es «retiro» (retira en la tienda) o «domicilio» (se le lleva).'))
         orden = orden.sudo()
+        Envio = self.env['dcasa.envio.reglas']
         retira = self._entrega(orden) == 'retiro'
         if entrega == 'domicilio':
-            if retira and orden.state in ('draft', 'sent'):
-                orden.carrier_id = False   # ya no retira: va a su casa
+            if orden.state in ('draft', 'sent') and (retira or not Envio._freno(orden)):
+                antes = orden.amount_total
+                Envio._pasar_a_domicilio(orden)   # ya no retira: va a su casa
+                Envio._anotar_total(orden, antes)
             if not orden.dcasa_za_a_domicilio:
                 orden.dcasa_za_a_domicilio = True
             return
@@ -140,7 +136,10 @@ class EnlaceDePagoReglas(models.AbstractModel):
         if orden.state not in ('draft', 'sent'):
             raise UserError(self.env._('La venta %s ya está confirmada: el retiro en la tienda se le pone en la venta '
                                        '(«Método de entrega»), no desde el enlace.', orden.name))
+        orden = Envio._tocable(orden)   # con un pago en curso, el total no se cambia
+        antes = orden.amount_total
         (poner_retiro or self._poner_retiro)(orden)
+        Envio._anotar_total(orden, antes)
         orden.dcasa_za_a_domicilio = False
 
     @api.private
@@ -151,10 +150,11 @@ class EnlaceDePagoReglas(models.AbstractModel):
         orden = orden.sudo()
         if self._entrega(orden) != 'domicilio':
             return []
-        avisos = []
+        sin_tarifa = self._aviso_sin_tarifa(orden)
+        avisos = [sin_tarifa] if sin_tarifa else []
         como = orden._dcasa_como_se_entrega()
         envios = orden.order_line.filtered(lambda linea: linea._dcasa_es_envio() and not linea.display_type)
-        if not envios:
+        if not envios and not sin_tarifa:
             avisos.append(self.env._(
                 'El enlace cobra $%(total)s: el envío a domicilio NO va incluido. Si se lo vas a cobrar, súmalo en '
                 '«🚚 Envío» antes de mandar el enlace.', total=f'{orden.amount_total:,.2f}'))
@@ -163,6 +163,19 @@ class EnlaceDePagoReglas(models.AbstractModel):
                 'Todavía no está la ubicación exacta del cliente (el punto en el mapa para el chofer): pídesela en '
                 '«🚚 Envío». No frena el enlace.'))
         return avisos
+
+    @api.private
+    @api.model
+    def _aviso_sin_tarifa(self, orden):
+        """Va a domicilio a una zona SIN tarifa (2026-12-22): hay que leerlo y confirmarlo antes de que el enlace le
+        llegue al cliente, o pagaría sin ese envío. ``''`` si no es el caso."""
+        donde = self.env['dcasa.envio.reglas']._sin_tarifa(orden)
+        if not donde:
+            return ''
+        return self.env._(
+            'El envío a %(donde)s se cotiza aparte: esa zona no tiene tarifa y NO va cobrado en el enlace (cobra '
+            '%(total)s). Dile al cliente cuánto le sale ese envío antes de mandárselo.', donde=donde,
+            total=f'${orden.sudo().amount_total:,.2f}')
 
     # ------------------------------------------------------------------
     # Los datos del cliente
@@ -173,42 +186,59 @@ class EnlaceDePagoReglas(models.AbstractModel):
     def _datos_que_faltan(self, orden):
         """Lo que le falta a la cotización para sacar el enlace de pago, en palabras sencillas (lista vacía: completa).
         Mira la ficha del cliente de la venta (y la de su empresa para la cédula) y la dirección de entrega."""
+        return [frase for _codigo, frase in self._faltantes(orden)]
+
+    @api.private
+    @api.model
+    def _faltantes(self, orden):
+        """``[(código, frase)]`` de lo que falta: ``nombre``, ``cedula``, ``correo``, ``celular``, ``entrega``,
+        ``uno_express`` o ``direccion``. El código dice quién lo puede completar (``compra_cliente.py``)."""
         orden = orden.sudo()
         cliente = orden.partner_id
         faltan = []
         motivo = RS.falta_el_nombre(cliente.name)
         if motivo:
-            faltan.append(self.env._('Falta el nombre y apellidos del cliente (hoy dice «%(nombre)s»: %(motivo)s).',
-                                     nombre=(cliente.name or '').strip(), motivo=motivo)
-                          if (cliente.name or '').strip() else self.env._('Falta el nombre y apellidos del cliente.'))
-        cedula = cliente.vat or cliente.commercial_partner_id.vat
-        if not (cedula or '').strip():
-            faltan.append(self.env._('Falta la cédula del cliente.'))
-        elif not cedula_valida(cedula):
-            faltan.append(self.env._('La cédula del cliente está mal escrita («%s»): se escribe con sus guiones, como '
-                                     '8-123-456.', cedula.strip()))
+            faltan.append(('nombre', self.env._(
+                'Falta el nombre y apellidos del cliente (hoy dice «%(nombre)s»: %(motivo)s).',
+                nombre=(cliente.name or '').strip(), motivo=motivo) if (cliente.name or '').strip()
+                else self.env._('Falta el nombre y apellidos del cliente.')))
+        ficha = cliente if cliente.vat else cliente.commercial_partner_id
+        if not (ficha.vat or '').strip():
+            faltan.append(('cedula', self.env._('Falta la cédula del cliente.')))
+        elif not cedula_valida(ficha.vat, ficha.dcasa_tipo_id):
+            faltan.append(('cedula', self.env._(
+                'La cédula del cliente está mal escrita («%s»): se escribe con sus guiones, como 8-123-456. Si es un '
+                'pasaporte, escoge «Pasaporte» en la ficha.', ficha.vat.strip())))
         correo = (cliente.email or '').strip()
-        codigo, sugerencia = B.problema_del_correo(correo)
+        codigo, sugerencia = cliente._dcasa_problema_del_correo(correo)
         if codigo == 'vacio':
-            faltan.append(self.env._('Falta el correo electrónico del cliente.'))
+            faltan.append(('correo', self.env._('Falta el correo electrónico del cliente.')))
         elif codigo == 'dedo' and sugerencia:
-            faltan.append(self.env._('Revisa el correo del cliente («%(correo)s»): ¿quisiste decir %(sugerencia)s?',
-                                     correo=correo, sugerencia=sugerencia))
+            faltan.append(('correo', self.env._(
+                'Revisa el correo del cliente («%(correo)s»): ¿quisiste decir %(sugerencia)s?', correo=correo,
+                sugerencia=sugerencia)))
         elif codigo:
-            faltan.append(self.env._('El correo del cliente no sirve («%s»): pídele uno de verdad.', correo))
+            faltan.append(('correo', self.env._('El correo del cliente no sirve («%s»): pídele uno de verdad.',
+                                                correo)))
         telefono = (cliente.phone or '').strip() or (orden.partner_shipping_id.phone or '').strip()
         if not telefono:
-            faltan.append(self.env._('Falta el número de celular del cliente.'))
+            faltan.append(('celular', self.env._('Falta el número de celular del cliente.')))
         elif not claves.llave_telefono(telefono):
-            faltan.append(self.env._('El celular del cliente no es válido («%s»): en Panamá son 8 números, como '
-                                     '6123-4567; si es de otro país, con + y el código del país.', telefono))
+            faltan.append(('celular', self.env._(
+                'El celular del cliente no es válido («%s»): en Panamá son 8 números, como 6123-4567; si es de otro '
+                'país, con + y el código del país.', telefono)))
         # Del envío, el enlace solo pregunta si es envío o retiro (2026-12-20): ni la zona, ni el precio del envío, ni
         # el punto del mapa lo frenan. Si retira en la tienda, la dirección no hace falta.
         entrega = self._entrega(orden)
         if not entrega:
-            faltan.append(self._frase_falta_entrega())
+            faltan.append(('entrega', self._frase_falta_entrega()))
         elif entrega != 'retiro':
-            faltan += self._falta_en_la_direccion(orden.partner_shipping_id or cliente)
+            if orden._dcasa_uno_express_por_confirmar():
+                faltan.append(('uno_express', self.env._(
+                    'Va por Uno Express y todavía no tiene precio: pónselo en «🚚 ¿Cómo se entrega?». Sin eso el '
+                    'enlace cobraría sin el envío.')))
+            faltan += [('direccion', frase)
+                       for frase in self._falta_en_la_direccion(orden.partner_shipping_id or cliente)]
         return faltan
 
     @api.private
@@ -260,10 +290,15 @@ class EnlaceDePagoReglas(models.AbstractModel):
 
     @api.private
     @api.model
-    def _url_de_pago(self, orden):
+    def _url_de_pago(self, orden, vence=None):
         """Deja ESA venta lista para pagarse completa sin firma ni sesión y devuelve su enlace con el ``access_token``.
         Quien llama ya revisó los datos y que se pueda cobrar."""
         orden = orden.sudo()
+        if orden._dcasa_aparte_por_confirmar():
+            raise UserError(self.env._('%s Una persona tiene que confirmarlo al mandar el enlace: no se mandó nada.',
+                                       self._aviso_sin_tarifa(orden)))
+        # Cada enlace que sale arranca su reloj (``enlace_pago_vigencia``): vale las horas de Ajustes de la Zona.
+        orden._dcasa_marcar_enlace(vence)
         if orden.state in ('draft', 'sent'):
             valores = {'require_payment': True, 'require_signature': False, 'prepayment_percent': 1.0}
             if any(orden[campo] != valor for campo, valor in valores.items()):
@@ -299,7 +334,8 @@ class EnlaceDePagoReglas(models.AbstractModel):
         como = self._entrega(orden)
         return {'total': round(orden.amount_total, 2), 'partner_id': orden.partner_id.id, 'retiro': como == 'retiro',
                 'entrega': como, 'falta_entrega': not como, 'avisos': self._avisos(orden), 'cobra': 'total',
-                'enviado': False, 'programado': False, 'programado_para': None, 'ya_estaba': False}
+                'enviado': False, 'programado': False, 'programado_para': None, 'ya_estaba': False,
+                'confirmar': None}
 
 
 class ZaCasoEnlacePago(models.Model):
@@ -355,11 +391,11 @@ class ZaCasoEnlacePago(models.Model):
         return self.env['dcasa.enlace.pago']._enlace_listo(orden)
 
     @api.model
-    def za_enlace_de_pago(self, caso_id, orden_id, entrega=None, enviar=False):
+    def za_enlace_de_pago(self, caso_id, orden_id, entrega=None, enviar=False, confirmado=False):
         """«Enlace de pago» de la pantalla. Siempre devuelve la misma forma::
 
             {listo, faltan, enlace, total, orden, partner_id, retiro, entrega, falta_entrega, avisos, cobra,
-             enviado, programado, programado_para, ya_estaba}
+             enviado, programado, programado_para, ya_estaba, confirmar}
 
         * ``listo`` falso: ``faltan`` dice, una por una, cada cosa que falta; ``enlace`` es ``None`` y no se mandó nada
           ni se tocó el cobro de la venta. ``falta_entrega`` verdadero: solo falta contestar «¿envío o retiro?»; se
@@ -370,13 +406,17 @@ class ZaCasoEnlacePago(models.Model):
         * ``enviar=True``: además se lo manda al cliente por el chat del caso (lo mismo que
           ``za_enviar_pago(caso_id, orden_id, 'web')``, con todos sus frenos). ``enviado`` lo dice; ``programado``, si
           el ritmo del QR lo dejó para más tarde; ``ya_estaba``, si ese mismo enlace ya había salido. Si falta algo,
-          no sale nada."""
+          no sale nada. Si va a una zona sin tarifa, tampoco: ``confirmar`` trae el aviso y se vuelve a llamar con
+          ``confirmado=True`` cuando la persona lo leyó. Hasta entonces ``enlace`` es ``None`` también al copiarlo, y la
+          venta no se puede pagar en línea."""
         usuario = self._za_quien(escribe=True)
-        return self._za_enlace_de_pago(caso_id, orden_id, usuario, entrega=entrega, enviar=enviar)
+        return self._za_enlace_de_pago(caso_id, orden_id, usuario, entrega=entrega, enviar=enviar,
+                                       confirmado=confirmado is True)
 
     @api.private
     @api.model
-    def _za_enlace_de_pago(self, caso_id, orden_id, usuario, brian_accion=None, entrega=None, enviar=False):
+    def _za_enlace_de_pago(self, caso_id, orden_id, usuario, brian_accion=None, entrega=None, enviar=False,
+                           confirmado=False):
         caso = self._za_caso_para(caso_id)
         orden = self._za_orden_del_caso(caso, orden_id, estados=ESTADOS_PARA_COBRAR)
         self._za_exigir_que_no_sea_ajena(caso, orden)
@@ -387,7 +427,16 @@ class ZaCasoEnlacePago(models.Model):
         faltan = self._za_datos_que_faltan(orden)
         respuesta = {'orden': self._za_orden_como_dict(orden), **self.env['dcasa.enlace.pago']._respuesta(orden)}
         if faltan:
-            return {**respuesta, 'listo': False, 'faltan': faltan, 'enlace': None}
+            # Con «El cliente puede completar sus datos» (compra_cliente.py), el enlace para que los ponga él.
+            return self._za_enlace_que_completa(
+                caso, orden, usuario, respuesta, enviar=enviar, confirmado=confirmado, brian_accion=brian_accion) or {
+                    **respuesta, 'listo': False, 'faltan': faltan, 'enlace': None}
+        if confirmado:
+            self.env['dcasa.envio.reglas']._confirmar_aparte(orden, usuario)
+        if orden._dcasa_aparte_por_confirmar() or (enviar and not confirmado):
+            sin_tarifa = self.env['dcasa.enlace.pago']._aviso_sin_tarifa(orden)
+            if sin_tarifa:
+                return {**respuesta, 'listo': True, 'faltan': [], 'enlace': None, 'confirmar': sin_tarifa}
         if enviar:
             envio = self._za_enviar_pago(caso_id, orden_id, 'web', usuario, brian_accion=brian_accion)
             return {**respuesta, 'listo': True, 'faltan': [], 'enlace': envio['enlace'],

@@ -1212,9 +1212,10 @@ class TestPanelEnElCelular(PanelUiCase):
     const caja = document.querySelector(".o_dcj_caja");
     const antes = caja.getBoundingClientRect();
     const cuerpo = document.querySelector(".o_dcj_hilo_cuerpo");
+    // Todo seguido, sin soltar el turno: mover el scroll y medir es inmediato. Con una pausa en medio podía llegar la ficha y
+    // crecer la caja (el aviso de quién atiende): cambiaba su borde de arriba, y no por el desplazamiento.
     cuerpo.scrollTop = 0;
     window.scrollTo(0, 400);
-    await pausa(120);
     const despues = caja.getBoundingClientRect();
     if (Math.abs(antes.top - despues.top) > 1 || Math.abs(antes.bottom - despues.bottom) > 1) { throw new Error("la caja de respuesta se movió al desplazar"); }
     if (window.innerHeight - despues.bottom > 4 || despues.bottom > window.innerHeight + 1) {

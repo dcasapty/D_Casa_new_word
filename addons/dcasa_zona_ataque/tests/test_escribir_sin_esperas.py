@@ -266,9 +266,10 @@ class TestLoDuroGanaConElInterruptorEncendido(SinEsperasCase):
         self.assertEqual(len(self.envios()), antes)
 
     def test_la_guardia_de_salida_sigue_mandando(self):
+        """Lo que la guardia quita del todo (una cuenta o un enlace ajenos) no sale, aunque lo escriba una persona."""
         _p, _c, _l, caso, _chat = self.contactado()
         self.guardia.side_effect = lambda texto, canal='whatsapp_qr', precios_ok=None, **kw: {
-            'ok': False, 'texto': '', 'quitado': [], 'avisos': [], 'causa': 'no_se_pudo_revisar'}
+            'ok': False, 'texto': '', 'quitado': [texto], 'avisos': [], 'causa': 'revision'}
         with self.assertRaisesRegex(UserError, 'guardia de salida'):
             self.escribe(caso, texto_n(2))
 

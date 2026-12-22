@@ -49,6 +49,8 @@ interface EntranteDelPuente {
   propio?: boolean;
   /** La ubicación que compartió el cliente (📎 › Ubicación, o la de tiempo real). Se valida aquí: el puente puede ser de otra versión. */
   ubicacion?: { lat?: unknown; lon?: unknown; nombre?: unknown; direccion?: unknown } | null;
+  /** Lo reenvió de otro chat. El puente de hoy no lo manda (docs/WHATSAPP_INTERNO.md): si un día lo hace, un reenvío no valida un pago. */
+  reenviado?: boolean;
   /** La traía, pero el puente la guardó en su cola de pendientes sin coordenadas: hay que pedírsela otra vez. */
   ubicacion_omitida?: boolean;
 }
@@ -211,6 +213,7 @@ export function crearWhatsappQr(op: OpcionesWhatsappQr = {}): AdaptadorCanal {
       adjuntos,
       ts: aMilisegundos(c.ts, ahora),
       propio: c.propio === true,
+      ...(c.reenviado === true ? { reenviado: "una" as const } : {}),
       ...(deUbicacion?.ubicacion ? { ubicacion: deUbicacion.ubicacion } : {}),
       ...(deUbicacion?.omitida ? { ubicacion_omitida: "whatsapp" as const } : {}),
     };

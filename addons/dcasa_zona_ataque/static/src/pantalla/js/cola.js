@@ -1,7 +1,8 @@
 /**
  * La cola de la Zona (boceto de Hillary, 2026-12-19): el buscador, el control segmentado de cinco filtros con su número
  * grande (Míos · Esperan · Calientes · Ventana · Cotiz.), «Más filtros ▾» con el resto, «N clientes · Quitar filtros» y
- * las tarjetas de cuatro líneas (quién y cuándo contestó; motivo y valor; lo último que dijo; la ventana). Primero los que
+ * las tarjetas (quién y a qué hora; el último mensaje, de quien sea, en negrita y con su número si el cliente escribió y
+ * no se ha leído; quién atiende, la temperatura y lo cotizado; la ventana; diseño aprobado el 2026-12-22). Primero los que
  * acaban de contestar, luego por puntuación: el orden lo da el servidor y aquí no se cambia.
  *
  * Los filtros, como en Conversaciones: independientes, se combinan, tocar uno prendido lo apaga y sin ninguno se ven todos.
@@ -9,7 +10,7 @@
  */
 import { Component, onWillUnmount, useEnv, useState } from "@odoo/owl";
 import {
-    FILTROS, FILTROS_A_LA_VISTA, cuando, dolares, haceCorto, haceCuanto, horaDeTurno, inicialesDe, plural, resumenDeCaso, ventanaCorta,
+    FILTROS, FILTROS_A_LA_VISTA, cuando, dolares, haceCorto, haceCuanto, horaDeLista, horaDeTurno, inicialesDe, plural, resumenDeCaso, ventanaCorta,
     ventanaDe,
 } from "./formato";
 import { DcasaEtapaChip } from "@dcasa_conversaciones/js/etapa_venta";
@@ -49,14 +50,39 @@ export class ZaTarjeta extends Component {
         return momento ? haceCorto(momento) : "";
     }
 
-    /** Lo último que dijo, entre comillas (un archivo va sin comillas: «📎 comprobante.jpg»). */
+    /** El último mensaje, de quien sea: «Tú: …», «Asistente: …», «Pilar: …» o, sin nombre delante, lo que dijo el cliente. */
     get ultimo() {
-        const texto = this.caso.ultimo_del_cliente || "";
-        if (!texto) {
-            return { texto: "", archivo: false };
+        const m = this.caso.ultimo_mensaje;
+        return { de: m?.de ? m.de + ": " : "", texto: m?.texto || "" };
+    }
+
+    /** Su hora, corta: «10:45 a. m.», «Ayer», «5 dic». */
+    get horaDelUltimo() {
+        void this.za.tick;
+        return horaDeLista(this.caso.ultimo_mensaje?.en);
+    }
+
+    /** Lo que dice el globo de la hora: «Contestó hace 5 min y espera respuesta» o cuándo escribió el cliente. */
+    get ayudaDeLaHora() {
+        const hace = this.contesto;
+        if (!hace) {
+            return null;
         }
-        const archivo = texto.startsWith("📎");
-        return { texto: archivo ? texto : "«" + texto + "»", archivo };
+        return this.caso.espera_respuesta ? "Contestó " + hace + " y espera respuesta" : "El cliente escribió " + hace;
+    }
+
+    /** Cuántos mensajes del cliente no ha leído quien mira («99+» como mucho). */
+    get sinLeer() {
+        const n = this.caso.sin_leer || 0;
+        return { n, texto: n > 99 ? "99+" : String(n), ayuda: n === 1 ? "1 mensaje sin leer" : n + " mensajes sin leer" };
+    }
+
+    /** Quién atiende: la persona (con el candado si tiene el turno), un agente de IA o el asistente. */
+    get atiende() {
+        const a = this.caso.atiende_por || { tipo: "nadie", nombre: "Sin atender" };
+        const conTurno = this.caso.reclamado_por_mi || this.caso.reclamado_por;
+        const icono = { persona: conTurno ? "fa-lock" : "fa-user-o", agente: "fa-bolt", asistente: "fa-magic", nadie: "fa-circle-o" }[a.tipo];
+        return { clase: "o_" + a.tipo, icono, nombre: a.nombre };
     }
 
     /** Lo que lleva sin respuesta: «Contestó hace 5 min» o «Última actividad hace 2 días» (para el lector de pantalla). */

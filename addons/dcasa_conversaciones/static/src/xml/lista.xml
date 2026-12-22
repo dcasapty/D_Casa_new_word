@@ -47,7 +47,7 @@
                 <div class="o_dcj_buscar">
                     <i class="fa fa-search" aria-hidden="true"/>
                     <input type="search" class="o_dcj_input" autocomplete="off" aria-label="Buscar conversaciones"
-                           placeholder="Buscar por nombre, celular o mensaje…"
+                           placeholder="Nombre, celular o mensaje"
                            t-att-value="local.busqueda" t-on-input="alBuscar"/>
                     <button t-if="local.busqueda" type="button" class="o_dcj_icono_boton" aria-label="Borrar la búsqueda"
                             t-on-click="borrarBusqueda"><i class="fa fa-times" aria-hidden="true"/></button>

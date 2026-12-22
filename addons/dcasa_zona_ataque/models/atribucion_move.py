@@ -57,6 +57,13 @@ class AccountMoveZona(models.Model):
         notas = publicadas.filtered(lambda m: m.move_type == 'out_refund')
         if notas:
             notas._za_sincronizar_notas()
+        # Una factura que volvió a borrador (la venta quedó anulada) y se publica otra vez con su pago todavía puesto
+        # vuelve a estar pagada sin que Odoo avise: la venta vuelve a contar, con las cifras de cuando se cobró.
+        pagadas = publicadas.filtered(lambda m: m.move_type == 'out_invoice' and not m.dcasa_historica
+                                      and m.payment_state in ('paid', 'in_payment'))
+        for move in pagadas:
+            move._za_medir('volver a contar la venta', lambda move=move: self.env[
+                'dcasa.za.atribucion']._atribuir_factura(move, en_vivo=False))
         return publicadas
 
     def _za_deshacer(self, motivo):

@@ -88,8 +88,8 @@ def dinero(monto):
     return f'{"-" if monto < 0 else ""}${abs(monto):,.2f}'
 
 
-# Cédula panameña: provincia (1-13), o E / N / PE, con AV o PI opcionales: 2-723-510, 8-888-8888, PE-9-123.
-_CEDULA = re.compile(r'^(?:PE|E|N|1[0-3]|[1-9])(?:AV|PI)?-\d{1,4}-\d{1,6}$', re.IGNORECASE)
+# Cédula panameña: provincia (1-13), o E / N / PE, con AV o PI opcionales: 2-723-510, 8-888-8888, PE-9-123, 8-AV-1-2.
+_CEDULA = re.compile(r'^(?:PE|E|N|1[0-3]|[1-9])(?:-?(?:AV|PI))?-\d{1,4}-\d{1,6}$', re.IGNORECASE)
 
 
 def es_cedula(numero):

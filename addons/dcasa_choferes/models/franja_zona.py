@@ -201,5 +201,5 @@ class ZaCasoFranjaChofer(models.Model):
                 fila._recibir_en_bodega(usuario=usuario)
                 mensaje = self.env._('Listo: Bodega ya tiene lo devuelto. No se movió inventario ni dinero.')
         avisos = [{'chofer': _nombre_de_pila(a['chofer']), 'enlace': a['enlace']} for a in avisos]
-        return {'mensaje': mensaje, 'avisos': avisos, 'franja': self.za_franja_pedido(caso.id),
+        return {'mensaje': mensaje, 'avisos': avisos, 'franja': self.za_franja_pedido(caso.id, orden.id),
                 'estado': reglas.NOMBRES.get(caso._za_entrega_de_la_franja(orden).estado, '')}

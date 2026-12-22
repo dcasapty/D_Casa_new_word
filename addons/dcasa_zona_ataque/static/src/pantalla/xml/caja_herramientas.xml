@@ -36,7 +36,7 @@
                         t-att-disabled="!props.puedeEscribir or !hayCotizacion" t-att-aria-expanded="props.herramienta === 'pago' ? 'true' : 'false'"
                         t-att-title="hayCotizacion ? 'Sacar el enlace para que el cliente pague en línea: copiarlo o mandárselo' : 'Primero arma la cotización: el enlace de pago sale de ella'"
                         t-on-click="abrirPago">
-                    <span class="o_za_ch_emoji" aria-hidden="true">🔗</span> <span>Enlace de pago</span>
+                    <span class="o_za_ch_emoji" aria-hidden="true">🔗</span> <span>Enlace<span class="o_za_ch_largo"> de pago</span></span>
                 </button>
                 <t t-slot="extras"/>
             </div>
@@ -156,6 +156,25 @@
                 <button type="button" class="o_za_icono_boton" aria-label="Cerrar" t-on-click="props.cerrar"><i class="fa fa-times" aria-hidden="true"/></button>
             </header>
 
+            <!-- Para cuál cotización: con varias abiertas la escoge la persona (2026-12-22). -->
+            <label t-if="ordenes.length > 1" class="o_za_envio_para">
+                <span class="o_za_etiqueta">Para la cotización</span>
+                <select class="form-select o_za_envio_orden" t-on-change="alElegirOrden">
+                    <option t-foreach="ordenes" t-as="o" t-key="o.id" t-att-value="o.id" t-att-selected="orden and o.id === orden.id"><t t-esc="o.numero"/> · <t t-esc="o.total_texto"/></option>
+                </select>
+            </label>
+            <p t-foreach="frenadas" t-as="o" t-key="o.id" class="o_za_ayuda"><i class="fa fa-lock" aria-hidden="true"/> <t t-esc="o.freno_texto"/></p>
+
+            <!-- Ya compró antes con su casa en el mapa: se le ofrece esa en vez de volver a pedírsela. -->
+            <div t-if="casa" class="o_za_envio_ubic o_pedida o_za_envio_casa" role="group" aria-label="La casa de su compra anterior">
+                <p class="o_za_envio_ubic_estado"><span aria-hidden="true">🏠</span> <strong>¿A la misma casa?</strong></p>
+                <p class="o_za_envio_ubic_zona"><t t-esc="casa.zona"/><t t-if="casa.referencia"> · <t t-esc="casa.referencia"/></t></p>
+                <p class="o_za_ayuda"><t t-if="casa.precio_texto">Envío <t t-esc="casa.precio_texto"/></t><t t-else="">Este envío se cotiza aparte</t></p>
+                <button type="button" class="o_za_btn o_za_primario o_za_envio_misma" t-att-disabled="!!state.ocupado" t-on-click="misma">
+                    <i t-att-class="state.ocupado === 'misma' ? 'fa fa-circle-o-notch fa-spin' : 'fa fa-check'" aria-hidden="true"/> Sí, a la misma
+                </button>
+            </div>
+
             <!-- La ubicación exacta del cliente -->
             <div t-if="ubic" class="o_za_envio_ubic" t-att-class="{ o_recibida: ubic.tiene_punto, o_pedida: !ubic.tiene_punto and ubic.estado === 'pedida' }"
                  role="region" aria-label="Ubicación exacta del cliente">
@@ -174,15 +193,16 @@
                     <p t-if="!ubic.lugar_id" class="o_za_ayuda">Su punto queda lejos de los lugares de la tabla: ese envío se cotiza aparte.</p>
                 </t>
                 <t t-else="">
-                    <p class="o_za_envio_ubic_estado"><span aria-hidden="true">📍</span> <strong t-if="ubic.estado === 'pedida'">Esperando su ubicación</strong><strong t-else="">Sin su ubicación exacta</strong></p>
+                    <p class="o_za_envio_ubic_estado"><span aria-hidden="true">📍</span> <strong t-if="ubic.estado === 'pedida'">Esperando su ubicación</strong><strong t-elif="ubic.estado === 'vencida'">El enlace venció</strong><strong t-else="">Sin su ubicación exacta</strong></p>
                     <p class="o_za_ayuda" t-if="ubic.estado === 'pedida'">Ya le mandaste el enlace del mapa: cuando marque su casa sale aquí «Ubicación recibida».</p>
+                    <p class="o_za_ayuda" t-elif="ubic.estado === 'vencida'">Pasaron 24 horas y no marcó su casa. Si todavía le interesa, mándaselo otra vez.</p>
                     <p class="o_za_ayuda" t-else="">Para mandarlo a domicilio la zona sola no basta: el chofer necesita su punto exacto.</p>
                 </t>
                 <div class="o_za_envio_ubic_acciones">
                     <button type="button" class="o_za_btn o_za_envio_pedir_ubicacion" t-att-class="{ o_za_primario: !ubic.tiene_punto and ubic.estado !== 'pedida' }"
                             t-att-disabled="!props.puedeEscribir or !!state.ocupado" t-on-click="pedirUbicacion">
                         <i t-att-class="state.ocupado === 'pedir' ? 'fa fa-circle-o-notch fa-spin' : 'fa fa-paper-plane'" aria-hidden="true"/>
-                        <t t-if="ubic.tiene_punto or ubic.estado === 'pedida'"> Volver a pedir ubicación</t><t t-else=""> Pedir ubicación al cliente</t>
+                        <t t-if="ubic.tiene_punto or ubic.estado === 'pedida' or ubic.estado === 'vencida'"> Volver a pedir ubicación</t><t t-else=""> Pedir ubicación al cliente</t>
                     </button>
                     <button type="button" class="o_za_ch_enlace o_za_envio_pegar" t-att-aria-expanded="state.pegar ? 'true' : 'false'" t-on-click="alternarPegar">¿Te la mandó por otro lado?</button>
                 </div>
@@ -246,14 +266,14 @@
                         <blockquote class="o_za_envio_texto" t-esc="state.precio.texto"/>
                         <div class="o_za_envio_acciones">
                             <button type="button" class="o_za_btn o_za_primario o_za_mandar_envio" t-att-disabled="!props.puedeEscribir or !!state.ocupado" t-on-click="mandarPrecio">
-                                <i t-att-class="state.ocupado === 'mandar' ? 'fa fa-circle-o-notch fa-spin' : 'fa fa-paper-plane'" aria-hidden="true"/> Mandar el precio al cliente
+                                <i t-att-class="state.ocupado === 'mandar' ? 'fa fa-circle-o-notch fa-spin' : 'fa fa-paper-plane'" aria-hidden="true"/> <t t-esc="props.ponerTexto ? 'Poner el precio en el mensaje' : 'Mandar el precio al cliente'"/>
                             </button>
-                            <button type="button" class="o_za_btn o_za_agregar_envio" t-att-disabled="!state.precio.puede_agregar or !!state.ocupado"
-                                    t-att-title="state.precio.puede_agregar ? null : 'Primero arma la cotización en «Cerrar venta»'" t-on-click="agregarALaCotizacion">
+                            <button type="button" class="o_za_btn o_za_agregar_envio" t-att-disabled="!puedeAgregar or !!state.ocupado"
+                                    t-att-title="puedeAgregar ? null : 'Primero arma la cotización'" t-on-click="agregarALaCotizacion">
                                 <i t-att-class="state.ocupado === 'agregar' ? 'fa fa-circle-o-notch fa-spin' : 'fa fa-plus'" aria-hidden="true"/> Agregar a la cotización
                             </button>
                         </div>
-                        <p t-if="!state.precio.puede_agregar" class="o_za_ayuda">Para sumarlo a la cotización, ármala primero en «Cerrar venta».</p>
+                        <p t-if="!puedeAgregar" class="o_za_ayuda">Para sumarlo a la cotización, ármala primero<t t-if="!props.ponerTexto"> en «Cerrar venta»</t>.</p>
                         <p t-elif="state.conUbicacion" class="o_za_ayuda">Al agregarlo, su ubicación queda como la dirección de entrega: el chofer la abre en Waze o Google Maps.</p>
                     </t>
                     <p t-else="" class="o_za_aviso_envio">Este envío no tiene precio en la tabla<t t-if="state.precio.frase"> (<t t-esc="state.precio.frase"/>)</t>: se cotiza aparte.</p>

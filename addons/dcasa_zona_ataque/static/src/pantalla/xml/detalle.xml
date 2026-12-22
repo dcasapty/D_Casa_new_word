@@ -57,46 +57,48 @@
                     <t t-if="props.comprobante.estado === 'pendiente'"> · lo valida Caja, no tú</t>
                     <t t-if="props.comprobante.estado === 'rechazado' and props.comprobante.motivo_rechazo"> · <t t-esc="props.comprobante.motivo_rechazo"/></t>
                 </p>
-                <button t-if="mostrarBotonComprobante" type="button" class="o_za_btn o_za_mandar_comprobante" t-on-click="() => this.props.alMandarComprobante(m)">
-                    <i class="fa fa-money" aria-hidden="true"/> Mandar comprobante a Caja
+                <button t-if="mostrarBotonComprobante" type="button" class="o_za_btn o_za_mandar_comprobante" t-att-class="{ o_za_primario: esComprobante }" t-on-click="() => this.props.alMandarComprobante(m)">
+                    <i class="fa fa-money" aria-hidden="true"/> Mandar a Caja
+                </button>
+                <button t-if="porMandar and (esComprobante or noEsComprobante)" type="button" class="o_za_ch_enlace o_za_si_es" t-on-click="() => this.props.alDecirSiEs(m, noEsComprobante)">
+                    <t t-esc="noEsComprobante ? 'Sí es un comprobante' : 'No es un comprobante'"/>
                 </button>
             </div>
         </article>
     </t>
 
-    <!-- Mandar a Caja el comprobante de un mensaje del cliente: con el pedido y cómo dijo que pagó (debajo de la foto). -->
+    <!-- «Mandar el comprobante a Caja», debajo de la foto (diseño 5): el pedido y cómo dijo que pagó. El mismo recuadro en la Zona
+         y en Conversaciones; el cliente y la foto ya se ven arriba, no se repiten. -->
     <t t-name="dcasa_zona_ataque.FormularioComprobante">
-        <section class="o_za_comprobante_caja" aria-label="Mandar el comprobante a Caja">
-            <p class="o_za_etiqueta">Mandar a Caja el comprobante que mandó el cliente</p>
-            <p t-if="!props.ordenes.length" class="o_za_error" role="alert">
-                Este cliente todavía no tiene una cotización ni una venta: primero arma la cotización en «Cerrar venta».
+        <section class="o_dcf o_za_comprobante_caja" aria-label="Mandar el comprobante a Caja">
+            <h3>Mandar el comprobante a Caja</h3>
+            <p t-if="!props.ordenes.length" class="o_dcf_error" role="alert">
+                Este cliente todavía no tiene una cotización ni una venta por cobrar: primero arma la cotización.
             </p>
-            <div t-else="" class="o_za_comprobante_campos">
-                <label class="o_za_comprobante_campo">
-                    <span class="o_za_etiqueta">Para el pedido</span>
-                    <select class="form-select o_za_comprobante_orden" t-att-value="props.estado.ordenId" t-on-change="props.alElegirOrden">
+            <t t-else="">
+                <label class="o_dcf_fila">
+                    <span>Pedido</span>
+                    <select t-if="props.ordenes.length > 1" class="o_za_comprobante_orden" t-att-value="props.estado.ordenId" t-on-change="props.alElegirOrden">
                         <option t-foreach="props.ordenes" t-as="o" t-key="o.id" t-att-value="o.id" t-att-selected="o.id === props.estado.ordenId">
                             <t t-esc="o.numero"/> · <t t-esc="dolares(o.total)"/>
                         </option>
                     </select>
+                    <strong t-else=""><t t-esc="props.ordenes[0].numero"/> · <t t-esc="dolares(props.ordenes[0].total)"/></strong>
                 </label>
-                <label class="o_za_comprobante_campo">
-                    <span class="o_za_etiqueta">Cómo dijo que pagó</span>
-                    <select class="form-select o_za_comprobante_forma" t-att-value="props.estado.forma" t-on-change="props.alElegirForma">
-                        <option value="">No sé</option>
-                        <option value="yappy">Yappy</option>
-                        <option value="transferencia">Transferencia</option>
-                        <option value="otra">Otra</option>
-                    </select>
-                </label>
-            </div>
-            <p class="o_za_ayuda">Caja lo valida o lo rechaza: tú no confirmas pagos.</p>
-            <p t-if="props.estado.error" class="o_za_error" role="alert" t-esc="props.estado.error"/>
-            <div class="o_za_form_botones">
-                <button type="button" class="o_za_btn o_za_primario o_za_comprobante_mandar" t-att-disabled="props.estado.enviando or !props.ordenes.length" t-on-click="props.alMandar">
+                <div class="o_dcf_fila" role="group" aria-label="Forma de pago">
+                    <span>Forma de pago</span>
+                    <span class="o_dcf_formas">
+                        <button t-foreach="formas" t-as="f" t-key="f[0]" type="button" class="o_dcf_forma" t-att-data-forma="f[0]"
+                                t-att-aria-pressed="props.estado.forma === f[0] ? 'true' : 'false'" t-on-click="() => this.props.alElegirForma(f[0])" t-esc="f[1]"/>
+                    </span>
+                </div>
+            </t>
+            <p t-if="props.estado.error" class="o_dcf_error" role="alert" t-esc="props.estado.error"/>
+            <div class="o_dcf_botones">
+                <button type="button" class="o_dcf_mandar o_za_comprobante_mandar" t-att-disabled="props.estado.enviando or !props.ordenes.length" t-on-click="props.alMandar">
                     <i t-att-class="props.estado.enviando ? 'fa fa-circle-o-notch fa-spin' : 'fa fa-money'" aria-hidden="true"/> Mandar a Caja
                 </button>
-                <button type="button" class="o_za_btn o_za_comprobante_cancelar" t-on-click="props.alCancelar">Cancelar</button>
+                <button type="button" class="o_dcf_cancelar o_za_comprobante_cancelar" t-on-click="props.alCancelar">Cancelar</button>
             </div>
         </section>
     </t>
@@ -115,7 +117,7 @@
                     <p t-if="e.clase === 'dia'" class="o_za_dia" t-esc="e.texto"/>
                     <t t-else="">
                         <ZaMensaje m="e.m" contexto="!escribeOficial" usuarioId="usuarioId" comprobante="comprobanteDe(e.m)"
-                                   puedeComprobante="puedeMandarComprobante" alMandarComprobante.bind="pedirComprobante"
+                                   puedeComprobante="puedeMandarComprobante and !(state.comprobando and state.comprobando.mensajeId === e.m.id)" alMandarComprobante.bind="pedirComprobante" alDecirSiEs.bind="decirSiEsComprobante"
                                    alCitar="escribeOficial and puedeEscribir ? citarMensaje : undefined" alAbrirImagen="abrirImagen"/>
                         <ZaFormularioComprobante t-if="state.comprobando and state.comprobando.mensajeId === e.m.id" estado="state.comprobando"
                                                  ordenes="ordenesParaComprobante" alElegirOrden.bind="alElegirOrdenDelComprobante"
@@ -155,7 +157,7 @@
          · A la derecha, UN panel que se cierra y cuyo borde se arrastra: la ficha del cliente (sus datos, en qué quedó,
            sus cotizaciones y su historial), «🚚 Envío», «Foto» o «Cerrar venta». Cerrado, el chat ocupa todo el ancho. -->
     <t t-name="dcasa_zona_ataque.Detalle">
-        <article class="o_za_detalle" t-attf-class="{{ state.descartando or state.devolviendo ? 'o_za_detalle_ocupado' : '' }} {{ lado ? 'o_con_lado' : '' }} {{ state.anchoChat }}"
+        <article class="o_za_detalle" t-attf-class="{{ state.descartando or state.devolviendo ? 'o_za_detalle_ocupado' : '' }} {{ lado ? 'o_con_lado' : '' }} {{ lado === 'ficha' ? 'o_con_ficha' : '' }} {{ state.anchoChat }}"
                  t-att-style="estiloDelLado" aria-labelledby="o_za_detalle_titulo">
           <div class="o_za_detalle_principal" t-ref="principal">
             <header class="o_za_detalle_cabeza o_za_ficha_cabeza">
@@ -183,7 +185,7 @@
                             <span t-if="ventana.nota" class="o_za_ventana_nota visually-hidden" t-esc="ventana.nota"/>
                         </li>
                         <li class="o_za_hecho o_za_turno_chip" t-att-class="turno.clase" role="status">
-                            <span class="o_za_turno_texto"><i t-att-class="'fa ' + turno.icono" aria-hidden="true"/> <span t-esc="turno.texto"/></span>
+                            <span class="o_za_turno_texto"><i t-att-class="'fa ' + turno.icono" aria-hidden="true"/> <span t-att-class="turno.corto ? 'o_za_turno_largo' : ''" t-esc="turno.texto"/><span t-if="turno.corto" class="o_za_turno_corto" aria-hidden="true" t-esc="turno.corto"/></span>
                         </li>
                     </ul>
                 </div>
@@ -266,10 +268,8 @@
                 <div t-if="state.mas or state.etiqueta or state.resumen.abierto" class="o_za_menu_velo" t-on-click="cerrarMenus"/>
             </header>
 
-            <!-- La franja del pedido (Pago → Bodega → Chofer): solo si ya mandó un comprobante o tiene una venta pagada. Se
-                 pone al día sola (reloj de 20 s y ``senal`` de los comprobantes). -->
-            <ZaFranjaPedido t-if="tarjeta and hayFranja" t-key="'franja_' + props.casoId" casoId="props.casoId"
-                            senal="senalDeComprobantes" ponerTexto.bind="ponerTexto"/>
+            <!-- Aquí va la línea del pedido (Pago → Bodega → Chofer y cómo se entrega): la pone envio/envio_zona.xml. -->
+            <div class="o_za_linea_del_pedido"/>
 
             <!-- No se pudo abrir. -->
             <div t-if="state.error and !tarjeta" class="o_za_vacio o_za_detalle_falla" role="alert">
@@ -335,7 +335,7 @@
                                 <p t-if="e.clase === 'dia'" class="o_za_dia" t-esc="e.texto"/>
                                 <t t-else="">
                                     <ZaMensaje m="e.m" usuarioId="usuarioId" comprobante="comprobanteDe(e.m)"
-                                               puedeComprobante="puedeMandarComprobante" alMandarComprobante.bind="pedirComprobante"
+                                               puedeComprobante="puedeMandarComprobante and !(state.comprobando and state.comprobando.mensajeId === e.m.id)" alMandarComprobante.bind="pedirComprobante" alDecirSiEs.bind="decirSiEsComprobante"
                                                alCitar="!escribeOficial and puedeEscribir ? citarMensaje : undefined" alAbrirImagen="abrirImagen"
                                                alReintentar="puedeEscribir ? reintentarMensaje : undefined" reintentando="state.reintentando === e.m.id"/>
                                     <ZaFormularioComprobante t-if="state.comprobando and state.comprobando.mensajeId === e.m.id" estado="state.comprobando"
@@ -521,14 +521,16 @@
                 <VisorImagenes t-if="visor.visor" almacen="visor"/>
                 <ZaDialogoCotizacion t-if="state.herramienta === 'cotizacion'" almacen="almacenDeCotizacion"/>
                 <ZaEnlaceDePago t-if="state.herramienta === 'pago'" casoId="props.casoId" ordenes="ordenesParaPago" puedeEscribir="puedeEscribir"
-                                cerrar.bind="cerrarHerramienta" alEnviar.bind="alEnviarDesdeHerramienta" alCambiar.bind="alCambiarElCaso"/>
+                                cerrar.bind="cerrarHerramienta" alEnviar.bind="alEnviarDesdeHerramienta" alCambiar.bind="alCambiarElCaso"
+                                pedirTexto.bind="pedirDatos" ponerEnCaja.bind="ponerDatosEnCaja"/>
             </div>
         </article>
     </t>
 
-    <!-- La ficha del cliente (👤), en el panel de la derecha: sus datos, en qué quedó, sus cotizaciones y su historial,
-         todo en un solo lugar (antes repartido entre el 👤, «Ver más: Datos · Cotizaciones · Historial» y «⋯»). Cada
-         dato, UNA vez. -->
+    <!-- La ficha del cliente (👤), en el panel de la derecha: tarjetas una debajo de otra, como la de Conversaciones (diseño
+         aprobado el 2026-12-22): el contacto, quién atiende, la etiqueta de venta y las cotizaciones. Todo lo demás (por qué
+         llegó, la temperatura, el turno, la puntuación, el descuento, la entrega, su recorrido y el libro) va dentro de
+         «Historial», cerrado de fábrica. Cada dato, UNA vez. -->
     <t t-name="dcasa_zona_ataque.FichaDelCliente">
         <header class="o_za_funcion_cabeza o_za_ficha_panel_cabeza">
             <button type="button" class="o_za_icono_boton o_za_ficha_cerrar" aria-label="Cerrar la ficha y volver al chat" title="Cerrar la ficha" t-on-click="cerrarFicha">
@@ -537,7 +539,7 @@
             <h3>Ficha del cliente</h3>
         </header>
 
-        <section class="o_za_vista o_za_ficha_seccion" data-vista="datos" aria-label="Datos del cliente">
+        <section class="o_za_vista o_za_ficha_seccion" data-vista="contacto" aria-label="Contacto">
             <div class="o_za_ficha_quien">
                 <span class="o_za_avatar_cliente" aria-hidden="true" t-esc="iniciales"/>
                 <div>
@@ -550,55 +552,33 @@
                     </p>
                 </div>
             </div>
-            <dl class="o_za_datos">
-                <dt>Por qué cayó aquí</dt>
-                <dd class="o_za_hecho_porque"><t t-esc="tarjeta.motivo_ingreso_nombre"/><t t-if="motivoAparte"> · <t t-esc="motivoAparte"/></t></dd>
-                <dt t-if="tarjeta.valor > 0">Cotizado</dt>
-                <dd t-if="tarjeta.valor > 0" class="o_za_hecho_valor"><t t-esc="dolares(tarjeta.valor)"/> cotizado</dd>
-                <dt t-if="tarjeta.temperatura_nombre">Temperatura</dt>
-                <dd t-if="tarjeta.temperatura_nombre" t-esc="tarjeta.temperatura_nombre"/>
-                <dt t-if="tarjeta.firma">Firma</dt>
-                <dd t-if="tarjeta.firma" class="o_za_hecho_firma" t-att-title="'Los mensajes salen con el nombre de ' + tarjeta.firma">Escribes como <strong t-esc="tarjeta.firma"/></dd>
-                <dt>Turno</dt>
-                <dd t-esc="turno.texto"/>
-                <dt t-if="contacto">Por el QR</dt>
-                <dd t-if="contacto" t-esc="contacto.texto"/>
-                <dt t-if="ventana and ventana.nota">La ventana del oficial</dt>
-                <dd t-if="ventana and ventana.nota" t-esc="ventana.nota"/>
-                <dt t-if="tarjeta.volvio_oficial_en">Volvió por el oficial</dt>
-                <dd t-if="tarjeta.volvio_oficial_en">Hace <t t-esc="haceCuanto(tarjeta.volvio_oficial_en).replace('hace ', '')"/>: lo atiende Juan o la vendedora y la Zona no escribe ahí.</dd>
-                <dt>Cómo llegó</dt>
-                <dd t-esc="tarjeta.origen === 'propio' ? 'Lo consiguió la Zona por su cuenta' : 'Lo pasó Sofía'"/>
-                <dt t-if="tarjeta.vendedora_origen">Vendedora de origen</dt>
-                <dd t-if="tarjeta.vendedora_origen" t-esc="tarjeta.vendedora_origen"/>
-                <dt>Puntuación en la cola</dt>
-                <dd t-esc="(tarjeta.puntuacion || 0).toFixed(2)"/>
-                <dt t-if="tarjeta.cotizacion_vence">Su cotización</dt>
-                <dd t-if="tarjeta.cotizacion_vence" t-esc="tarjeta.cotizacion_vence === 'hoy' ? 'Vence hoy' : 'Vence mañana'"/>
-                <dt t-if="tarjeta.entrega">Su última entrega</dt>
-                <dd t-if="tarjeta.entrega">
-                    <t t-esc="tarjeta.entrega.titulo"/><t t-if="tarjeta.entrega.como_salio"> (<t t-esc="tarjeta.entrega.como_salio"/>)</t>
-                    <span class="o_za_cuando">pedido <t t-esc="tarjeta.entrega.pedido"/></span>
-                    <t t-foreach="tarjeta.entrega.partes" t-as="parte" t-key="parte_index"><br/><t t-esc="parte.nombre"/>: <t t-esc="parte.titulo"/></t>
-                </dd>
-                <dt>Descuento que puedes ofrecer</dt>
-                <dd t-if="tarjeta.descuento_max_pct" t-esc="'Hasta ' + tarjeta.descuento_max_pct + ' %'"/>
-                <dd t-else="">Todavía no hay descuento autorizado para la Zona.</dd>
-                <dt t-if="tarjeta.proximo_paso">Próximo paso</dt>
-                <dd t-if="tarjeta.proximo_paso"><t t-esc="tarjeta.proximo_paso"/><t t-if="tarjeta.proximo_paso_fecha"> (<t t-esc="fechaYHora(tarjeta.proximo_paso_fecha)"/>)</t></dd>
-                <dt t-if="tarjeta.motivo_perdida">Por qué se perdió</dt>
-                <dd t-if="tarjeta.motivo_perdida"><t t-esc="tarjeta.motivo_perdida"/><t t-if="tarjeta.motivo_perdida_nota"> · <t t-esc="tarjeta.motivo_perdida_nota"/></t></dd>
-            </dl>
+            <ZaCopiarDatos t-if="tarjeta.cliente and tarjeta.cliente.id" pedir.bind="pedirDatos" ponerEnCaja="puedeEscribir ? ponerDatosEnCaja.bind(this) : undefined"/>
+            <button t-if="tarjeta.cliente and tarjeta.cliente.id" type="button" class="o_za_btn o_za_abrir_contacto" t-on-click="abrirContacto">Abrir el contacto</button>
         </section>
 
-        <!-- En qué quedó: el desenlace y su ayuda (la etiqueta se cambia arriba, en la cabecera del chat). -->
-        <section class="o_za_ficha_seccion o_za_ficha_desenlace" aria-label="En qué quedó">
-            <h3>En qué quedó</h3>
+        <!-- Quién atiende: el mismo «Tomar» de la cabecera y el mismo «Devolver al asistente» de «⋯», en un solo lugar. -->
+        <section class="o_za_vista o_za_ficha_seccion" data-vista="atiende" aria-label="Quién atiende">
+            <h3><label for="o_za_atiende">Atiende</label></h3>
+            <select id="o_za_atiende" class="form-select o_za_atiende_elegir" t-att-disabled="cerrado or !!state.accionando" t-on-change="alElegirQuienAtiende">
+                <option t-foreach="quienesAtienden" t-as="q" t-key="q.clave" t-att-value="q.clave" t-att-selected="q.actual" t-att-disabled="!q.actual and !q.puede" t-esc="q.nombre"/>
+            </select>
+        </section>
+
+        <!-- La etiqueta de venta (la misma de la cabecera) y, debajo, el detalle de en qué quedó. -->
+        <section class="o_za_vista o_za_ficha_seccion o_za_ficha_desenlace" data-vista="etiqueta" aria-label="Etiqueta de venta">
+            <h3>Etiqueta de venta</h3>
+            <p class="o_za_ficha_etiqueta">
+                <DcasaEtapaChip t-if="etiquetaDeVenta" etapa="etiquetaDeVenta"/>
+                <span t-else="" class="o_za_ayuda">Sin etiqueta todavía</span>
+                <button t-if="tarjeta.etapa !== 'perdido'" type="button" class="o_za_enlace o_za_cambiar_etiqueta" t-att-aria-expanded="state.etiquetaEnFicha ? 'true' : 'false'"
+                        t-on-click="alternarEtiquetaEnFicha" t-esc="state.etiquetaEnFicha ? 'Cerrar' : 'Cambiar'"/>
+            </p>
+            <ZaEtapaVenta t-if="state.etiquetaEnFicha and tarjeta.etapa !== 'perdido'" casoId="props.casoId" tarjeta="tarjeta" alCambiar.bind="alCambiarEtiqueta"/>
             <ZaDesenlace modo="'etiqueta'" casoId="props.casoId" tarjeta="tarjeta" alCambiar.bind="alCambiarDesenlace"/>
         </section>
 
-        <section class="o_za_vista o_za_ficha_seccion" data-vista="cotizaciones" aria-label="Cotizaciones">
-            <h3>Cotizaciones</h3>
+        <section class="o_za_vista o_za_ficha_seccion" data-vista="cotizaciones" aria-label="Cotización">
+            <h3>Cotización</h3>
             <p t-if="!state.cotizaciones.length" class="o_za_ayuda">Este cliente no tiene cotizaciones abiertas.</p>
             <ul t-else="" class="o_za_cotizaciones">
                 <li t-foreach="state.cotizaciones" t-as="c" t-key="c.id" class="o_za_cotizacion" t-att-data-orden="c.id">
@@ -635,7 +615,51 @@
         </section>
 
         <details class="o_za_vista o_za_ficha_seccion o_za_ficha_historial" data-vista="historial" aria-label="Historial">
-            <summary><h3>Historial</h3> <i class="fa fa-caret-down" aria-hidden="true"/></summary>
+            <summary>
+                <span class="o_za_ficha_historial_titulo"><h3>Historial</h3> <i class="fa fa-angle-right" aria-hidden="true"/></span>
+                <span class="o_za_ficha_historial_ayuda">Por qué llegó, temperatura, turno, puntuación y descuento.</span>
+            </summary>
+            <section class="o_za_ficha_datos_todos" data-vista="datos" aria-label="Datos del caso">
+                <dl class="o_za_datos">
+                    <dt>Por qué cayó aquí</dt>
+                    <dd class="o_za_hecho_porque"><t t-esc="tarjeta.motivo_ingreso_nombre"/><t t-if="motivoAparte"> · <t t-esc="motivoAparte"/></t></dd>
+                    <dt t-if="tarjeta.valor > 0">Cotizado</dt>
+                    <dd t-if="tarjeta.valor > 0" class="o_za_hecho_valor"><t t-esc="dolares(tarjeta.valor)"/> cotizado</dd>
+                    <dt t-if="tarjeta.temperatura_nombre">Temperatura</dt>
+                    <dd t-if="tarjeta.temperatura_nombre" t-esc="tarjeta.temperatura_nombre"/>
+                    <dt t-if="tarjeta.firma">Firma</dt>
+                    <dd t-if="tarjeta.firma" class="o_za_hecho_firma" t-att-title="'Los mensajes salen con el nombre de ' + tarjeta.firma">Escribes como <strong t-esc="tarjeta.firma"/></dd>
+                    <dt>Turno</dt>
+                    <dd t-esc="turno.texto"/>
+                    <dt t-if="contacto">Por el QR</dt>
+                    <dd t-if="contacto" t-esc="contacto.texto"/>
+                    <dt t-if="ventana and ventana.nota">La ventana del oficial</dt>
+                    <dd t-if="ventana and ventana.nota" t-esc="ventana.nota"/>
+                    <dt t-if="tarjeta.volvio_oficial_en">Volvió por el oficial</dt>
+                    <dd t-if="tarjeta.volvio_oficial_en">Hace <t t-esc="haceCuanto(tarjeta.volvio_oficial_en).replace('hace ', '')"/>: lo atiende Juan o la vendedora y la Zona no escribe ahí.</dd>
+                    <dt>Cómo llegó</dt>
+                    <dd t-esc="tarjeta.origen === 'propio' ? 'Lo consiguió la Zona por su cuenta' : 'Lo pasó Sofía'"/>
+                    <dt t-if="tarjeta.vendedora_origen">Vendedora de origen</dt>
+                    <dd t-if="tarjeta.vendedora_origen" t-esc="tarjeta.vendedora_origen"/>
+                    <dt>Puntuación en la cola</dt>
+                    <dd t-esc="(tarjeta.puntuacion || 0).toFixed(2)"/>
+                    <dt t-if="tarjeta.cotizacion_vence">Su cotización</dt>
+                    <dd t-if="tarjeta.cotizacion_vence" t-esc="tarjeta.cotizacion_vence === 'hoy' ? 'Vence hoy' : 'Vence mañana'"/>
+                    <dt t-if="tarjeta.entrega">Su última entrega</dt>
+                    <dd t-if="tarjeta.entrega">
+                        <t t-esc="tarjeta.entrega.titulo"/><t t-if="tarjeta.entrega.como_salio"> (<t t-esc="tarjeta.entrega.como_salio"/>)</t>
+                        <span class="o_za_cuando">pedido <t t-esc="tarjeta.entrega.pedido"/></span>
+                        <t t-foreach="tarjeta.entrega.partes" t-as="parte" t-key="parte_index"><br/><t t-esc="parte.nombre"/>: <t t-esc="parte.titulo"/></t>
+                    </dd>
+                    <dt>Descuento que puedes ofrecer</dt>
+                    <dd t-if="tarjeta.descuento_max_pct" t-esc="'Hasta ' + tarjeta.descuento_max_pct + ' %'"/>
+                    <dd t-else="">Todavía no hay descuento autorizado para la Zona.</dd>
+                    <dt t-if="tarjeta.proximo_paso">Próximo paso</dt>
+                    <dd t-if="tarjeta.proximo_paso"><t t-esc="tarjeta.proximo_paso"/><t t-if="tarjeta.proximo_paso_fecha"> (<t t-esc="fechaYHora(tarjeta.proximo_paso_fecha)"/>)</t></dd>
+                    <dt t-if="tarjeta.motivo_perdida">Por qué se perdió</dt>
+                    <dd t-if="tarjeta.motivo_perdida"><t t-esc="tarjeta.motivo_perdida"/><t t-if="tarjeta.motivo_perdida_nota"> · <t t-esc="tarjeta.motivo_perdida_nota"/></t></dd>
+                </dl>
+            </section>
             <section t-if="tarjeta.ruta and tarjeta.ruta.length" class="o_za_ruta">
                 <h3>Su recorrido</h3>
                 <ol>

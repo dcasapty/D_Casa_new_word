@@ -265,16 +265,67 @@ agregó `llego` y `piezas`; sigue sin ver facturas, chats, ventas, vendedoras ni
 Plan «del pago al chofer» que aprobó el dueño el 18 dic. El ajuste «Qué pedidos ven los choferes» quedó en «Todos los
 listos y pagados»: en cuanto Caja valida (o el cliente paga en la web), el pedido cae solo en la lista de los choferes.
 
-- **Pestaña «Entregas»** en la pantalla de la Zona (`za_mis_entregas`, `static/src/zona/js/entregas_zona.js`): las
-  ventas de la Zona de los últimos 45 días y en qué paso va cada una: Caja tiene que validar, falta el pago completo,
-  falta decir cómo se entrega, Bodega lo alista, pagado y listo, esperando chofer, en camino (con quién), el chofer no
-  pudo, retira en la tienda o entregado. Arriba lo que pide algo. La persona ve las de sus casos; Gerencia, todas. Sin
-  dinero ni dirección. Para una venta sin método: «Retira en la tienda» (`za_marcar_retiro`).
+- ~~Pestaña «Entregas» de la Zona~~: desde el 22 dic 2026 es la página **«Mis pedidos»** (sección siguiente).
 - **Envío o retiro obligatorio**: en «Cerrar venta» hay «Retira en la tienda» al lado de «Cotizar envío»
   (`za_cotizar(envio={'retiro': True})`: quita el envío y pone el método de retiro). Un comprobante no se manda a Caja
   si la venta no tiene envío ni método de entrega. Solo se exige si existe un método marcado «Es retiro en la tienda».
 - Caja ya recibía un Telegram por cada comprobante nuevo (`_za_avisar_a_caja`). Pendiente: el recordatorio si pasa 1
   hora sin validar.
+
+### «Mis pedidos»: la página de la persona de la Zona (22 dic 2026)
+
+Diseño de Avalon aprobado el 21 dic (punto 7 del encargo). Página propia (`/odoo/mis-pedidos`, tag `dcasa_choferes.mis_pedidos`)
+con su entrada en el menú lateral, entre CRM (la Zona) y Envíos. **Reemplaza a la pestaña «Entregas» de la Zona**, que se quitó
+para no tener dos pantallas con lo mismo. Lo que hacía «Entregas» sigue: los mismos pasos, «Retira en la tienda» (ahora dentro de
+«Elegir entrega», `za_marcar_retiro`) y con quién va o qué falta (al pasar el puntero por el estado y en la franja del chat). En
+el celular, el atajo de la barra de abajo de la Zona se queda y abre la página.
+
+**Cada cuadro** lleva foto, cliente, producto y destino, monto y abajo UNA cosa: un botón si le toca a ella o dónde está si lo
+tiene otro. Sin número, barra de pasos, hora ni botón de chat: tocar el cuadro abre el chat (la Zona si el pedido o el cliente
+tiene su caso; si no, Conversaciones; si nunca escribió, la venta).
+
+| Paso | Quién actúa | Botón |
+|---|---|---|
+| **Caja lo rechazó** (en rojo, con el motivo) | la persona | «Pedir otra foto» ᶜ |
+| **El chofer no pudo entregarlo** (en rojo) | la persona | «Volver a mandarlo» |
+| **Se devolvió** (en rojo) | la persona; Gerencia y Bodega lo reciben | «Escribirle al cliente» (Gerencia: «Recibido en bodega») |
+| Falta el pago / el cliente mandó su comprobante | la persona | «Mandar a Caja» ᶜ |
+| Falta decir cómo se entrega | la persona | «Elegir entrega» ᶜ |
+| Pagado y listo (también lo reprogramado cuyo día llegó) | la persona | «Mandar al chofer» |
+| Salió de bodega hace más de un mes y nadie dijo «Entregado» | la persona | «Marcar entregado» |
+| Esperando otra foto del cliente | el cliente | — |
+| Caja revisa el pago | Caja | — |
+| Bodega todavía no tiene la salida / Bodega lo está alistando | Bodega | — |
+| Esperando que un chofer lo tome / Con el chofer / En camino | el chofer | — |
+| Reprogramado para un día / Listo para retirar en la tienda | el cliente | — |
+| Entregado, con su hora | nadie | — |
+
+ᶜ Hoy solo existe con un caso de la Zona abierto: si el pedido no lo tiene, el botón abre el chat del cliente.
+
+- **Qué pedidos entran**: los de sus casos y los que vendió sin caso (ella, otra cuenta suya o su agente de IA los armó o es la
+  vendedora). Es pedido una venta confirmada o una cotización cuyo cliente ya mandó su comprobante (un archivo que el asistente
+  marcó como sensible, después de la cotización). Lo activo sale completo: **sin tope de días ni de filas**.
+- **Entregados**: «Entregados hoy» es el día de Panamá; «Ver días anteriores» trae 30 por vez, agrupados por día; el buscador
+  encuentra cualquiera por cliente o número. Nada se borra. Un retiro o Ferguson se entrega al validar la salida; a domicilio,
+  cuando el chofer (o alguien a mano) lo dice.
+- **Quién la ve**: la persona de la Zona, lo suyo; Gerencia y administradores, lo de todas, con un selector de persona, y pueden
+  hacer lo que toca si ella no está. Las vendedoras de tienda, solo con «Las vendedoras de tienda usan «Mis pedidos»» (Envíos ›
+  Ajustes de los choferes; **apagado de fábrica**; lo cambian Gerencia y administradores). Un agente de IA, nunca.
+- **Por dentro**: `motor/mis_pedidos.py` (los pasos y sus palabras), `models/mis_pedidos_paso.py` (`_pasos`: UNA función para toda
+  la página, sin una consulta por cuadro; hay una prueba con 500 pedidos) y `models/mis_pedidos.py` (`panel`, `dias_anteriores`,
+  `buscar`, `chat`, `accion`). `accion` vuelve a mirar el paso antes de hacer nada y llama a lo que ya existía.
+- Capturas (datos inventados): `docs/capturas/mis_pedidos_*.png`.
+
+**Desde la última tanda (22 dic 2026, rama `ultima-tanda`):**
+
+- **Sin caso de la Zona también se resuelve ahí mismo.** «Pedir otra foto» sale por Conversaciones, «Elegir entrega» pone «Retira
+  en la tienda» y «Mandar al chofer» funciona como siempre. «Mandar a Caja» necesita el interruptor `caja_conversaciones`
+  (Ajustes de la Zona); apagado, abre el chat como antes.
+- **«Elegir entrega» respeta el freno del envío** (`dcasa.envio.reglas._decidir`): con un pago en curso no cambia nada.
+- **Uno Express es un transportista**, igual que Ferguson: con lo que sale de bodega queda entregado y el cuadro dice su nombre.
+- **Una cédula no pide «Mandar a Caja».** En la ventana de las fotos está «La que escogí no es un comprobante».
+- El mismo paso y el mismo botón salen en **la línea del pedido** arriba del chat ([ZONA_DE_ATAQUE.md](ZONA_DE_ATAQUE.md),
+  última sección).
 
 ### Orden de la lista del chofer (12 dic 2026)
 
@@ -653,6 +704,7 @@ y su propio **saldo**; tampoco los pedidos de otro chofer. Se garantiza en capas
 | **Mandar al chofer** y el aviso por WhatsApp | sí | sí | no | no | no |
 | Ajustes de los choferes (qué pedidos ven, orden de la lista, tope, aviso a Bodega, correo «va en camino») | sí | no | no | no | no |
 | Envíos › **Tablero de entregas** | ve | ve | la jefatura de Inventario ve (Caja no) | no | no |
+| **Mis pedidos** (su propia página) | lo de todas, con selector | lo suyo | no | la vendedora, lo suyo y solo con el interruptor (apagado) | no |
 | **Reprogramar** y «Mandar al chofer» desde el tablero | sí | sí | no | no | no |
 | **Recibido en bodega** | sí | no | la jefatura de Inventario sí | no | no |
 | Escribir estado o chofer por RPC | nadie | nadie | nadie | nadie | nadie |

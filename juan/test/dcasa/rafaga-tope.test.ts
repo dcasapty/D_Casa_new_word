@@ -47,7 +47,7 @@ describe("el tope de la ráfaga", () => {
 
 describe("sin las herramientas de Odoo el asistente no contesta de memoria", () => {
   it("con Odoo caído desde el arranque: no llama a la IA, reintenta y al agotarse avisa con honestidad", async () => {
-    const m = crearMundo();
+    const m = crearMundo({ canal: "telegram" });
     m.odoo.caido = true;
     const g = m.guion([{ texto: "Cuesta $199 la queen." }]);
     await m.conversar("¿cuánto cuesta la cama queen?");
@@ -59,7 +59,7 @@ describe("sin las herramientas de Odoo el asistente no contesta de memoria", () 
   });
 
   it("si Odoo vuelve antes de agotar los reintentos, contesta normal", async () => {
-    const m = crearMundo();
+    const m = crearMundo({ canal: "telegram" });
     m.odoo.caido = true;
     m.guion([{ texto: "Aquí estoy." }]);
     await m.conversar("hola");

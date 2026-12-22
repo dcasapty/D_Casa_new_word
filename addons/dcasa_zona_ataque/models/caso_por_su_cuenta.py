@@ -77,7 +77,8 @@ class DcasaMensajeCasoPorSuCuenta(models.Model):
         self.ensure_one()
         mensaje = self.sudo()
         usuario = mensaje.usuario_id
-        if not (es_persona(usuario) or es_agente(usuario)) or usuario.share:
+        principal = usuario._za_principal()   # su otra cuenta o su agente de IA es ella (persona_unica.py)
+        if not (es_persona(usuario) or es_agente(usuario) or es_persona(principal)) or usuario.share:
             return None   # una vendedora, Gerencia o Juan: no es la Zona
         za = self.env['dcasa.za.ajustes'].obtener()
         if not za.abrir_caso_fuera_de_cola:
@@ -98,7 +99,7 @@ class DcasaMensajeCasoPorSuCuenta(models.Model):
             _logger.info('Zona de Ataque: no se abre el caso de %s fuera de la cola: %s.', cliente.id, por_que_no)
             return None
         oficial = chat if chat.canal == CANAL_OFICIAL else None
-        persona = usuario if es_persona(usuario) else None
+        persona = next((u for u in (usuario, principal) if es_persona(u)), None)
         canal = Conversacion._za_canal_de(usuario)
         texto = self.env._('La Zona le escribió fuera de la cola: se abrió el caso.')
         # (el pase queda en el libro del caso con ``texto``: «La Zona le escribió fuera de la cola: se abrió el caso»)

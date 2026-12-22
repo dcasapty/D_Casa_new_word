@@ -59,10 +59,11 @@ GRUPO_VENDEDORA = 'sales_team.group_sale_salesman'
 
 
 def por_transportista(salida, pedido):
-    """¿Va por un transportista que el cliente retira en su sucursal (Ferguson)? Ahí validar la salida es dárselo al
-    transportista: no hay chofer que marque «Entregado»."""
+    """¿Va por un transportista de afuera (Ferguson, donde el cliente lo retira en su sucursal, o Uno Express)? Ahí
+    validar la salida es dárselo al transportista: no hay chofer que marque «Entregado»."""
     metodo = salida.carrier_id or pedido.carrier_id
-    return bool(metodo and 'dcasa_ferguson' in metodo._fields and metodo.dcasa_ferguson)
+    return bool(metodo and any(marca in metodo._fields and metodo[marca]
+                               for marca in ('dcasa_ferguson', 'dcasa_uno_express')))
 
 
 def puede_asignar(env):

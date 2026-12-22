@@ -326,6 +326,9 @@ class ZaCasoCierre(models.Model):
         # meta de nómina cuenta por el vendedor de la factura).
         if not orden.dcasa_venta_online and not orden.website_id and caso._za_la_venta_es_de_la_zona(orden):
             if orden.user_id != vendedora:
+                if es_persona(orden.user_id) or es_agente(orden.user_id):
+                    # La entrega cambia de manos; la venta sigue siendo de quien la hizo (atribucion_propia.py).
+                    orden._za_escribir_medicion(dcasa_za_vendio_id=orden.user_id.id)
                 orden.write({'user_id': vendedora.id})
             facturas = orden.invoice_ids.filtered(lambda f: f.move_type == 'out_invoice' and f.state != 'cancel')
             facturas.filtered(lambda f: f.invoice_user_id != vendedora).write({'invoice_user_id': vendedora.id})

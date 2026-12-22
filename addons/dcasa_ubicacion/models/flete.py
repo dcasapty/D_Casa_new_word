@@ -104,6 +104,7 @@ OPCIONES = {
     'domicilio': 'A domicilio',
     'ferguson': 'Retiro en sucursal de Ferguson',
     'retiro': 'Retiro en tienda',
+    'uno_express': 'Uno Express',      # models/uno_express.py (2026-12-22)
 }
 
 # El bloque de la entrega en el correo de confirmación del pedido (como el del plazo de website_dcasa, con su propia
@@ -386,12 +387,14 @@ class SaleOrder(models.Model):
 
     # ------------------------------------------------------------------ qué escogió
     def _dcasa_entrega_opcion(self):
-        """``'domicilio'``, ``'ferguson'``, ``'retiro'`` o ``''`` (sin método ni envío)."""
+        """``'domicilio'``, ``'ferguson'``, ``'uno_express'``, ``'retiro'`` o ``''`` (sin método ni envío)."""
         self.ensure_one()
         orden = self.sudo()
         carrier = orden.carrier_id
         if carrier.dcasa_ferguson:
             return 'ferguson'
+        if carrier.dcasa_uno_express:
+            return 'uno_express'
         if carrier.dcasa_por_cotizar:
             return 'domicilio'
         if carrier:
