@@ -666,8 +666,7 @@
         > span { min-width: 0; }
     }
 
-    // Línea 1: el nombre y su temperatura.
-    // Línea 1 en una sola fila (boceto): el nombre se recorta con «…» antes que bajar «contestó hace…» a otra línea.
+    // Línea 1 en una sola fila: el nombre se recorta con «…» antes que bajar la hora a otra línea.
     .o_za_tarjeta_cabeza { display: flex; align-items: center; flex-wrap: nowrap; gap: 4px 8px; min-width: 0; }
     .o_za_tarjeta_cabeza > :not(.o_za_cliente) { flex: 0 0 auto; }
     .o_za_tarjeta_cabeza > .o_za_cliente { flex: 0 1 auto; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
@@ -681,7 +680,6 @@
         color: var(--za-tinta);
         overflow-wrap: anywhere;
     }
-    .o_za_candado { color: var(--za-falta); font-size: 0.85rem; &.o_mio { color: var(--za-bien); } }
 
     // Las etiquetas de estado: tinte suave (fondo claro y texto oscuro), nunca un relleno fuerte.
     .o_za_temp {
@@ -709,34 +707,59 @@
         text-transform: uppercase;
     }
 
-    // Línea 2: por qué cayó aquí · cuánto vale (una línea).
-    // Lo último que escribió el cliente, en cursiva y en una línea (rediseño de Hillary, 2026-12-19).
-    // Línea 3: lo último que dijo, en una cita gris (boceto de Hillary).
+    // Línea 2: el último mensaje, de quien sea, en un renglón; en negrita y con su número si no se ha leído.
+    .o_za_tarjeta_mensaje { display: flex; align-items: center; gap: 8px; min-width: 0; }
     .o_za_ultimo {
-        display: block;
-        margin: 2px 0;
-        border-radius: 8px;
-        padding: 3px 10px;
-        background: var(--za-perla);
-        overflow: hidden;
-        white-space: nowrap;
-        text-overflow: ellipsis;
-        font-size: 0.84rem;
-        font-style: italic;
-        line-height: 1.4;
-        color: var(--za-tinta);
-    }
-
-    .o_za_porque {
+        flex: 1 1 auto;
+        min-width: 0;
         overflow: hidden;
         white-space: nowrap;
         text-overflow: ellipsis;
         font-size: 0.86rem;
-        line-height: 1.4;
-        color: var(--za-tinta);
-        .o_za_porque_motivo { color: var(--za-tinta-2); }
-        .o_za_valor { font-weight: 700; color: var(--za-tinta); }
+        line-height: 1.45;
+        color: var(--za-tinta-2);
     }
+    .o_za_sin_leer {
+        flex: 0 0 auto;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 20px;
+        height: 20px;
+        border-radius: 10px;
+        padding: 0 6px;
+        background: var(--za-relleno);
+        color: var(--za-en-relleno);
+        font-size: 0.72rem;
+        font-weight: 700;
+        line-height: 1;
+    }
+    .o_za_tarjeta.o_sin_leer {
+        .o_za_ultimo { font-weight: 700; color: var(--za-tinta); }
+        .o_za_hora_ultimo { font-weight: 700; color: var(--za-azul); }
+    }
+
+    // Línea 3: quién atiende, la temperatura, la etiqueta de venta y, a la derecha, cuánto vale.
+    .o_za_tarjeta_chips { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin: 2px 0; }
+    .o_za_atiende {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        min-width: 0;
+        max-width: 11rem;
+        border-radius: var(--za-radio-pastilla);
+        padding: 0 8px;
+        background: var(--za-perla);
+        color: var(--za-tinta-2);
+        font-size: 0.72rem;
+        font-weight: 600;
+        line-height: 1.6;
+        .fa { flex: 0 0 auto; font-size: 0.95em; }
+        .o_za_atiende_nombre { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+        &.o_persona, &.o_agente { background: var(--za-azul-100); color: var(--za-azul-fuerte); }
+        &.o_asistente { background: var(--za-bien-fondo); color: var(--za-bien); }
+    }
+    .o_za_valor { margin-left: auto; font-size: 0.86rem; font-weight: 700; white-space: nowrap; color: var(--za-tinta); }
 
     // Línea 4: la ventana del oficial en corto · «No por el QR» (solo cuando no se puede).
     .o_za_linea_tres {
@@ -752,17 +775,8 @@
         > * + *::before { content: "·"; margin: 0 6px; color: var(--za-tinta-2); }
     }
 
-    // «contestó hace 1 h», arriba a la derecha (boceto): azul si espera respuesta; gris si ya le contestamos.
-    .o_za_contesto {
-        margin-left: auto;
-        flex: 0 0 auto;
-        font-size: 0.76rem;
-        font-weight: 600;
-        line-height: 1.6;
-        white-space: nowrap;
-        color: var(--za-tinta-2);
-        &.o_espera { color: var(--za-azul); }
-    }
+    // La hora del último mensaje, arriba a la derecha.
+    .o_za_hora_ultimo { margin-left: auto; font-size: 0.76rem; font-weight: 500; line-height: 1.6; white-space: nowrap; color: var(--za-tinta-2); }
 
     .o_za_contacto {
         display: inline-flex;
@@ -1335,7 +1349,6 @@
         // La × de cada tarjeta, del tamaño de un dedo (44 px) en la esquina de abajo.
         .o_za_tarjeta_descartar { bottom: 0; right: 0; width: 44px; height: 44px; }
         .o_za_linea_tres { padding-right: 40px; }
-        .o_za_contesto_palabra { display: none; }
 
         // El cliente: la cabecera se acomoda en dos líneas (nombre y etiquetas); las acciones van en «Más».
         .o_za_detalle_cabeza { flex-wrap: wrap; padding: 8px 12px 4px; }

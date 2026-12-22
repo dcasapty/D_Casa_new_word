@@ -24,8 +24,8 @@ class TestLaColaEnElNavegador(PantallaCase):
 
     def test_la_cola_se_pinta_con_prioridades_filtros_y_contadores(self):
         # Pamela tiene cuatro: una ya contestó (sube al tope), una con cotización, una fría y una que no se puede
-        # contactar. Una es de Pilar y otra no es de nadie. Al entrar ve las suyas («Míos» prendido, pedido del dueño);
-        # tocar «Míos» lo apaga y ve a todas.
+        # contactar. Una es de Pilar y otra no es de nadie. Al entrar no hay ningún filtro puesto: ve a los seis
+        # (aprobado el 2026-12-22); «Míos» deja los suyos.
         contesto = self.cliente('Carla Contestó', cotizar=True, persona=self.persona)
         self.la_zona_escribe(contesto)
         self.el_cliente_contesta(contesto, 'Hola! Sí la vi, ¿todavía hay en gris?', minutos=3)
@@ -41,22 +41,24 @@ class TestLaColaEnElNavegador(PantallaCase):
         codigo = """
             const prendido = (f) => document.querySelector('.o_za_chip[data-filtro=' + f + ']').getAttribute('aria-pressed') === 'true';
             const segmento = (f) => document.querySelector('.o_za_chips .o_za_chip[data-filtro=' + f + ']');
-            await esperar(() => tarjetas().length === 4 && prendido('mios'), 'los cuatro de Pamela: se abre en «Míos»');
+            await esperar(() => tarjetas().length === 6, 'los seis: se abre sin filtros');
             sinErrores();
-            if (document.querySelectorAll('.o_za_chip.o_activa').length !== 1) { throw new Error('Al entrar solo va prendido «Míos»'); }
-            if (texto(document.querySelector('.o_za_filtros_total')) !== '4 clientes') { throw new Error('Resumen: ' + texto(document.querySelector('.o_za_filtros_resumen'))); }
+            if (document.querySelector('.o_za_chip.o_activa') || document.querySelector('.o_za_filtros_resumen')) { throw new Error('Al entrar no va ningún filtro prendido'); }
             if (document.querySelector('.o_za_otros_esperan')) { throw new Error('Nadie ajeno espera: no va el aviso'); }
             // Arriba ya no hay encabezado, cifras ni botón rojo (2026-12-20): el título queda para el lector de pantalla.
             if (!texto(document.querySelector('.o_za > h1.visually-hidden')).includes('Zona de Ataque')) { throw new Error('Falta el título'); }
             if (document.querySelector('.o_za_encabezado, .o_za_boton_rojo, .o_za_cifras')) { throw new Error('Arriba no va encabezado, cifras ni botón rojo'); }
-            // Lo que más urge arriba: primero quien contestó, en su sección aparte y con «contestó hace…» a la derecha
+            // Lo que más urge arriba: primero quien contestó, en su sección aparte; el globo de la hora dice cuándo contestó
             const primera = tarjetas()[0];
             if (!texto(primera).includes('Carla Contestó') || !primera.classList.contains('o_contesto')) { throw new Error('Quien contestó no va primero: ' + texto(primera)); }
-            const hace = primera.querySelector('.o_za_contesto');
-            if (!/^contestó hace [34] min$/.test(texto(hace)) || !hace.classList.contains('o_espera')) { throw new Error('«contestó hace…» cuenta lo que dijo el cliente: ' + texto(hace)); }
-            // La tercera línea: lo último que escribió, en una cita en cursiva
+            const hace = primera.querySelector('.o_za_hora_ultimo');
+            if (!/^[0-9]{1,2}:[0-9]{2} [ap][.] m[.]$/.test(texto(hace)) && texto(hace) !== 'Ayer') { throw new Error('La hora del último mensaje: ' + texto(hace)); }
+            if (!/^Contestó hace [34] min y espera respuesta$/.test(hace.title)) { throw new Error('El globo cuenta lo que dijo el cliente: ' + hace.title); }
+            // La segunda línea: el último mensaje; como es del cliente y no se ha leído, en negrita y con su número
             const ultimo = primera.querySelector('.o_za_ultimo');
-            if (texto(ultimo) !== '«Hola! Sí la vi, ¿todavía hay en gris?»' || getComputedStyle(ultimo).fontStyle !== 'italic') { throw new Error('Falta lo último del cliente: ' + texto(ultimo)); }
+            if (texto(ultimo) !== 'Hola! Sí la vi, ¿todavía hay en gris?' || Number(getComputedStyle(ultimo).fontWeight) < 700) { throw new Error('Falta lo último del cliente: ' + texto(ultimo)); }
+            if (texto(primera.querySelector('.o_za_sin_leer [aria-hidden]')) !== '1') { throw new Error('Falta el número de sin leer: ' + texto(primera)); }
+            if (texto(primera.querySelector('.o_za_atiende_nombre')) !== 'Pamela Zona') { throw new Error('Quién atiende: ' + texto(primera)); }
             const secciones = [...document.querySelectorAll('.o_za_seccion_titulo')].map((e) => texto(e));
             if (!secciones[0].startsWith('Acaban de contestar') || !secciones[0].endsWith('1') || secciones.length !== 2) { throw new Error('Secciones: ' + secciones); }
             const cotizado = de('Diego Cotizado');
@@ -81,11 +83,7 @@ class TestLaColaEnElNavegador(PantallaCase):
             if (cuenta('respondieron') !== 1 || cuenta('mios') !== 4 || cuenta('calientes') < 1 || cuenta('cotizacion') !== 2) { throw new Error('Los números de la fila no cuadran'); }
             if (texto(document.querySelector('.o_za_chip_mas')) !== 'Más filtros') { throw new Error('El botón dice: ' + texto(document.querySelector('.o_za_chip_mas'))); }
             if (document.querySelector('.o_za_tarjeta_descartar') && texto(document.querySelector('.o_za_tarjeta_descartar'))) { throw new Error('La × de descartar no lleva texto'); }
-            // Tocar «Míos» lo apaga: todos (como en Conversaciones)
-            segmento('mios').click();
-            await esperar(() => tarjetas().length === 6 && !document.querySelector('.o_za_chip.o_activa') && !document.querySelector('.o_za_filtros_resumen'), 'sin filtros, los seis');
-            if (cuenta('mios') !== 4) { throw new Error('Sin filtros, «Míos» dice 4'); }
-            // Míos otra vez: solo los cuatro de Pamela; los números dicen cuántos quedarían si se prende otro además
+            // Míos: solo los cuatro de Pamela; los números dicen cuántos quedarían si se prende otro además
             segmento('mios').click();
             await esperar(() => tarjetas().length === 4 && prendido('mios'), 'los cuatro de Pamela');
             await esperar(() => texto(document.querySelector('.o_za_filtros_total')) === '4 clientes' && document.querySelector('.o_za_filtros_resumen .o_za_quitar_filtros'), '«4 clientes · Quitar filtros»');
@@ -125,8 +123,8 @@ class TestLaColaEnElNavegador(PantallaCase):
         """
         self.navegador(codigo)
 
-    def test_abre_en_mios_avisa_de_quien_espera_y_la_busqueda_no_cambia_la_cifra_de_arriba(self):
-        """Se abre en «Míos» (pedido del dueño) sin el filtro viejo guardado por navegador; si un cliente de otra persona
+    def test_abre_sin_filtros_avisa_de_quien_espera_y_la_busqueda_no_cambia_la_cifra_de_arriba(self):
+        """Se abre sin filtros (2026-12-22), tampoco el viejo guardado por navegador; con «Míos», si un cliente de otra persona
         espera respuesta, la lista lo dice y ofrece «Ver todos» (auditoría del 19 dic, E2). Y la cifra roja de arriba no
         baja al buscar (E4)."""
         carla = self.cliente('Carla Filtro', persona=self.persona2)
@@ -135,7 +133,10 @@ class TestLaColaEnElNavegador(PantallaCase):
         self.cliente('Bruno Filtro', persona=self.persona)
         self.navegador("""
             localStorage.setItem('dcasa.za.filtro', JSON.stringify('libres'));
-            await esperar(() => tarjetas().length === 1 && de('Bruno Filtro'), 'el de Pamela: se abre en «Míos»');
+            await esperar(() => tarjetas().length === 2 && !document.querySelector('.o_za_chip.o_activa'), 'se abre sin filtros: los dos');
+            if (document.querySelector('.o_za_otros_esperan')) { throw new Error('Sin filtros no falta nadie: sin aviso'); }
+            document.querySelector('.o_za_chips .o_za_chip[data-filtro=mios]').click();
+            await esperar(() => tarjetas().length === 1 && de('Bruno Filtro'), 'el de Pamela');
             if (localStorage.getItem('dcasa.za.filtro') !== null) { throw new Error('El filtro guardado por navegador se borra al abrir'); }
             // Cuántos esperan en TODA la Zona: el número del filtro «Esperan» y del título de la pestaña (la cifra de
             // arriba ya no existe: repetía al filtro; 2026-12-20). No baja al buscar ni al filtrar.
@@ -158,7 +159,7 @@ class TestLaColaEnElNavegador(PantallaCase):
 
     def test_cada_filtro_del_segmentado_se_prende_y_se_apaga_como_en_conversaciones(self):
         """Los cinco (Míos, Esperan, Calientes, Ventana, Cotiz.): un toque filtra, otro toque lo quita y vuelve la lista
-        completa; se combinan; «Quitar filtros» los quita todos. Se abre con «Míos» prendido (pedido del dueño)."""
+        completa; se combinan; «Quitar filtros» los quita todos. Se abre sin ninguno."""
         contesto = self.cliente('Ana Segmento', cotizar=True, persona=self.persona)
         self.la_zona_escribe(contesto)
         self.el_cliente_contesta(contesto, 'Sí, me interesa', minutos=2)
@@ -169,8 +170,6 @@ class TestLaColaEnElNavegador(PantallaCase):
             const segmento = (f) => document.querySelector('.o_za_chips .o_za_chip[data-filtro=' + f + ']');
             const prendido = (f) => segmento(f).getAttribute('aria-pressed') === 'true';
             const cuenta = (f) => Number(texto(segmento(f).querySelector('.o_za_cuenta')));
-            await esperar(() => tarjetas().length === 1 && prendido('mios'), 'se abre en «Míos»');
-            segmento('mios').click();
             await esperar(() => tarjetas().length === 4 && !document.querySelector('.o_za_chip.o_activa'), 'sin filtros, los cuatro');
             const esperado = { mios: 1, respondieron: 1, calientes: 1, ventana_abierta: 1, cotizacion: 2 };
             for (const [clave, n] of Object.entries(esperado)) {
@@ -214,6 +213,7 @@ class TestLaColaEnElNavegador(PantallaCase):
         self.el_cliente_contesta(otra, 'Hola, ¿la tienen?', minutos=2)
         # Pamela no tiene nada suyo: con «Míos» la lista vacía NO dice «todo al día», dice que alguien espera y ofrece verlo.
         self.navegador("""
+            (await filtro('mios')).click();
             await esperar(() => document.querySelector('.o_za_vacio'), 'el estado vacío');
             const vacio = texto(document.querySelector('.o_za_vacio'));
             if (!vacio.includes('No tienes clientes tuyos ahora') || vacio.includes('todo al día')) { throw new Error('Estado vacío: ' + vacio); }
@@ -223,12 +223,11 @@ class TestLaColaEnElNavegador(PantallaCase):
             await esperar(() => tarjetas().length === 1, 'el cliente de Pilar con «Ver todos»');
             sinErrores();
         """)
-        # Sin ningún cliente en la Zona: «Todo al día» al quitar «Míos».
+        # Sin ningún cliente en la Zona: «Todo al día» desde que abre.
         self.Caso.sudo().search([]).write({'etapa': 'perdido'})
         self.navegador("""
             await esperar(() => document.querySelector('.o_za_vacio'), 'el estado vacío');
             if (document.querySelector('.o_za_otros_esperan')) { throw new Error('Nadie espera: sin aviso'); }
-            document.querySelector('.o_za_ver_todos').click();
             await esperar(() => texto(document.querySelector('.o_za_vacio')).includes('Todo al día') && !document.querySelector('.o_za_ver_todos'), '«Todo al día» sin filtros');
         """)
         # La vendedora llega por la dirección: el servidor se lo niega y la pantalla lo dice claro.
@@ -867,9 +866,9 @@ class TestElCelularEnElNavegador(PantallaCase):
             sinScrollDeLado('los filtros');
             // Prender uno y apagarlo con el dedo
             chips.querySelector('.o_za_chip[data-filtro=cotizacion]').click();
-            await esperar(() => za().filtros.join() === 'mios,cotizacion' && tarjetas().length === 3, 'Cotiz. prendido');
+            await esperar(() => za().filtros.join() === 'cotizacion' && tarjetas().length === 3, 'Cotiz. prendido');
             chips.querySelector('.o_za_chip[data-filtro=cotizacion]').click();
-            await esperar(() => za().filtros.join() === 'mios', 'Cotiz. apagado («Míos» sigue)');
+            await esperar(() => za().filtros.length === 0, 'Cotiz. apagado');
             sinErrores();
         """)
 
@@ -881,8 +880,8 @@ class TestElModoNocheEnElNavegador(PantallaCase):
         const textos = [
             ['.o_za_pestana', 4.5], ['.o_za_ultimo', 4.5],
             ['.o_za_chip', 4.5], ['.o_za_cuenta', 4.5], ['.o_za_seccion_titulo', 4.5], ['.o_za_cliente', 4.5],
-            ['.o_za_celular', 4.5], ['.o_za_contesto', 4.5], ['.o_za_porque', 4.5], ['.o_za_porque strong', 4.5],
-            ['.o_za_fila_datos', 4.5], ['.o_za_contacto', 4.5], ['.o_za_temp', 4.5], ['.o_za_total', 4.5],
+            ['.o_za_celular', 4.5], ['.o_za_hora_ultimo', 4.5], ['.o_za_atiende', 4.5], ['.o_za_valor', 4.5],
+            ['.o_za_sin_leer', 4.5], ['.o_za_contacto', 4.5], ['.o_za_temp', 4.5], ['.o_za_total', 4.5],
         ];
         const detalle = [
             ['.o_za_detalle_titulo h2', 4.5], ['.o_za_detalle_titulo p', 4.5], ['.o_za_hecho', 4.5], ['.o_za_turno_texto', 4.5],
@@ -912,6 +911,7 @@ class TestElModoNocheEnElNavegador(PantallaCase):
             await abrir('Rosa Noche');
             document.querySelector('.o_za_ficha_datos').click();
             await esperar(() => document.querySelector('.o_za_lado_ficha .o_za_datos'), 'la ficha del cliente');
+            document.querySelector('.o_za_ficha_historial').open = true;   // lo demás vive ahí, cerrado de fábrica
             document.querySelector('.o_za_programar_boton').click();
             await escribir(document.querySelector('#o_za_texto'), 'Sí, aquí la tengo para ti.');
             await pausa(200);
@@ -962,11 +962,11 @@ class TestElDisenoEnLaComputadora(PantallaCase):
             for (const chip of document.querySelectorAll('.o_za_chips .o_za_chip')) {
                 if (luz(fondoDe(chip)) < 0.8) { throw new Error('El filtro no es claro: ' + texto(chip)); }
             }
-            // «Acaban de contestar»: título ligero, tarjeta con acento de 4 px y «contestó hace…» en azul, sin fondo
+            // «Acaban de contestar»: título ligero, tarjeta con acento de 4 px y la hora en azul, sin fondo
             const titulo = document.querySelector('.o_za_seccion.o_urgente .o_za_seccion_titulo');
             if (!titulo || luz(getComputedStyle(titulo).backgroundColor) < 0.5 && getComputedStyle(titulo).backgroundColor !== 'rgba(0, 0, 0, 0)') { throw new Error('El título de «Acaban de contestar» no debía ser un bloque oscuro'); }
-            const contesto = document.querySelector('.o_za_tarjeta.o_contesto .o_za_contesto');
-            if (!contesto || getComputedStyle(contesto).backgroundColor !== 'rgba(0, 0, 0, 0)' || contraste(contesto) < 4.5) { throw new Error('«contestó hace…» va en texto azul, legible'); }
+            const contesto = document.querySelector('.o_za_tarjeta.o_contesto .o_za_hora_ultimo');
+            if (!contesto || getComputedStyle(contesto).backgroundColor !== 'rgba(0, 0, 0, 0)' || contraste(contesto) < 4.5) { throw new Error('La hora de quien contestó va en texto, legible'); }
             const acento = getComputedStyle(document.querySelector('.o_za_tarjeta.o_contesto'), '::before');
             if (acento.width !== '4px' || acento.backgroundColor === 'rgba(0, 0, 0, 0)') { throw new Error('Falta el acento de 4 px: ' + acento.width + ' ' + acento.backgroundColor); }
             // La tarjeta del boceto de Hillary (2026-12-19): blanca, con borde fino y esquinas redondeadas

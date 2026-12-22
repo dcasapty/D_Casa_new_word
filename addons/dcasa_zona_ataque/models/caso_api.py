@@ -72,6 +72,7 @@ from .conversacion import (
     ESCRITO_A_MANO,
     MOTIVO_ZONA,
     PERMISO_DE_LA_ZONA,
+    AvisosDeLaGuardia,
     ProgramadoPor,
 )
 from .evento import CLAVE_ACCION_DE_BRIAN
@@ -581,10 +582,20 @@ class ZaCasoApi(models.Model):
         caso = self._za_caso_para(caso_id)
         adjuntos = caso._za_adjuntos_de_la_caja(adjuntos_ids, usuario)
         cita = caso._za_mensaje_a_citar(responde_a)
-        # Lo escribió a mano en la caja: si es una persona, la guardia le avisa en vez de quitarle oraciones y, si la
-        # guardia no contesta, sale igual (como en Conversaciones). Un agente sigue con todos los frenos.
+        # (la llave va siempre, también si solo manda archivos: contestar con una foto es contestar)
         a_mano = self.with_context(**{CLAVE_A_MANO: ESCRITO_A_MANO})
         return a_mano._za_enviar(caso_id, texto, programar_para, usuario, adjuntos=adjuntos, cita=cita)
+
+    @api.private
+    @api.model
+    def _za_escrito_a_mano(self, texto):
+        """``self`` con la llave de «lo escribió a mano» si trae un ``texto`` propio (la
+        cotización, la foto o la factura con el mensaje cambiado): si es una persona, la guardia le
+        avisa en vez de quitarle oraciones y, si la guardia no contesta, sale igual (como en Conversaciones). Un agente
+        sigue con todos los frenos (``_za_a_mano_de_persona`` lo vuelve a mirar). Solo desde la puerta por donde entra
+        el texto de quien llama, nunca con un texto del sistema."""
+        propio = isinstance(texto, str) and bool(texto.strip())
+        return self.with_context(**{CLAVE_A_MANO: ESCRITO_A_MANO}) if propio else self
 
     @api.private
     @api.model
@@ -601,7 +612,7 @@ class ZaCasoApi(models.Model):
         caso = self._za_caso_para(caso_id, bloquear=True)
         contexto_de_brian = {CLAVE_ACCION_DE_BRIAN: brian_accion} if brian_accion else {}
         # Lo que la guardia de salida le quite al mensaje se le dice a quien envió (``aviso_guardia``).
-        avisos_guardia = []
+        avisos_guardia = AvisosDeLaGuardia()
         # (el sudo conserva a ``usuario`` como autor)
         caso = caso.with_user(usuario).sudo().with_context(**contexto_de_brian,
                                                            **{CLAVE_AVISOS_GUARDIA: avisos_guardia})
@@ -638,9 +649,6 @@ class ZaCasoApi(models.Model):
                 '%s ya es cliente (ya compró): la Zona no le hace seguimiento. Atiéndelo por ventas.',
                 caso.partner_id.display_name))
         if sigue_la_conversacion:
-            if not escribio:
-                # Insistirle a quien no ha contestado es seguimiento, no contestar: la guardia estricta de siempre.
-                Conversacion = Conversacion.with_context(**{CLAVE_A_MANO: None})
             if texto:
                 texto = Conversacion._za_revisar_texto(caso, texto, usuario=usuario)   # los frenos y la guardia
             else:   # solo archivos: la guardia lee textos; los frenos se vuelven a mirar igual
@@ -656,10 +664,9 @@ class ZaCasoApi(models.Model):
             resultado = {'mensaje': mensaje._como_dict(), 'enviado': mensaje.estado_envio == 'enviado',
                          'programado': bool(cuando), 'programado_para': _iso(cuando), 'conversacion_id': chat.id}
         else:
+            # El PRIMER mensaje también sale completo si lo escribió a mano una persona (la llave ``CLAVE_A_MANO`` sigue
+            # en el contexto; aprobado el 2026-12-22): la guardia solo avisa. Los frenos del QR no cambian.
             contexto = {CLAVE_PROGRAMAR: ProgramadoPor(cuando)} if cuando else {}
-            # El PRIMER mensaje por el QR (escribirle primero a alguien) sigue con la guardia estricta, también a una
-            # persona: en Conversaciones nadie escribe primero por el QR y es lo que cuida el número.
-            contexto[CLAVE_A_MANO] = None
             resultado = Conversacion.with_context(**contexto)._dcasa_iniciar_en_qr(
                 caso.partner_id, texto, MOTIVO_ZONA, origen=caso.conversacion_oficial_id or None,
                 adjuntos=adjuntos or None)

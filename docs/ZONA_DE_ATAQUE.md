@@ -1719,7 +1719,7 @@ deselecciono un filtro, deberían aparecer todos, así como en las conversacione
 * Cada conteo es **cuántos quedarían** si se prende ese filtro además de los que ya están (el de uno prendido es el
   total).
 * La pantalla: tocar un filtro lo prende y tocarlo otra vez lo apaga; con alguno prendido sale «N clientes · Quitar
-  filtros» y la lista vacía ofrece «Ver todos». **Todos abren en «Míos»** (el dueño: «todos empiezan con los míos»;
+  filtros» y la lista vacía ofrece «Ver todos». **(Hasta el 2026-12-22; hoy abre sin filtros)** Todos abren en «Míos» (el dueño: «todos empiezan con los míos»;
   `FILTROS_AL_ABRIR` en `formato.js`); tocar «Míos» lo apaga y se ven todos. No se guardan por navegador (el filtro que
   se guardaba, `dcasa.za.filtro`, se borra al abrir). Con filtros, si hay clientes esperando respuesta que no salen en la
   lista, un aviso rojo lo dice («1 cliente que no es tuyo espera respuesta · Ver todos»): con «Míos» en 0 la lista nunca
@@ -2176,3 +2176,66 @@ ajuste con su motivo.
 
 **Dónde se ve.** Resultados › «Ventas y de quién son» dice «Cuenta porque: …» en cada venta; «Ventas atribuidas» tiene la
 columna y se agrupa por «Por qué cuenta»; el aviso de Telegram lo dice cuando no fue por mensaje.
+
+## Trabas de la Zona, lista y ficha (2026-12-22, rama `zona-lista-ficha`)
+
+Puntos 1 y 2 del paquete de Hillary, aprobado el 2026-12-22. Capturas con datos inventados:
+`docs/capturas/zona_lista_ficha_*.png`.
+
+### Lo que escribe a mano una persona sale completo
+
+La llave `CLAVE_A_MANO: ESCRITO_A_MANO` (un objeto: por RPC no se fabrica) hace que la guardia reciba `modo='avisar'`:
+avisa y no quita. Solo vale si quien escribe es una persona (`_za_a_mano_de_persona`); un agente de IA sigue estricto y
+falla cerrado, traiga lo que traiga el contexto.
+
+| Camino | Antes | Ahora |
+|---|---|---|
+| Caja, chat vivo por el QR (ya o programado) | a mano | igual |
+| Caja, WhatsApp oficial | a mano | igual |
+| **Primer mensaje por el QR** (ya o programado) | la llave se borraba | a mano |
+| **Insistir por el QR** a quien no ha contestado | la llave se borraba | a mano |
+| Telegram «✍️ Responder» | por `za_enviar` | igual, con lo de arriba |
+| **Cotización, foto y factura con el mensaje cambiado** | sin la llave | a mano si trae texto propio |
+| **«Enviar por WhatsApp» de una factura** (`models/whatsapp_envio.py`) | sin la llave | a mano |
+| Programado a su hora, reintento del cron y «Reintentar» | no pasan otra vez por la guardia | igual: sale lo guardado |
+| Textos del sistema (enlace de pago, precio del envío, pedir ubicación) | estricta | estricta |
+| Ráfaga y lote (texto de la IA, de un toque) | estricta | estricta |
+
+* Si la guardia no contesta, lo escrito a mano sale igual y se avisa, **también el primer mensaje**. Los frenos (botón
+  rojo, «No contactar», el turno, el ritmo del QR) no cambian.
+* `_za_mandar` ahora devuelve `aviso_guardia`: quien manda una cotización o una foto ve lo que la guardia avisó o quitó.
+* `AvisosDeLaGuardia`: Odoo reutiliza un entorno si su contexto es igual y dos listas vacías lo son; con una lista común,
+  el aviso del segundo mensaje de una misma transacción se perdía.
+
+**Google Maps y Waze** (`juan/src/dcasa/enlaces-mapa.ts`). Solo en `modo: "avisar"` con `autor: "persona"`. Host exacto,
+con las listas de `addons/dcasa_ubicacion/motor/enlaces_mapa.py` (una prueba las compara). En google.com solo `/maps`; en
+goo.gl solo `/maps/<clave>`; `maps.app.goo.gl/<clave>`; Waze, cualquier ruta. Sin usuario, puerto ni `\`. Un redirector
+(`google.com/url?q=…`), un host parecido o un enlace o una cuenta metidos en el texto legible del enlace se siguen
+quitando. El enlace se aparta antes de revisar y vuelve tal cual (si no, la guardia le tocaba los signos). Apple Maps no
+entra. **Hay que desplegar el Worker de Juan**: con el de antes, esos enlaces se siguen quitando.
+
+### La lista
+
+* Abre **sin filtros** (`FILTROS_AL_ABRIR = []`). Los filtros, sus números, «Más filtros» y las secciones no cambian.
+* Cada tarjeta: nombre y hora del último mensaje; el **último mensaje de quien sea** («Tú: …», «Asistente: …», «Pilar: …»
+  o lo del cliente); **quién atiende**, temperatura, etiqueta de venta y valor; la ventana. Por qué cayó ahí pasó a la
+  ficha (y al lector de pantalla); «contestó hace…», al globo de la hora. El orden de la cola no cambia.
+* `ultimo_mensaje {texto, autor, de, en}`, `sin_leer` y `atiende_por {tipo, id, nombre}` van en `za_cola` y `za_tarjeta`
+  (`caso_api_rediseno.py`). Lo programado y lo fallido no cuentan. Se calculan **solo para la página** (200 como mucho) con
+  consultas por el índice `(conversacion_id, id)`: el número de consultas no depende de las filas. Medido con
+  10,000 casos abiertos (PostgreSQL local): 7 consultas y de 10 a 20 ms de más por página; la cola entera, 1 a 1.5 s.
+* **Sin leer**: lo del cliente después de lo último nuestro y de lo último que leyó esa persona
+  (`dcasa.conversacion.lectura`, la de Conversaciones). Abrir al cliente llama a `za_marcar_leido(caso_id)`; no quita
+  «Esperan», que se quita al contestar.
+* **Quién atiende**: quien tiene el turno; si no, a quién está asignado un chat del caso (solo gente de la Zona: nunca la
+  vendedora del chat congelado); si no, a quién espera; si no, el asistente; si no, la persona del caso; o «Sin atender».
+
+### La ficha (👤)
+
+Tarjetas como en Conversaciones: contacto (con «Abrir el contacto»), **Atiende**, **Etiqueta de venta** (con «Cambiar» y
+en qué quedó), **Cotización** e **Historial**, cerrado, con todo lo demás de antes (datos del caso, recorrido, embudo y
+libro). «Atiende» usa lo que ya había: elegirte es «Tomar» y elegir al asistente es «Devolver al asistente» con su nota.
+Pasárselo a **otra persona** no existe en el servidor y no se agregó. «Cerrar venta», ✨ y «⋯» siguen igual.
+
+Pruebas: `tests/test_guardia_todos_los_caminos.py`, `tests/test_lista_y_leido.py`, `tests/test_lista_y_ficha_navegador.py`
+y `juan/test/dcasa/enlaces-mapa.test.ts`.

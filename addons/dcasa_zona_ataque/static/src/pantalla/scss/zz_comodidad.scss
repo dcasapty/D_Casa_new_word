@@ -252,8 +252,8 @@
         border-left: 0;
     }
     .o_za_separador_lado { flex: 0 0 1px; align-self: stretch; }
-    // La ficha del cliente: secciones una debajo de otra, cada dato una vez.
-    .o_za_lado_ficha { padding-top: 0; }
+    // La ficha del cliente: tarjetas una debajo de otra sobre el fondo gris, como la de Conversaciones; cada dato, una vez.
+    .o_za_detalle > .o_za_lado_ficha { padding-top: 0; background: var(--za-fondo); }
     .o_za_ficha_panel_cabeza {
         position: sticky;
         top: 0;
@@ -273,14 +273,25 @@
     .o_za_lado_ficha .o_za_ficha_seccion {
         max-height: none;
         overflow: visible;
-        margin: 0;
-        padding: 12px 0;
-        border-bottom: 1px solid var(--za-linea);
-        background: transparent;
+        margin: 10px 0 0;
+        border: 1px solid var(--za-linea);
+        border-radius: var(--za-radio);
+        padding: 14px;
+        background: var(--za-superficie);
         animation: none;
-        > h3, > summary h3 { margin: 0 0 6px; font-size: 0.78rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--za-tinta-2); }
-        &:last-child { border-bottom: 0; }
+        > h3 { margin: 0 0 8px; font-size: 0.78rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--za-tinta-2); label { margin: 0; font: inherit; color: inherit; } }
+        &:last-child { margin-bottom: 14px; }
     }
+    .o_za_abrir_contacto { width: 100%; justify-content: center; }
+    // Dentro de su tarjeta la cotización y «en qué quedó» van sin otra caja: solo una línea entre una cotización y otra.
+    .o_za_lado_ficha .o_za_cotizaciones { gap: 0; margin: 0; }
+    .o_za_lado_ficha .o_za_cotizacion { border: 0; border-radius: 0; padding: 0; background: transparent; & + .o_za_cotizacion { margin-top: 12px; border-top: 1px solid var(--za-linea); padding-top: 12px; } }
+    .o_za_lado_ficha .o_dcd_desenlace.o_za_desenlace { margin-top: 8px; border: 0; padding: 0; }
+    .o_za_lado_ficha .o_za_eventos .o_za_cuando { margin-left: 4px; }
+    .o_za_atiende_elegir { min-height: 40px; border-color: var(--za-linea-fuerte); font-size: 0.9rem; font-weight: 600; color: var(--za-tinta); }
+    .o_za_ficha_etiqueta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; }
+    .o_za_cambiar_etiqueta.o_za_enlace { min-height: 32px; border: 0; padding: 0 2px; background: transparent; color: var(--za-azul); font-size: 0.86rem; font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
+    .o_za_lado_ficha .o_za_etapa_venta { max-width: none; margin-top: 8px; padding: 8px 0 0; .o_za_menu_rotulo { display: none; } }
     .o_za_ficha_quien {
         display: flex;
         align-items: center;
@@ -292,9 +303,11 @@
     .o_za_ficha_celular { display: flex; align-items: center; gap: 6px; margin: 0; color: var(--za-tinta-2); font-size: 0.88rem; .o_za_icono_boton { width: 30px; height: 30px; min-height: 30px; } }
     .o_za_lado_ficha .o_za_datos { grid-template-columns: minmax(0, 8.5rem) minmax(0, 1fr); gap: 4px 10px; dd { margin: 0; overflow-wrap: anywhere; } dt { font-weight: 500; color: var(--za-tinta-2); } }
     .o_za_ficha_historial {
-        > summary { display: flex; align-items: center; justify-content: space-between; min-height: 32px; cursor: pointer; list-style: none; &::-webkit-details-marker { display: none; } h3 { margin: 0; } }
-        &[open] > summary .fa { transform: rotate(180deg); }
-        section { margin-top: 8px; h3 { font-size: 0.8rem; font-weight: 700; color: var(--za-tinta); } }
+        > summary { display: block; cursor: pointer; list-style: none; &::-webkit-details-marker { display: none; } }
+        .o_za_ficha_historial_titulo { display: flex; align-items: center; justify-content: space-between; min-height: 28px; h3 { margin: 0; font-size: 0.95rem; font-weight: 700; text-transform: none; letter-spacing: 0; color: var(--za-tinta); } .fa { font-size: 1.2rem; color: var(--za-tinta-2); transition: transform var(--za-trans); } }
+        .o_za_ficha_historial_ayuda { display: block; font-size: 0.82rem; color: var(--za-tinta-2); }
+        &[open] > summary { .fa { transform: rotate(90deg); } .o_za_ficha_historial_ayuda { display: none; } }
+        section { margin-top: 10px; h3 { font-size: 0.8rem; font-weight: 700; color: var(--za-tinta); } }
         li { padding: 2px 0; }
     }
     .o_za_lado_ficha .o_za_cotizacion_nueva { width: 100%; justify-content: center; }
@@ -488,6 +501,7 @@
         .o_za_lado_ficha .o_za_datos { grid-template-columns: minmax(0, 8.5rem) minmax(0, 1fr); dd { margin: 0; } }
         .o_za_msg_archivo { min-height: 44px; }
         .o_za_lado_ficha .o_za_hecho_firma { display: block; }
+        .o_za_abrir_contacto, .o_za_atiende_elegir, .o_za_cambiar_etiqueta.o_za_enlace { min-height: 44px; }
         .o_za_ficha_celular .o_za_icono_boton { width: 44px; height: 44px; min-height: 44px; }
     }
 }

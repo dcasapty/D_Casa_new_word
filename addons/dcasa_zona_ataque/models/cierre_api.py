@@ -56,7 +56,7 @@ from .caso_api import _entero, _iso
 from .comprobante import ESTADOS as ESTADOS_DE_COMPROBANTE
 from .comprobante import FORMAS as FORMAS_DE_COMPROBANTE
 from .comprobante import MAX_NOTA
-from .conversacion import CLAVE_PERMISO, MOTIVO_ZONA, PERMISO_DE_LA_ZONA
+from .conversacion import CLAVE_AVISOS_GUARDIA, CLAVE_PERMISO, MOTIVO_ZONA, PERMISO_DE_LA_ZONA, AvisosDeLaGuardia
 from .evento import CLAVE_ACCION_DE_BRIAN
 
 _logger = logging.getLogger(__name__)
@@ -115,7 +115,9 @@ class ZaCasoCierre(models.Model):
         ``material``: la cotización, el pago o la factura que pidió el cliente (cuenta para el ritmo del QR, pero en un
         chat vivo no espera; ver ``dcasa_conversaciones/models/ritmo_qr.py``). Las fotos del catálogo, no."""
         caso = self._za_caso_para(caso_id, bloquear=True)
-        caso = self._za_como(caso, usuario, brian_accion)
+        # Lo que la guardia avise o quite se le dice a quien envió (``aviso_guardia``).
+        avisos_guardia = AvisosDeLaGuardia()
+        caso = self._za_como(caso, usuario, brian_accion).with_context(**{CLAVE_AVISOS_GUARDIA: avisos_guardia})
         env = caso.env
         Conversacion = env['dcasa.conversacion']
         if env['dcasa.za.ajustes'].obtener().pausada:
@@ -179,7 +181,8 @@ class ZaCasoCierre(models.Model):
                          'programado_para': enviado.get('programado_para'),
                          'conversacion_id': enviado.get('conversacion_id')}
         caso.invalidate_recordset()
-        resultado.update({'ya_estaba': False, 'caso': caso._za_fila(self._za_contacto_de(caso), usuario)})
+        resultado.update({'ya_estaba': False, 'caso': caso._za_fila(self._za_contacto_de(caso), usuario),
+                          'aviso_guardia': avisos_guardia[0] if avisos_guardia else None})
         return resultado
 
     @api.private
@@ -225,7 +228,7 @@ class ZaCasoCierre(models.Model):
     def za_enviar_cotizacion(self, caso_id, orden_id=None, texto=None):
         """Manda la cotización en PDF por el QR, con todos los frenos (ver el contrato arriba)."""
         usuario = self._za_quien(escribe=True)
-        return self._za_enviar_cotizacion(caso_id, orden_id, texto, usuario)
+        return self._za_escrito_a_mano(texto)._za_enviar_cotizacion(caso_id, orden_id, texto, usuario)
 
     @api.private
     @api.model
@@ -285,7 +288,7 @@ class ZaCasoCierre(models.Model):
     def za_enviar_foto_catalogo(self, caso_id, producto_id, fotos=None, texto=None):
         """Manda las fotos de un producto publicado, con su pie (nombre, precio + ITBMS, medidas y enlace)."""
         usuario = self._za_quien(escribe=True)
-        return self._za_enviar_foto_catalogo(caso_id, producto_id, fotos, texto, usuario)
+        return self._za_escrito_a_mano(texto)._za_enviar_foto_catalogo(caso_id, producto_id, fotos, texto, usuario)
 
     @api.private
     @api.model
@@ -423,7 +426,7 @@ class ZaCasoCierre(models.Model):
     def za_enviar_factura(self, caso_id, factura_id, texto=None):
         """Manda la factura publicada del cliente en PDF por el QR (la misma puerta de siempre)."""
         usuario = self._za_quien(escribe=True)
-        return self._za_enviar_factura(caso_id, factura_id, texto, usuario)
+        return self._za_escrito_a_mano(texto)._za_enviar_factura(caso_id, factura_id, texto, usuario)
 
     @api.private
     @api.model
