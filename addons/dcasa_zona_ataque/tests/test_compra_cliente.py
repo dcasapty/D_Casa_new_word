@@ -175,6 +175,48 @@ class TestCompraDelCliente(CompraCase):
         self.assertEqual(self.orden._get_prepayment_required_amount(), self.orden.amount_total)
         self.assertIn('pasó a pagar', compra._avance()['texto'])
 
+    def test_vence_a_las_horas_de_ajustes_y_pagar_no_le_da_mas_tiempo(self):
+        """El dueño: «8 horas máximo, y que esto sea ajustable»."""
+        self.vaciar()
+        compra, inicio = self.compra(), fields.Datetime.now()
+        self.assertEqual(compra.vence, inicio + timedelta(hours=8))
+        self.completa(compra)
+        with freeze_time(inicio + timedelta(hours=7)):
+            estado = compra._como_lo_ve()
+            self.assertIn(' a las ', estado['vence'])
+            self.assertTrue(compra._pagar({'huella': estado['huella']})['ok'])
+            self.assertEqual(self.orden.dcasa_enlace_vence, compra.vence, 'tocar «Pagar» no arranca otro reloj')
+        with freeze_time(inicio + timedelta(hours=8, minutes=1)):
+            self.assertEqual(compra._situacion(), 'no_sirve')
+            self.assertTrue(self.orden._dcasa_enlace_vencido(), 'la página de pago tampoco lo deja')
+
+    def test_sacarlo_otra_vez_le_da_las_horas_completas(self):
+        self.vaciar()
+        self.za_ajustes.sudo().enlace_pago_horas = 3
+        compra, inicio = self.compra(), fields.Datetime.now()
+        self.assertEqual(compra.vence, inicio + timedelta(hours=3))
+        with freeze_time(inicio + timedelta(hours=2)):
+            otra = self.compra()
+            self.assertEqual((otra, otra.vence), (compra, inicio + timedelta(hours=5)), 'la misma dirección')
+        with freeze_time(inicio + timedelta(hours=9)):
+            self.assertNotEqual(self.compra(), compra, 'vencido: uno nuevo')
+
+    def test_lo_que_se_agoto_no_pasa_a_pagar_y_avisa_una_vez(self):
+        self.vaciar()
+        compra = self.compra()
+        estado = self.completa(compra)
+        producto = self.orden.order_line.filtered(lambda ln: not ln._dcasa_es_envio()).product_id
+        actividades = self.orden.activity_ids
+        with patch.object(type(self.orden), '_dcasa_enlace_agotados', return_value=[(producto, 1.0, 0.0)]):
+            for _vez in range(2):
+                r = compra._pagar({'huella': estado['huella']})
+                self.assertFalse(r['ok'])
+                self.assertIn('se agotó', r['aviso'])
+            self.assertEqual(len(self.orden.activity_ids - actividades), 1, 'un aviso, no uno por clic')
+            self.assertFalse(self.orden.require_payment)
+            self.za_ajustes.sudo().enlace_pago_frenar_agotados = False
+            self.assertTrue(compra._pagar({'huella': estado['huella']})['ok'], 'se puede apagar en Ajustes')
+
     def test_si_el_equipo_lo_completo_mientras_tanto_va_directo_a_pagar(self):
         self.vaciar()
         compra = self.compra()

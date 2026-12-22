@@ -1587,7 +1587,7 @@ pasaporte y RUC). Pruebas: `tests/test_compra_cliente.py`, `tests/test_compra_cl
 
 **El camino del cliente.** `/mi-compra/<id>/<firma>`, sin iniciar sesión: «Tus datos» → «Tu entrega» (retiro, o el mapa de
 Juan `/u/<secreto>`, que al terminar vuelve aquí) → «Revisa y paga» con las líneas, el envío y el total → la página de pago
-de siempre. Si al abrirlo ya no falta nada, va directo a pagar. El enlace vence a los 7 días y es el mismo cada vez que se
+de siempre. Si al abrirlo ya no falta nada, va directo a pagar. El enlace vence a las horas de Ajustes (8 de fábrica; sacarlo otra vez le da las horas completas) y es el mismo cada vez que se
 copia o se manda.
 
 | Dato | Si falta | Si ya estaba |

@@ -122,7 +122,7 @@ class TestCoincidencias(TransactionCase):
 
     def test_corregir_los_datos_en_la_cotizacion(self):
         orden = self.env['sale.order'].with_user(self.vendedora).create({'partner_id': self.del_chat.id})
-        # Como en una petición de verdad (``odoo/http.py``): lo que Odoo calcula al final corre a nombre de quien guarda.
+        # Como en una petición de verdad (``odoo/http.py``): lo que se calcula al final corre a nombre de quien guarda.
         previo = self.env.transaction.default_env
         self.addCleanup(setattr, self.env.transaction, 'default_env', previo)
         self.env.transaction.default_env = orden.env

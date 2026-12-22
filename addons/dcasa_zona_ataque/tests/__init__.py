@@ -132,3 +132,4 @@ from . import test_pago_wa, test_pago_inicio, test_pago_inicio_navegador
 from . import test_solo_interno_caminos
 from . import test_compra_cliente
 from . import test_compra_cliente_navegador
+from . import test_enlace_vigencia

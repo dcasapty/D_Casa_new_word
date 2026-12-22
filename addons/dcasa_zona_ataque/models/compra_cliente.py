@@ -18,8 +18,9 @@ Quién cambia qué lo decide ESTE archivo, no la página:
   y a quien lo atiende le queda una tarea para revisarlo.
 * **Un agente de IA** no saca este enlace: con él podría escribir la cédula de un cliente.
 
-El enlace (``/mi-compra/<id>/<firma>``): la firma es un HMAC del secreto de la base; vence a los ``DIAS_VIGENCIA`` días
-y deja de abrir si el pedido se cancela o pasa a otro cliente. La ruta vive en ``controllers/compra.py``.
+El enlace (``/mi-compra/<id>/<firma>``): la firma es un HMAC del secreto de la base; vence a las horas de Ajustes, igual
+que el de pago (``enlace_pago_vigencia``), y deja de abrir si el pedido se cancela o pasa a otro cliente. Pasar a pagar
+hereda esa hora: el cliente no se da más tiempo. La ruta vive en ``controllers/compra.py``.
 """
 import hashlib
 import json
@@ -44,13 +45,13 @@ from odoo.tools import consteq
 from odoo.tools.misc import hmac
 
 from .enlace_pago import _con_letras, cedula_valida
+from .enlace_pago_vigencia import dia_y_hora
 from .envio_reglas import ESTADOS_ABIERTOS, iso
 from .pago_cobro import dinero
 
 _logger = logging.getLogger(__name__)
 
 RUTA = '/mi-compra/'
-DIAS_VIGENCIA = 7
 DIAS_QUE_SE_GUARDA = 180
 MAX_NOMBRE = 80
 MAX_CORREO = 120
@@ -216,13 +217,13 @@ class CompraEnlace(models.Model):
     @api.model
     def _para(self, orden, usuario, caso=None, conversacion=None):
         """El enlace vigente de este pedido (el mismo cada vez: copiarlo y mandarlo dan la misma dirección) o uno
-        nuevo si no hay o le queda menos de un día."""
+        nuevo si no hay o ya venció. Sacarlo otra vez le da las horas completas de Ajustes."""
         orden = orden.sudo()
         ahora = fields.Datetime.now()
         enlace = self.sudo().search([
             ('orden_id', '=', orden.id), ('partner_id', '=', orden.partner_id.id),
-            ('vence', '>', ahora + timedelta(days=1))], limit=1)
-        valores = {'usuario_id': usuario.id}
+            ('vence', '>', ahora)], limit=1)
+        valores = {'usuario_id': usuario.id, 'vence': self.env['dcasa.za.ajustes'].sudo().obtener()._enlace_vence()}
         if caso:
             valores['caso_id'] = caso.id
         if conversacion:
@@ -231,8 +232,7 @@ class CompraEnlace(models.Model):
             enlace.write(valores)
         else:
             enlace = self.sudo().create({
-                **valores, 'sal': secrets.token_hex(16), 'orden_id': orden.id, 'partner_id': orden.partner_id.id,
-                'vence': ahora + timedelta(days=DIAS_VIGENCIA)})
+                **valores, 'sal': secrets.token_hex(16), 'orden_id': orden.id, 'partner_id': orden.partner_id.id})
         if not orden.dcasa_compra_enlace:
             orden.dcasa_compra_enlace = True
         return enlace
@@ -371,6 +371,7 @@ class CompraEnlace(models.Model):
                 'retiro': bool(self.env['dcasa.za.caso'].sudo()._za_metodo_retiro()),
                 'falta': bool({'entrega', 'direccion', 'envio'} & set(faltan)),
             },
+            'vence': dia_y_hora(enlace.vence),
             'pedido': {
                 'numero': orden.name, 'total': dinero(orden.amount_total),
                 'itbms': bool(orden.amount_tax),
@@ -760,6 +761,27 @@ class CompraEnlace(models.Model):
         return {'ok': True}
 
     @api.private
+    def _agotados(self):
+        """Lo que lee el cliente si algo de su cotización ya no está en bodega, o ``None``. Avisa aquí mismo y no con
+        ``_dcasa_enlace_frenar_agotados``: ese escribe la venta por otra conexión y esperaría para siempre el candado
+        que ya tiene esta."""
+        enlace = self.sudo()
+        orden = enlace.orden_id
+        if not self.env['dcasa.za.ajustes'].sudo().obtener().enlace_pago_frenar_agotados:
+            return None
+        faltan = orden._dcasa_enlace_agotados()
+        if not faltan:
+            return None
+        try:
+            with self.env.cr.savepoint():
+                orden._dcasa_enlace_escribir_aviso([(p.display_name, pide, libres) for p, pide, libres in faltan])
+        except (ConcurrencyError, *PG_CONCURRENCY_EXCEPTIONS_TO_RETRY):
+            raise
+        except Exception:   # noqa: BLE001 — el aviso es un extra
+            _logger.exception('Compra: no se pudo avisar que algo de %s se agotó.', orden.name)
+        return orden._dcasa_enlace_mensaje_agotado(faltan)
+
+    @api.private
     def _pagar(self, cuerpo):
         """``{ok, ir}``: la página de pago de siempre, por el total. Si algo de lo que aceptó cambió (el equipo tocó la
         cotización), no pasa: devuelve el total nuevo para que lo vea primero."""
@@ -771,12 +793,15 @@ class CompraEnlace(models.Model):
             return {'ok': False, 'errores': {}, 'estado': estado, 'cambio': True, 'aviso': self.env._(
                 'Tu pedido cambió: el total ahora es %s. Revísalo y toca «Pagar» otra vez.',
                 estado['pedido']['total'])}
+        agotados = enlace._agotados()
+        if agotados:
+            return {'ok': False, 'errores': {}, 'estado': estado, 'aviso': agotados}
         Pago = self.env['dcasa.enlace.pago'].sudo()
         try:
             with self.env.cr.savepoint():
                 if estado['situacion'] != 'pago':
                     Pago._exigir_cobrable(orden)
-                url = Pago._url_de_pago(orden)
+                url = Pago._url_de_pago(orden, vence=enlace.vence)
         except UserError:
             return {'ok': False, 'errores': {}, 'estado': estado, 'aviso': self.env._(
                 'Ahora mismo no se puede pagar en línea. Escríbenos por el chat y te ayudamos.')}
@@ -805,6 +830,7 @@ class CompraEnlace(models.Model):
             texto = self.env._('El cliente abrió el enlace y todavía no ha completado nada.')
         else:
             texto = ''
+        texto = ' '.join(p for p in (texto, self.env._('Vale hasta %s.', dia_y_hora(enlace.vence))) if p)
         return {'texto': texto, 'abierto': iso(enlace.abierto_el), 'vence': iso(enlace.vence)}
 
     @api.autovacuum

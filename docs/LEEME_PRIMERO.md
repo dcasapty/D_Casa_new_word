@@ -152,6 +152,21 @@ La receta completa, la que se usó en los despliegues 31 a 47, está en un solo 
 - Sigue: que el dueño vea las capturas `docs/capturas/envio_*.png`, unirla al despliegue conjunto y que diga la tarifa de Uno
   Express (hoy «Tarifa por confirmar» y la persona pone el precio a mano).
 
+### 2026-12-22: el enlace de pago vence y no cobra lo agotado (rama `claude/project-thread-2fa9s4`; NO desplegado, sin PR)
+
+- **Por qué:** una clienta cotizó la King Beige 6877 cuando había, le sacaron el enlace de pago, la última se vendió en
+  tienda a las 4:41 p. m. del 21 y pagó a la medianoche. Una cotización no aparta, todos los productos llevan
+  `allow_out_of_stock_order` y ni Tilopay ni Yappy miraban existencias al pagar.
+- **Qué trae** (`dcasa_zona_ataque/models/enlace_pago_vigencia.py`, `controllers/enlace_vigencia.py`): cada enlace
+  (Zona, vendedoras y Ventas › ⚙ › «Generar un enlace de pago») guarda `dcasa_enlace_vence` = ahora + Ajustes de la Zona ›
+  «Horas que dura el enlace de pago» (8 de fábrica, 1 a 72). La página del pedido muestra la cuenta regresiva junto al
+  botón de pagar; vencido, dice «pídele uno nuevo a tu vendedora» y no deja pagar (`_has_to_be_paid` y la ruta
+  `/transaction`). Con «No cobrar en línea lo que se agotó» (encendido) una cotización con enlace no abre el pago si
+  falta existencia libre, y avisa a la vendedora (o Gerencia) con nota, actividad y Telegram en su propia conexión.
+  Una venta sin enlace no cambia nada.
+- **Falta:** CI completo, capturas al dueño (cambia la página que ve el cliente: necesita su sí) y su «sí» para el PR.
+  La tienda web (carrito) sigue dejando comprar sin existencias: decisión aparte del dueño.
+
 ### 2026-12-21: semana de la Zona cerrada; la rama queda para el despliegue de la noche (NO desplegada por esta sesión)
 
 - **En producción hoy:** `92963edc239c` (PR #179: tablero de choferes para Gerencia y «Deshacer entregado») y luego

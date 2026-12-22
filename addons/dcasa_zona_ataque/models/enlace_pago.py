@@ -290,13 +290,15 @@ class EnlaceDePagoReglas(models.AbstractModel):
 
     @api.private
     @api.model
-    def _url_de_pago(self, orden):
+    def _url_de_pago(self, orden, vence=None):
         """Deja ESA venta lista para pagarse completa sin firma ni sesión y devuelve su enlace con el ``access_token``.
         Quien llama ya revisó los datos y que se pueda cobrar."""
         orden = orden.sudo()
         if orden._dcasa_aparte_por_confirmar():
             raise UserError(self.env._('%s Una persona tiene que confirmarlo al mandar el enlace: no se mandó nada.',
                                        self._aviso_sin_tarifa(orden)))
+        # Cada enlace que sale arranca su reloj (``enlace_pago_vigencia``): vale las horas de Ajustes de la Zona.
+        orden._dcasa_marcar_enlace(vence)
         if orden.state in ('draft', 'sent'):
             valores = {'require_payment': True, 'require_signature': False, 'prepayment_percent': 1.0}
             if any(orden[campo] != valor for campo, valor in valores.items()):

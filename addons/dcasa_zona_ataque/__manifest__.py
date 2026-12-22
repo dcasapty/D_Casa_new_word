@@ -68,8 +68,14 @@ salida);
         # El cliente completa sus datos y paga con un solo enlace (2026-12-22): apagado de fábrica.
         'views/compra_views.xml',
         'views/compra_pagina.xml',
+        # El enlace de pago vence (horas en Ajustes, 8 de fábrica) y no cobra lo agotado (2026-12-22).
+        'views/enlace_vigencia_views.xml',
     ],
     'assets': {
+        # La cuenta regresiva del enlace de pago en la página del pedido (views/enlace_vigencia_views.xml).
+        'web.assets_frontend': [
+            'dcasa_zona_ataque/static/src/portal/enlace_reloj.js',
+        ],
         'web.assets_backend': [
             # La marca de la Zona en variables --za-* (antes que las pantallas: la de trabajo y la de Gerencia la leen).
             'dcasa_zona_ataque/static/src/comun/za_marca.scss',
