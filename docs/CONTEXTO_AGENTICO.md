@@ -2151,6 +2151,9 @@ Lo que quedó escrito para no repetirlo:
   los avisos de Messenger e Instagram de quien tiene papel; el 9 y 10 nov se dio por «conectado» con cuentas de los
   jefes y de la agencia, y a los clientes nunca les llegó nada (cero POST a `/webhooks/meta`). Probar SIEMPRE con una
   cuenta sin ningún papel (ni en la app, ni en el portafolio de D'CASA, ni en el de la agencia).
+  **Al 2026-12-22 eso ya no pasa: los dos contestan a clientes reales.** Un agente leyó esta nota vieja, dio por roto lo que
+  funcionaba y preparó un arreglo que no hacía falta (PR #183, cerrado). Lección: antes de decir que algo «no anda», mirar lo que
+  pasa hoy (`buscar_conversaciones` por canal), y cuando algo se destraba, corregir la nota el mismo día.
 
 - **«No llegó» con el código 131042 («Business eligibility payment issue») = problema de PAGO de la cuenta de WhatsApp
   Business en Meta, no del sistema ni de la IA** (2026-11-07 a 09: dos días de mensajes sin entregar sin que nadie se

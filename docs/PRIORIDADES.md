@@ -384,9 +384,9 @@ Producción: `56e4a0b1a0b0` (ubicación exacta incluida; Juan desplegado). **Pen
   Juan 24, 13 nov, PR #116; Juan 23 trajo «no lo manejamos» y Juan 22 la segunda puerta de Instagram, apagada). La **versión estable 4** es la anterior (Desplegar 63 + Juan 20)
   ([VERSIONES_ESTABLES.md](VERSIONES_ESTABLES.md)). El contenedor instala 31 de los 32 módulos de `addons/` (todos
   menos `dcasa_fe_pa`, a propósito); desde Desplegar 72, 32 de 33 (entró `dcasa_brian_tienda`).
-- **⚠ Messenger e Instagram NO les llegan a los clientes (descubierto el 2026-11-12):** solo a cuentas con papel en la
-  app (la app «D'CASA Juan» no tiene la aprobación de Meta). Ver «Lo que sigue» (punto 00) y JUAN_CANALES §3.
-- **Juan atiende WhatsApp (API oficial de Meta), Messenger e Instagram** (estos dos, solo a cuentas con papel en la app: ver arriba), con fotos en los tres, y Telegram. WhatsApp
+- **Messenger e Instagram SÍ atienden a clientes reales** (comprobado en Odoo el 2026-12-22, por la página de Facebook). El aviso del
+  2026-11-12 de que no les llegaban quedó viejo ([JUAN_CANALES.md](JUAN_CANALES.md) §3).
+- **Juan atiende WhatsApp (API oficial de Meta), Messenger e Instagram**, con fotos en los tres, y Telegram. WhatsApp
   desde el 2026-11-02 (el 131070 del 9 y 10 nov se resolvió con «redireccionar conversación» a «D'CASA Juan»);
   Messenger desde el 2026-11-09; Instagram desde el 2026-11-10 (por la página, misma app y llave). El puente de
   WhatsApp por QR (`puente-wa/`) **nunca se desplegó** a producción. Ver [JUAN_CANALES.md](JUAN_CANALES.md).
@@ -541,7 +541,8 @@ Queda del Black Friday, anotado y sin bloquear:
         decisiones de la dueña.
       - **Fotos y medidas de los productos:** las sube Marketing.
 
-00. **Messenger e Instagram para todos los clientes** (la dueña, 2026-11-12, con el diagnóstico de un amigo y de otro
+00. **RESUELTO para los mensajes (2026-12-22):** Messenger e Instagram ya contestan a clientes reales. De lo que sigue solo queda
+    por revisar lo de los **comentarios**. Texto original: **Messenger e Instagram para todos los clientes** (la dueña, 2026-11-12, con el diagnóstico de un amigo y de otro
     Claude: los mensajes de clientes reales nunca llegan; solo los de cuentas con papel en la app). Plan:
     - **Messenger:** el único camino es la revisión de la app de Meta (acceso avanzado de `pages_messaging`,
       `pages_manage_metadata`, «Business Asset User Profile Access») con el **negocio verificado**, y la app «En vivo».
