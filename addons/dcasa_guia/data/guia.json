@@ -4592,7 +4592,7 @@
    "id": "zona-ataque-cliente-completa-datos",
    "categoria": "vender",
    "grupo": "Hoy",
-   "titulo": "Dejar que el cliente complete sus datos y pague con un solo enlace",
+   "titulo": "Dejar que el cliente complete sus datos y haga su pago con un solo enlace",
    "logras": "En la Zona de Ataque o en Conversaciones tocas «🔗 Enlace de pago» aunque al cliente le falten datos. La ventana te dice qué falta: puedes llenarlo tú con «Completar los datos» o tocar «Enviar enlace» y que lo haga el cliente. Él lo abre sin crear cuenta, escribe su nombre, su cédula, pasaporte o RUC y su correo, dice si retira en la tienda o marca su casa en el mapa, ve el total con su envío y paga. Si se va a la mitad, lo que escribió queda guardado y la ventana te dice en qué va.",
    "destino": {
     "menu": "dcasa_zona_ataque.menu_za"
