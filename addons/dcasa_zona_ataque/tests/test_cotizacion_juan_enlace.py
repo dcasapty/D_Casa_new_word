@@ -225,3 +225,5 @@ class TestLoQueImplicaElEnlace(EnlaceCase):
         self.caso.invalidate_recordset()
         self.assertEqual(self.caso.etapa, 'cerrado')
         self.assertEqual(orden.dcasa_origen, 'chatbot', 'sigue siendo del chatbot')
+        self.assertTrue(self.caso.entrega_id, 'la venta no tenía vendedora y aun así alguien coordina la entrega')
+        self.assertEqual(orden.user_id, self.caso.entrega_id)

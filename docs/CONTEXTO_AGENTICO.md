@@ -3126,3 +3126,9 @@ comprime** en producción (`br`): lo único sin comprimir son las 4 fuentes TTF 
   (2026-12-22).
 - **La vista previa de WhatsApp abre los enlaces:** un `GET` que marque «lo abrió», redirija al pago o lleve datos del cliente
   se dispara solo al mandarlo. En `/mi-compra/` el `GET` no toca nada y los datos los pide la página (2026-12-22).
+- **«0 failed, 0 error(s)» no quiere decir verde:** `scripts/test.sh` también falla si alguna línea del registro sale como `ERROR`
+  o `CRITICAL`, aunque la prueba pase. En la CI 51148012062 pasaron las 12,778 y la tumbó un `_logger.exception` atrapado. Era un
+  error de verdad: `es_persona()` y `es_agente()` reventaban con un usuario vacío, y una venta de la Zona sin vendedora se pagaba
+  sin que nadie recibiera la entrega. Al leer un registro, buscar siempre ` ERROR ` además de `FAIL:` (2026-12-22).
+- **Los títulos de la Guía compiten entre sí:** «pague» en un título nuevo sacó de las tres primeras a «Marcar como pagado lo que
+  debes de la IA». Tras agregar una entrada, correr `/dcasa_guia` con todos los módulos instalados (2026-12-22).
