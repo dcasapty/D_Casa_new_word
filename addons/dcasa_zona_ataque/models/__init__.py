@@ -100,6 +100,7 @@ from . import etapa_venta
 # La Zona le escribe a alguien fuera de la cola (2026-12-20, caso real Belkys Nazareth): al salir el mensaje se abre su
 # caso «por su cuenta», para que la venta cuente. Va al final: usa el caso, el chat y los ajustes.
 from . import caso_por_su_cuenta
+from . import whatsapp_envio
 # «Entradas por mes» de Resultados (2026-12-20): la marca nuevo / del acumulado de cada caso (al abrirlo) y la tabla por
 # mes de Panamá; la herramienta de Brian ``zona_entradas_por_mes`` (Gerencia). Va al final: extiende el ``create`` del
 # caso y lee las atribuciones.

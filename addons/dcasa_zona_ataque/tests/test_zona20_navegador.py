@@ -275,7 +275,7 @@ class TestLaComodidadDelChat(Zona20Case):
             if (document.querySelectorAll('.o_za_ficha_datos').length !== 1 || document.querySelector('.o_za_vermas, .o_za_menu_datos, .o_za_vermas_enlace')) { throw new Error('Los datos van solo en el 👤'); }
             document.querySelector('.o_za_ficha_datos').click();
             const ficha = await esperar(() => document.querySelector('.o_za_lado.o_za_lado_ficha'), 'la ficha del cliente');
-            for (const vista of ['datos', 'cotizaciones', 'historial']) {
+            for (const vista of ['contacto', 'atiende', 'etiqueta', 'cotizaciones', 'historial', 'datos']) {
                 if (!ficha.querySelector('[data-vista=' + vista + ']')) { throw new Error('En la ficha falta ' + vista); }
             }
             if (!texto(ficha).includes('Escribes como') || !texto(ficha).includes('Preguntó y no cerró') || !ficha.querySelector('.o_za_cotizacion')) { throw new Error('La ficha: ' + texto(ficha).slice(0, 300)); }

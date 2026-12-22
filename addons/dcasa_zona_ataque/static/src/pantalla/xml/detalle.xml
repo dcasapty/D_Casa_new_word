@@ -526,9 +526,10 @@
         </article>
     </t>
 
-    <!-- La ficha del cliente (👤), en el panel de la derecha: sus datos, en qué quedó, sus cotizaciones y su historial,
-         todo en un solo lugar (antes repartido entre el 👤, «Ver más: Datos · Cotizaciones · Historial» y «⋯»). Cada
-         dato, UNA vez. -->
+    <!-- La ficha del cliente (👤), en el panel de la derecha: tarjetas una debajo de otra, como la de Conversaciones (diseño
+         aprobado el 2026-12-22): el contacto, quién atiende, la etiqueta de venta y las cotizaciones. Todo lo demás (por qué
+         llegó, la temperatura, el turno, la puntuación, el descuento, la entrega, su recorrido y el libro) va dentro de
+         «Historial», cerrado de fábrica. Cada dato, UNA vez. -->
     <t t-name="dcasa_zona_ataque.FichaDelCliente">
         <header class="o_za_funcion_cabeza o_za_ficha_panel_cabeza">
             <button type="button" class="o_za_icono_boton o_za_ficha_cerrar" aria-label="Cerrar la ficha y volver al chat" title="Cerrar la ficha" t-on-click="cerrarFicha">
@@ -537,7 +538,7 @@
             <h3>Ficha del cliente</h3>
         </header>
 
-        <section class="o_za_vista o_za_ficha_seccion" data-vista="datos" aria-label="Datos del cliente">
+        <section class="o_za_vista o_za_ficha_seccion" data-vista="contacto" aria-label="Contacto">
             <div class="o_za_ficha_quien">
                 <span class="o_za_avatar_cliente" aria-hidden="true" t-esc="iniciales"/>
                 <div>
@@ -550,55 +551,32 @@
                     </p>
                 </div>
             </div>
-            <dl class="o_za_datos">
-                <dt>Por qué cayó aquí</dt>
-                <dd class="o_za_hecho_porque"><t t-esc="tarjeta.motivo_ingreso_nombre"/><t t-if="motivoAparte"> · <t t-esc="motivoAparte"/></t></dd>
-                <dt t-if="tarjeta.valor > 0">Cotizado</dt>
-                <dd t-if="tarjeta.valor > 0" class="o_za_hecho_valor"><t t-esc="dolares(tarjeta.valor)"/> cotizado</dd>
-                <dt t-if="tarjeta.temperatura_nombre">Temperatura</dt>
-                <dd t-if="tarjeta.temperatura_nombre" t-esc="tarjeta.temperatura_nombre"/>
-                <dt t-if="tarjeta.firma">Firma</dt>
-                <dd t-if="tarjeta.firma" class="o_za_hecho_firma" t-att-title="'Los mensajes salen con el nombre de ' + tarjeta.firma">Escribes como <strong t-esc="tarjeta.firma"/></dd>
-                <dt>Turno</dt>
-                <dd t-esc="turno.texto"/>
-                <dt t-if="contacto">Por el QR</dt>
-                <dd t-if="contacto" t-esc="contacto.texto"/>
-                <dt t-if="ventana and ventana.nota">La ventana del oficial</dt>
-                <dd t-if="ventana and ventana.nota" t-esc="ventana.nota"/>
-                <dt t-if="tarjeta.volvio_oficial_en">Volvió por el oficial</dt>
-                <dd t-if="tarjeta.volvio_oficial_en">Hace <t t-esc="haceCuanto(tarjeta.volvio_oficial_en).replace('hace ', '')"/>: lo atiende Juan o la vendedora y la Zona no escribe ahí.</dd>
-                <dt>Cómo llegó</dt>
-                <dd t-esc="tarjeta.origen === 'propio' ? 'Lo consiguió la Zona por su cuenta' : 'Lo pasó Sofía'"/>
-                <dt t-if="tarjeta.vendedora_origen">Vendedora de origen</dt>
-                <dd t-if="tarjeta.vendedora_origen" t-esc="tarjeta.vendedora_origen"/>
-                <dt>Puntuación en la cola</dt>
-                <dd t-esc="(tarjeta.puntuacion || 0).toFixed(2)"/>
-                <dt t-if="tarjeta.cotizacion_vence">Su cotización</dt>
-                <dd t-if="tarjeta.cotizacion_vence" t-esc="tarjeta.cotizacion_vence === 'hoy' ? 'Vence hoy' : 'Vence mañana'"/>
-                <dt t-if="tarjeta.entrega">Su última entrega</dt>
-                <dd t-if="tarjeta.entrega">
-                    <t t-esc="tarjeta.entrega.titulo"/><t t-if="tarjeta.entrega.como_salio"> (<t t-esc="tarjeta.entrega.como_salio"/>)</t>
-                    <span class="o_za_cuando">pedido <t t-esc="tarjeta.entrega.pedido"/></span>
-                    <t t-foreach="tarjeta.entrega.partes" t-as="parte" t-key="parte_index"><br/><t t-esc="parte.nombre"/>: <t t-esc="parte.titulo"/></t>
-                </dd>
-                <dt>Descuento que puedes ofrecer</dt>
-                <dd t-if="tarjeta.descuento_max_pct" t-esc="'Hasta ' + tarjeta.descuento_max_pct + ' %'"/>
-                <dd t-else="">Todavía no hay descuento autorizado para la Zona.</dd>
-                <dt t-if="tarjeta.proximo_paso">Próximo paso</dt>
-                <dd t-if="tarjeta.proximo_paso"><t t-esc="tarjeta.proximo_paso"/><t t-if="tarjeta.proximo_paso_fecha"> (<t t-esc="fechaYHora(tarjeta.proximo_paso_fecha)"/>)</t></dd>
-                <dt t-if="tarjeta.motivo_perdida">Por qué se perdió</dt>
-                <dd t-if="tarjeta.motivo_perdida"><t t-esc="tarjeta.motivo_perdida"/><t t-if="tarjeta.motivo_perdida_nota"> · <t t-esc="tarjeta.motivo_perdida_nota"/></t></dd>
-            </dl>
+            <button t-if="tarjeta.cliente and tarjeta.cliente.id" type="button" class="o_za_btn o_za_abrir_contacto" t-on-click="abrirContacto">Abrir el contacto</button>
         </section>
 
-        <!-- En qué quedó: el desenlace y su ayuda (la etiqueta se cambia arriba, en la cabecera del chat). -->
-        <section class="o_za_ficha_seccion o_za_ficha_desenlace" aria-label="En qué quedó">
-            <h3>En qué quedó</h3>
+        <!-- Quién atiende: el mismo «Tomar» de la cabecera y el mismo «Devolver al asistente» de «⋯», en un solo lugar. -->
+        <section class="o_za_vista o_za_ficha_seccion" data-vista="atiende" aria-label="Quién atiende">
+            <h3><label for="o_za_atiende">Atiende</label></h3>
+            <select id="o_za_atiende" class="form-select o_za_atiende_elegir" t-att-disabled="cerrado or !!state.accionando" t-on-change="alElegirQuienAtiende">
+                <option t-foreach="quienesAtienden" t-as="q" t-key="q.clave" t-att-value="q.clave" t-att-selected="q.actual" t-att-disabled="!q.actual and !q.puede" t-esc="q.nombre"/>
+            </select>
+        </section>
+
+        <!-- La etiqueta de venta (la misma de la cabecera) y, debajo, el detalle de en qué quedó. -->
+        <section class="o_za_vista o_za_ficha_seccion o_za_ficha_desenlace" data-vista="etiqueta" aria-label="Etiqueta de venta">
+            <h3>Etiqueta de venta</h3>
+            <p class="o_za_ficha_etiqueta">
+                <DcasaEtapaChip t-if="etiquetaDeVenta" etapa="etiquetaDeVenta"/>
+                <span t-else="" class="o_za_ayuda">Sin etiqueta todavía</span>
+                <button t-if="tarjeta.etapa !== 'perdido'" type="button" class="o_za_enlace o_za_cambiar_etiqueta" t-att-aria-expanded="state.etiquetaEnFicha ? 'true' : 'false'"
+                        t-on-click="alternarEtiquetaEnFicha" t-esc="state.etiquetaEnFicha ? 'Cerrar' : 'Cambiar'"/>
+            </p>
+            <ZaEtapaVenta t-if="state.etiquetaEnFicha and tarjeta.etapa !== 'perdido'" casoId="props.casoId" tarjeta="tarjeta" alCambiar.bind="alCambiarEtiqueta"/>
             <ZaDesenlace modo="'etiqueta'" casoId="props.casoId" tarjeta="tarjeta" alCambiar.bind="alCambiarDesenlace"/>
         </section>
 
-        <section class="o_za_vista o_za_ficha_seccion" data-vista="cotizaciones" aria-label="Cotizaciones">
-            <h3>Cotizaciones</h3>
+        <section class="o_za_vista o_za_ficha_seccion" data-vista="cotizaciones" aria-label="Cotización">
+            <h3>Cotización</h3>
             <p t-if="!state.cotizaciones.length" class="o_za_ayuda">Este cliente no tiene cotizaciones abiertas.</p>
             <ul t-else="" class="o_za_cotizaciones">
                 <li t-foreach="state.cotizaciones" t-as="c" t-key="c.id" class="o_za_cotizacion" t-att-data-orden="c.id">
@@ -635,7 +613,51 @@
         </section>
 
         <details class="o_za_vista o_za_ficha_seccion o_za_ficha_historial" data-vista="historial" aria-label="Historial">
-            <summary><h3>Historial</h3> <i class="fa fa-caret-down" aria-hidden="true"/></summary>
+            <summary>
+                <span class="o_za_ficha_historial_titulo"><h3>Historial</h3> <i class="fa fa-angle-right" aria-hidden="true"/></span>
+                <span class="o_za_ficha_historial_ayuda">Por qué llegó, temperatura, turno, puntuación y descuento.</span>
+            </summary>
+            <section class="o_za_ficha_datos_todos" data-vista="datos" aria-label="Datos del caso">
+                <dl class="o_za_datos">
+                    <dt>Por qué cayó aquí</dt>
+                    <dd class="o_za_hecho_porque"><t t-esc="tarjeta.motivo_ingreso_nombre"/><t t-if="motivoAparte"> · <t t-esc="motivoAparte"/></t></dd>
+                    <dt t-if="tarjeta.valor > 0">Cotizado</dt>
+                    <dd t-if="tarjeta.valor > 0" class="o_za_hecho_valor"><t t-esc="dolares(tarjeta.valor)"/> cotizado</dd>
+                    <dt t-if="tarjeta.temperatura_nombre">Temperatura</dt>
+                    <dd t-if="tarjeta.temperatura_nombre" t-esc="tarjeta.temperatura_nombre"/>
+                    <dt t-if="tarjeta.firma">Firma</dt>
+                    <dd t-if="tarjeta.firma" class="o_za_hecho_firma" t-att-title="'Los mensajes salen con el nombre de ' + tarjeta.firma">Escribes como <strong t-esc="tarjeta.firma"/></dd>
+                    <dt>Turno</dt>
+                    <dd t-esc="turno.texto"/>
+                    <dt t-if="contacto">Por el QR</dt>
+                    <dd t-if="contacto" t-esc="contacto.texto"/>
+                    <dt t-if="ventana and ventana.nota">La ventana del oficial</dt>
+                    <dd t-if="ventana and ventana.nota" t-esc="ventana.nota"/>
+                    <dt t-if="tarjeta.volvio_oficial_en">Volvió por el oficial</dt>
+                    <dd t-if="tarjeta.volvio_oficial_en">Hace <t t-esc="haceCuanto(tarjeta.volvio_oficial_en).replace('hace ', '')"/>: lo atiende Juan o la vendedora y la Zona no escribe ahí.</dd>
+                    <dt>Cómo llegó</dt>
+                    <dd t-esc="tarjeta.origen === 'propio' ? 'Lo consiguió la Zona por su cuenta' : 'Lo pasó Sofía'"/>
+                    <dt t-if="tarjeta.vendedora_origen">Vendedora de origen</dt>
+                    <dd t-if="tarjeta.vendedora_origen" t-esc="tarjeta.vendedora_origen"/>
+                    <dt>Puntuación en la cola</dt>
+                    <dd t-esc="(tarjeta.puntuacion || 0).toFixed(2)"/>
+                    <dt t-if="tarjeta.cotizacion_vence">Su cotización</dt>
+                    <dd t-if="tarjeta.cotizacion_vence" t-esc="tarjeta.cotizacion_vence === 'hoy' ? 'Vence hoy' : 'Vence mañana'"/>
+                    <dt t-if="tarjeta.entrega">Su última entrega</dt>
+                    <dd t-if="tarjeta.entrega">
+                        <t t-esc="tarjeta.entrega.titulo"/><t t-if="tarjeta.entrega.como_salio"> (<t t-esc="tarjeta.entrega.como_salio"/>)</t>
+                        <span class="o_za_cuando">pedido <t t-esc="tarjeta.entrega.pedido"/></span>
+                        <t t-foreach="tarjeta.entrega.partes" t-as="parte" t-key="parte_index"><br/><t t-esc="parte.nombre"/>: <t t-esc="parte.titulo"/></t>
+                    </dd>
+                    <dt>Descuento que puedes ofrecer</dt>
+                    <dd t-if="tarjeta.descuento_max_pct" t-esc="'Hasta ' + tarjeta.descuento_max_pct + ' %'"/>
+                    <dd t-else="">Todavía no hay descuento autorizado para la Zona.</dd>
+                    <dt t-if="tarjeta.proximo_paso">Próximo paso</dt>
+                    <dd t-if="tarjeta.proximo_paso"><t t-esc="tarjeta.proximo_paso"/><t t-if="tarjeta.proximo_paso_fecha"> (<t t-esc="fechaYHora(tarjeta.proximo_paso_fecha)"/>)</t></dd>
+                    <dt t-if="tarjeta.motivo_perdida">Por qué se perdió</dt>
+                    <dd t-if="tarjeta.motivo_perdida"><t t-esc="tarjeta.motivo_perdida"/><t t-if="tarjeta.motivo_perdida_nota"> · <t t-esc="tarjeta.motivo_perdida_nota"/></t></dd>
+                </dl>
+            </section>
             <section t-if="tarjeta.ruta and tarjeta.ruta.length" class="o_za_ruta">
                 <h3>Su recorrido</h3>
                 <ol>

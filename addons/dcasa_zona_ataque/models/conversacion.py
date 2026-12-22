@@ -46,10 +46,24 @@ CLAVE_PERMISO = 'dcasa_za_permiso'
 CLAVE_PROGRAMAR = 'dcasa_za_programar'
 # Una lista en el contexto donde ``_za_revisar_texto`` deja el aviso de que la guardia quitó algo (``_za_enviar``).
 CLAVE_AVISOS_GUARDIA = 'dcasa_za_avisos_guardia'
-# Lo que una PERSONA escribe a mano en la caja de la Zona (``za_enviar``): la guardia le AVISA en vez de quitarle
-# oraciones y, si la guardia no contesta, sale igual, como lo que escribe una vendedora en Conversaciones (pedido del
-# dueño, 2026-12-19: «a la misma altura que Conversaciones»; los frenos de más, solo para los agentes de IA). Es un
-# objeto (no ``True``): por RPC no se puede fabricar. Ráfaga, lote, primer mensaje y material de cierre no lo llevan.
+
+
+class AvisosDeLaGuardia(list):
+    """La lista de ``CLAVE_AVISOS_GUARDIA``, distinta de cualquier otra aunque las dos estén vacías: Odoo reutiliza un
+    entorno si su contexto es IGUAL, y con listas comunes el aviso del segundo mensaje de una misma transacción iba a
+    parar a la lista del primero."""
+    __eq__ = object.__eq__
+    __ne__ = object.__ne__
+    __hash__ = object.__hash__
+
+
+# Lo que una PERSONA escribe a mano en la Zona: la guardia le AVISA en vez de quitarle oraciones y, si la guardia no
+# contesta, sale igual, como lo que escribe una vendedora en Conversaciones (pedido del dueño, 2026-12-19: «a la misma
+# altura que Conversaciones»; los frenos de más, solo para los agentes de IA). Es un objeto (no ``True``): por RPC no se
+# puede fabricar. Lo llevan TODOS los caminos con texto propio (2026-12-22): la caja (``za_enviar``: el primer mensaje,
+# insistir, programar, el QR y el oficial), Telegram y el texto que la persona cambia en la cotización, la foto o la
+# factura. No lo llevan los textos del sistema (el enlace de pago, el envío) ni los de la IA que salen de un toque (la
+# ráfaga y el lote).
 ESCRITO_A_MANO = object()
 CLAVE_A_MANO = 'dcasa_za_a_mano'
 SIN_REVISION = object()   # la guardia no está o no contestó
@@ -719,7 +733,7 @@ class DcasaConversacion(models.Model):
 
     @api.model
     def _za_a_mano_de_persona(self, usuario):
-        """¿Lo escribió a mano una PERSONA en la caja de la Zona? (ver ``ESCRITO_A_MANO``). Un agente de IA, nunca."""
+        """¿Lo escribió a mano una PERSONA? (ver ``ESCRITO_A_MANO``). Un agente de IA, nunca."""
         return self.env.context.get(CLAVE_A_MANO) is ESCRITO_A_MANO and self._za_autor_de(usuario) == 'persona'
 
     @api.model

@@ -119,3 +119,6 @@ from . import test_entradas_por_mes
 
 from . import test_persona_unica
 from . import test_enlace_pago_vendedoras
+from . import test_guardia_todos_los_caminos
+from . import test_lista_y_leido
+from . import test_lista_y_ficha_navegador

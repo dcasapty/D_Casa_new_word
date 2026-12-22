@@ -32,6 +32,7 @@ import { ZaPlantillaOficial } from "./plantilla_oficial";
 import { ZaFranjaPedido } from "./franja_pedido";
 import { ZaDesenlace } from "./desenlace";
 import { ZaEtapaVenta } from "./etapa_venta";
+import { DcasaEtapaChip } from "@dcasa_conversaciones/js/etapa_venta";
 import { ZaCajaHerramientas, ZaPanelEnvio, ZaPanelFoto, cajaVacia } from "./caja_herramientas";
 import { ZaDialogoCotizacion } from "./cotizacion";
 import { ZaEnlaceDePago } from "./enlace_pago";
@@ -215,13 +216,14 @@ export class ZaDetalle extends Component {
     static template = "dcasa_zona_ataque.Detalle";
     static components = {
         ZaMensaje, ZaFormularioComprobante, ZaPlantillaOficial, ZaCajaHerramientas, ZaPanelEnvio, ZaPanelFoto, ZaFranjaPedido,
-        ZaDesenlace, ZaEtapaVenta, ZaSeparadorLado, VisorImagenes, ZaDialogoCotizacion, ZaEnlaceDePago,
+        ZaDesenlace, ZaEtapaVenta, DcasaEtapaChip, ZaSeparadorLado, VisorImagenes, ZaDialogoCotizacion, ZaEnlaceDePago,
     };
     static props = { casoId: Number, estrecha: { type: Boolean, optional: true }, alCerrar: Function };
 
     setup() {
         this.orm = useService("orm");
         this.notification = useService("notification");
+        this.accionDeOdoo = useService("action");
         this.za = useState(useEnv().za);
         this.cuerpo = useRef("cuerpo");
         this.caja = useRef("caja");
@@ -271,6 +273,8 @@ export class ZaDetalle extends Component {
             ficha: !this.props.estrecha && fichaRecordada(),
             anchoChat: "",
             etiqueta: false,
+            // «Cambiar» la etiqueta de venta dentro de la ficha (el menú de la cabecera es ``etiqueta``).
+            etiquetaEnFicha: false,
             copiado: false,
             resumen: { abierto: false, cargando: false, datos: null, error: "" },
             menuCaja: false,
@@ -771,6 +775,9 @@ export class ZaDetalle extends Component {
             const estabaAbajo = this.estaAbajo();
             s.tarjeta = tarjeta;
             this.za.actualizarFila(tarjeta);
+            if (tarjeta.sin_leer) {
+                this.za.marcarLeido(id);   // ya lo tiene a la vista
+            }
             if (cotizaciones) {
                 s.cotizaciones = cotizaciones.cotizaciones;
             }
@@ -1110,7 +1117,53 @@ export class ZaDetalle extends Component {
         await this.cargar({ silencioso: true });
         if (!(pedido.clave === "seguimiento" && !pedido.fecha)) {
             this.state.etiqueta = false;
+            this.state.etiquetaEnFicha = false;
         }
+    }
+
+    alternarEtiquetaEnFicha() {
+        this.state.etiquetaEnFicha = !this.state.etiquetaEnFicha;
+        this.state.etiqueta = false;
+    }
+
+    /**
+     * Las opciones de «Atiende»: quien lo atiende ahora, la persona que mira («Tomar») y el asistente («Devolver al
+     * asistente»). Pasárselo a otra persona no se hace desde aquí: nadie le pone el turno a otra.
+     */
+    get quienesAtienden() {
+        const t = this.tarjeta;
+        const ahora = t.atiende_por || { tipo: "nadie", id: null, nombre: "Sin atender" };
+        const yo = this.za.usuario;
+        const opciones = [{ clave: "ahora", nombre: ahora.nombre, actual: true, puede: true }];
+        if (yo && ahora.id !== yo.id) {
+            opciones.push({ clave: "yo", nombre: yo.nombre + " (tú)", actual: false, puede: this.puedeTomar });
+        }
+        if (ahora.tipo !== "asistente") {
+            opciones.push({ clave: "asistente", nombre: "Asistente", actual: false, puede: this.puedeDevolver });
+        }
+        return opciones;
+    }
+
+    /** Elegir en «Atiende» hace lo mismo que los botones: tomarlo, o pedir la nota y devolverlo al asistente. */
+    alElegirQuienAtiende(ev) {
+        const clave = ev.target.value;
+        ev.target.value = "ahora";   // cambia cuando el servidor diga que cambió
+        if (clave === "yo") {
+            return this.tomar();
+        }
+        if (clave === "asistente" && !this.state.devolviendo) {
+            if (this.props.estrecha) {
+                this.state.ficha = false;   // en el celular la nota se escribe en el chat
+            }
+            this.pedirDevolver();
+        }
+    }
+
+    abrirContacto() {
+        this.accionDeOdoo.doAction({
+            type: "ir.actions.act_window", res_model: "res.partner", res_id: this.tarjeta.cliente.id,
+            views: [[false, "form"]], target: "current", name: this.nombre,
+        });
     }
 
     // ------------------------------------------------------------------

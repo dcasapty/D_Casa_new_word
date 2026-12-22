@@ -1269,6 +1269,10 @@ LISTA_BLANCA = {
     ('dcasa_zona_ataque', 'dcasa.za.caso', 'za_enviar'):
         ZONA_API + ' Escribe SOLO por el QR y con todos los frenos: botón rojo, candado de turno, «No contactar», '
                    'un solo intento, guardia de salida (falla cerrado) y un envío repetido no sale dos veces.',
+    ('dcasa_zona_ataque', 'dcasa.whatsapp.envio', 'action_enviar'):
+        'Solo marca que el texto lo escribió la persona; el de siempre (dcasa_conversaciones) exige ventas.',
+    ('dcasa_zona_ataque', 'dcasa.za.caso', 'za_marcar_leido'):
+        ZONA_API + ' Solo anota, para quien llama, hasta qué mensaje leyó de los chats de ese caso.',
     ('dcasa_zona_ataque', 'dcasa.za.caso', 'za_tomar'): ZONA_API + ' Candado de turno (FOR UPDATE NOWAIT).',
     ('dcasa_zona_ataque', 'dcasa.za.caso', 'za_plantillas'):
         ZONA_API + ' Solo lee: las plantillas aprobadas del WhatsApp oficial, la firma y los productos del caso.',

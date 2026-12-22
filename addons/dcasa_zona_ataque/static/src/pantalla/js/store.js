@@ -8,8 +8,8 @@
  * tal cual; nunca se borra lo que la persona escribió por un error.
  *
  * Los filtros funcionan como en Conversaciones (pedido del dueño, 2026-12-19): cada uno se prende y se apaga con un toque,
- * los prendidos se combinan y sin ninguno se ven TODOS los clientes. Todos abren en «Míos» (el dueño: «todos empiezan
- * con los míos»); tocar «Míos» lo apaga y se ven todos. No se guardan por navegador (antes el último filtro quedaba
+ * los prendidos se combinan y sin ninguno se ven TODOS los clientes. La pantalla abre SIN ninguno (aprobado el
+ * 2026-12-22; antes abría en «Míos»). No se guardan por navegador (antes el último filtro quedaba
  * puesto para quien usara después la misma computadora). Con «Míos» prendido, la lista avisa si hay clientes de otros
  * esperando respuesta: nunca dice «todo al día» mientras alguien espera.
  *
@@ -198,7 +198,7 @@ export class ZaStore {
     // ------------------------------------------------------------------
 
     async iniciar() {
-        // El filtro que se guardaba por navegador (hasta el 2026-12-19) se borra; se abre siempre en «Míos».
+        // El filtro que se guardaba por navegador (hasta el 2026-12-19) se borra; se abre siempre sin filtros.
         preferencia.guardar("filtro", null);
         this.filtros = [...FILTROS_AL_ABRIR];
         this.cargando = true;
@@ -455,6 +455,16 @@ export class ZaStore {
             return;
         }
         this.casos = this.casos.map((c) => (c.id === fila.id ? { ...c, ...fila } : c));
+    }
+
+    /** La persona abrió a este cliente: sus mensajes quedan leídos para ella (la lista le quita la negrita y el número). */
+    async marcarLeido(id) {
+        this.casos = this.casos.map((c) => (c.id === id && c.sin_leer ? { ...c, sin_leer: 0 } : c));
+        try {
+            await this.orm.silent.call(MODELO, "za_marcar_leido", [id]);
+        } catch {
+            /* si no se pudo anotar, la lista lo vuelve a poner en negrita en la próxima vuelta: no estorba */
+        }
     }
 
     quitarCaso(id) {

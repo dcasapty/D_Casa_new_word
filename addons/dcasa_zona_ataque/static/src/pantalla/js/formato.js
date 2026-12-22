@@ -5,7 +5,7 @@
  * La hora de todo el negocio es la de Panamá (UTC-5 todo el año, sin horario de verano): el selector de fecha y hora de
  * «Programar» habla en hora de Panamá aunque el celular esté en otra zona, y al servidor le llega ISO en UTC (``…Z``).
  */
-import { cuando, dolares, hora, iniciales, ZONA } from "@dcasa_conversaciones/js/utilidades";
+import { claveDia, cuando, dolares, hora, iniciales, ZONA } from "@dcasa_conversaciones/js/utilidades";
 
 export { cuando, dolares, hora, iniciales };
 
@@ -41,8 +41,8 @@ export const CLAVES_DE_FILTRO = FILTROS.map((f) => f.clave);
  */
 export const FILTROS_A_LA_VISTA = ["mios", "respondieron", "calientes", "ventana_abierta", "cotizacion"];
 
-/** Con qué filtros abre la pantalla: «Míos», para todos (el dueño, 2026-12-19: «todos empiezan con los míos»). */
-export const FILTROS_AL_ABRIR = ["mios"];
+/** Con qué filtros abre la pantalla: ninguno, se ven todos (aprobado por la dueña el 2026-12-22; antes, «Míos»). */
+export const FILTROS_AL_ABRIR = [];
 
 /** Los motivos rápidos para descartar (las claves son las de ``za_descartar``). */
 export const MOTIVOS_DE_DESCARTE = [
@@ -76,6 +76,22 @@ export function haceCuanto(iso, ahora = Date.now()) {
 export function haceCorto(iso, ahora = Date.now()) {
     const texto = haceCuanto(iso, ahora);
     return texto === "hace un momento" ? "hace 1 min" : texto;
+}
+
+/** La hora del último mensaje en la lista, corta y en la hora de Panamá: «10:45 a. m.» hoy, «Ayer», «5 dic» o «05/12/25». */
+export function horaDeLista(iso, ahora = Date.now()) {
+    if (!iso) {
+        return "";
+    }
+    const dia = claveDia(iso);
+    const hoy = claveDia(ahora);
+    if (dia === hoy) {
+        return hora(iso);
+    }
+    if (dia === claveDia(ahora - DIA)) {
+        return "Ayer";
+    }
+    return dia.slice(0, 4) === hoy.slice(0, 4) ? diaCorto(dia) : fechaDeDia(dia);
 }
 
 /** «45 min», «22 h», «1 h 50 min»: lo que falta, corto, para la tarjeta. */

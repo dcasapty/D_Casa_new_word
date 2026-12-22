@@ -148,39 +148,41 @@
         </button>
     </t>
 
-    <!-- Un cliente en la lista, en cuatro líneas (boceto de Hillary, 2026-12-19):
-         1. el nombre, su temperatura y, a la derecha, «contestó hace 1 h» (lo último que escribió EL CLIENTE);
-         2. por qué cayó aquí · cuánto vale;
-         3. lo último que dijo, en una cita gris (un archivo sensible solo dice «📎 Archivo»);
+    <!-- Un cliente en la lista (diseño aprobado el 2026-12-22):
+         1. el nombre y, a la derecha, la hora del último mensaje (su globo dice cuándo contestó el cliente);
+         2. el último mensaje, de quien sea: «Tú: …», «Asistente: …» o lo que dijo el cliente (un archivo sensible solo dice
+            «📎 Archivo»); en negrita y con su número si el cliente escribió y quien mira no lo ha leído;
+         3. quién atiende, la temperatura, la etiqueta de venta y, a la derecha, cuánto vale;
          4. la ventana del oficial en corto («● Ventana abierta · cierra en 22 h», en rojo si cierra en menos de 2 h) y «No
             por el QR» solo cuando no se puede.
-         Lo demás (celular, turno, cuánto lleva, la puntuación) va dicho para el lector de pantalla y en la ficha. La × chica
-         descarta (abre la ficha con los motivos a la vista); en escritorio sale al pasar el puntero. -->
+         Lo demás (por qué cayó aquí, celular, turno, cuánto lleva, la puntuación) va dicho para el lector de pantalla y en
+         la ficha. La × chica descarta (abre la ficha con los motivos a la vista); en escritorio sale al pasar el puntero. -->
     <t t-name="dcasa_zona_ataque.Tarjeta">
         <li class="o_za_item">
             <button type="button" class="o_za_tarjeta" t-on-click="abrir" t-att-data-caso="caso.id"
-                    t-att-class="{ o_abierta: props.abierta, o_contesto: caso.espera_respuesta, o_nueva: props.nuevo }"
+                    t-att-class="{ o_abierta: props.abierta, o_contesto: caso.espera_respuesta, o_nueva: props.nuevo, o_sin_leer: sinLeer.n }"
                     t-att-aria-current="props.abierta ? 'true' : null" t-att-title="za.listaCompacta ? caso.cliente.nombre : null">
                 <!-- Solo con la lista reducida a una tira (pantalla angosta con un cliente abierto): las iniciales. -->
                 <span class="o_za_tarjeta_avatar" aria-hidden="true" t-esc="iniciales"/>
                 <span class="o_za_tarjeta_cabeza">
                     <span class="o_za_cliente" t-esc="caso.cliente.nombre"/>
-                    <span t-if="caso.temperatura" class="o_za_temp" t-attf-class="o_za_t{{ caso.temperatura }}" t-esc="caso.temperatura_nombre"/>
                     <span t-if="props.nuevo" class="o_za_nuevo">Nuevo</span>
-                    <i t-if="caso.reclamado_por_mi or caso.reclamado_por" class="fa fa-lock o_za_candado" t-att-class="{ o_mio: turno.mio }"
-                       t-att-title="turno.texto" aria-hidden="true"/>
-                    <span t-if="contesto" class="o_za_contesto" t-att-class="{ o_espera: caso.espera_respuesta }"
-                          t-att-title="caso.espera_respuesta ? 'Contestó y espera respuesta' : 'Lo último que escribió el cliente'">
-                        <span class="o_za_contesto_palabra">contestó </span><t t-esc="contesto"/>
+                    <time t-if="horaDelUltimo" class="o_za_hora_ultimo" t-att-datetime="caso.ultimo_mensaje.en" t-att-title="ayudaDeLaHora" t-esc="horaDelUltimo"/>
+                </span>
+
+                <span t-if="ultimo.texto" class="o_za_tarjeta_mensaje">
+                    <span class="o_za_ultimo"><span t-if="ultimo.de" class="o_za_ultimo_de" t-esc="ultimo.de"/><t t-esc="ultimo.texto"/></span>
+                    <span t-if="sinLeer.n" class="o_za_sin_leer" t-att-title="sinLeer.ayuda"><span aria-hidden="true" t-esc="sinLeer.texto"/><span class="visually-hidden" t-esc="sinLeer.ayuda"/></span>
+                </span>
+
+                <span class="o_za_tarjeta_chips">
+                    <span class="o_za_atiende" t-att-class="atiende.clase" t-att-title="turno.texto">
+                        <i t-att-class="'fa ' + atiende.icono" aria-hidden="true"/> <span class="visually-hidden">Atiende: </span><span class="o_za_atiende_nombre" t-esc="atiende.nombre"/>
                     </span>
-                </span>
-
-                <span class="o_za_porque">
+                    <span t-if="caso.temperatura" class="o_za_temp" t-attf-class="o_za_t{{ caso.temperatura }}" t-esc="caso.temperatura_nombre"/>
                     <DcasaEtapaChip t-if="caso.etapa_venta and caso.etapa_venta.clave" etapa="caso.etapa_venta"/>
-                    <span class="o_za_porque_motivo" t-esc="caso.motivo_ingreso_nombre"/><t t-if="valor"> · <span class="o_za_valor" t-esc="valor"/></t>
+                    <span t-if="valor" class="o_za_valor" t-esc="valor"/>
                 </span>
-
-                <span t-if="ultimo.texto" class="o_za_ultimo" t-att-class="{ o_archivo: ultimo.archivo }" t-esc="ultimo.texto"/>
 
                 <span t-if="ventanaCorta or avisoQr" class="o_za_linea_tres">
                     <!-- La ventana de 24 horas del WhatsApp oficial, en corto. Sin chat oficial, nada. -->
@@ -197,10 +199,10 @@
                 <span class="visually-hidden o_za_tarjeta_mas">
                     <t t-if="caso.cliente.celular"><span class="o_za_celular" t-esc="caso.cliente.celular"/>. </t>
                     <t t-if="enLaZona"><t t-esc="enLaZona"/>. </t>
-                    <t t-if="valor"><t t-esc="valor"/> cotizado. </t>
+                    <span class="o_za_porque" t-esc="caso.motivo_ingreso_nombre"/>. <t t-if="valor"><t t-esc="valor"/> cotizado. </t>
                     <t t-if="caso.motivo_texto and caso.motivo_texto !== caso.motivo_ingreso_nombre"><t t-esc="caso.motivo_texto"/> </t>
                     <t t-if="ventana"><t t-esc="ventana.etiqueta"/>. </t>
-                    <t t-esc="turno.texto"/>. <t t-if="!caso.espera_respuesta and actividad"><t t-esc="actividad"/>. </t>
+                    <t t-esc="turno.texto"/>. <t t-if="actividad"><t t-esc="actividad"/>. </t>
                     <t t-esc="contacto.texto"/>. <t t-esc="puntuacionTexto"/>.
                 </span>
             </button>

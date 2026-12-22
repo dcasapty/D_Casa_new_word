@@ -97,7 +97,7 @@ const filtro = async (clave) => {
     if (!document.querySelector(sel)) { await abrirMasFiltros(); }
     return esperar(() => document.querySelector(sel), 'el filtro ' + clave);
 };
-// La pantalla abre en «Míos» (pedido del dueño, 2026-12-19); Gerencia, que no tiene casos suyos, toca «Míos» para ver a todos.
+// La pantalla abre sin filtros (2026-12-22): esto solo se asegura de que «Míos» no haya quedado prendido.
 const verTodos = async () => {
     const mios = await esperar(() => document.querySelector('.o_za_chips .o_za_chip[data-filtro=mios]'), 'el filtro «Míos»');
     if (mios.getAttribute('aria-pressed') === 'true') { mios.click(); }
