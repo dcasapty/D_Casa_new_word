@@ -157,7 +157,7 @@ describe("route", () => {
   it("lleva la ubicación de entrega (enlace del cliente y página del chofer) a Odoo, sin caché ni bloqueo", () => {
     const secreto = "pQrStUvWxYzAbCdEfGhIjK"; // token_urlsafe puede salir sin dígitos
     const rutas = [`/u/${secreto}`, `/u/${secreto}/zona`, `/u/${secreto}/buscar`, `/u/${secreto}/guardar`,
-      `/entrega/${secreto}`, `/es/u/${secreto}`, `/es/entrega/${secreto}`];
+      `/entrega/${secreto}`, `/mi-compra/12/${secreto}`, `/mi-compra/12/${secreto}/estado`, `/es/u/${secreto}`, `/es/entrega/${secreto}`];
     for (const path of rutas) {
       expect(isBlockedPath(path), path).toBe(false);
       for (const method of ["GET", "HEAD", "POST"]) {

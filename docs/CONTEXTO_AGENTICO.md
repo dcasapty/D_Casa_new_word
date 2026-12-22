@@ -3121,3 +3121,8 @@ comprime** en producción (`br`): lo único sin comprimir son las 4 fuentes TTF 
   mirar primero qué módulos faltan (2026-12-22).
 - **En Conversaciones un botón propio sale con el texto oscuro** (`.o_dcj button:not(.btn) { color: inherit }`): su color necesita
   más peso que esa regla (2026-12-22).
+- **En la página del pedido del portal el usuario del registro es OdooBot, no el visitante:** `_document_check_access` abre la
+  venta con el superusuario, así que `orden.env.user._is_public()` da falso para todos. Quien mira es `request.env.user`
+  (2026-12-22).
+- **La vista previa de WhatsApp abre los enlaces:** un `GET` que marque «lo abrió», redirija al pago o lleve datos del cliente
+  se dispara solo al mandarlo. En `/mi-compra/` el `GET` no toca nada y los datos los pide la página (2026-12-22).

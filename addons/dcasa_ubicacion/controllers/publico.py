@@ -211,7 +211,7 @@ class UbicacionPublica(http.Controller):
         if enlace and enlace.orden_id and enlace.creado_por == 'pedido':
             # «Volver a mi pedido» lleva el permiso del pedido (no vence): solo para quien ya lo tenía, que llegó
             # desde la página de su pedido. Un enlace del chat puede ir a otra persona (quien recibe): sin él.
-            valores['volver'] = enlace.orden_id.sudo().get_portal_url()
+            valores['volver'] = enlace._url_de_vuelta()
         # Sin callejones sin salida (auditoría 1): vencido o inventado, «💬 Pedir otro enlace por WhatsApp» (sin decir
         # de quién ni de qué pedido); ya usado, «📍 Cambiar» pide otro por WhatsApp.
         if not enlace:

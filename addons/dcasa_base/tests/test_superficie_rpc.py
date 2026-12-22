@@ -1403,6 +1403,9 @@ LISTA_BLANCA = {
                    'dirección exacta y celular) y, solo así, deja ESA venta sin pagar lista para pagarse completa en '
                    'línea y devuelve su enlace con el access_token. Solo ventas del cliente del caso, cobrables y sin '
                    'pago; no inventa datos ni montos.',
+    ('dcasa_zona_ataque', 'dcasa.za.caso', 'za_datos_para_confirmar'):
+        ZONA_API + ' Solo la persona o Gerencia (un agente no): el texto con los datos del cliente del caso y de su '
+                   'cotización, para que él los confirme. Solo lee; no manda ni guarda nada.',
     ('dcasa_zona_ataque', 'dcasa.za.caso', 'za_enviar_factura'):
         ZONA_API + ' Escribe SOLO por el QR y con todos los frenos; solo facturas publicadas del cliente del caso.',
     ('dcasa_zona_ataque', 'dcasa.za.caso', 'za_enviar_comprobante_a_caja'):
@@ -1649,6 +1652,12 @@ LISTA_BLANCA = {
                        '_para_panel y la venta tiene que ser del cliente del chat y legible por el usuario ANTES '
                        'de cualquier sudo; las reglas son las de la Zona (dcasa.enlace.pago) y «Enviar» sale por '
                        'enviar_respuesta.',
+    ('dcasa_zona_ataque', 'payment.transaction', 'create'):
+        OVERRIDE + ' Solo frena: con el enlace para completar datos, un pago que no es por el total no se abre.',
+    ('dcasa_zona_ataque', 'dcasa.conversacion', 'datos_para_confirmar'):
+        PANEL_VENTAS + ' «Copiar datos»: rechaza (AccessError) con el interruptor del enlace de pago de las vendedoras '
+                       'apagado; la conversación pasa por _para_panel y la venta tiene que ser del cliente del chat y '
+                       'legible por el usuario ANTES del sudo. Solo lee.',
     ('dcasa_zona_ataque', 'dcasa.conversacion', 'devolver'):
         PANEL_VENTAS + ' En el WhatsApp oficial de un caso abierto de la Zona, la persona o el agente de la Zona lo '
                        'devuelven por za_devolver_al_asistente (exige el rol de la Zona y el turno en el servidor); lo '

@@ -1,0 +1,164 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- /mi-compra/<id>/<firma> (controllers/compra.py). La misma familia de la página del mapa de Juan (sus estilos, sus
+         íconos y su marca: azul, amarillo solo sobre azul, plano). El HTML no lleva ningún dato del cliente: los pide
+         static/src/compra/compra.js y llegan tapados. Variables: empresa, estado (abierto, no_sirve, tope), ruta, ayuda. -->
+    <template id="compra_estilos" name="Compra: estilos">
+        <style t-att-nonce="nonce"><![CDATA[
+            .pasos { display: flex; gap: 6px; margin: 16px 0 0; padding: 0; list-style: none; }
+            .pasos li { flex: 1; padding-top: 8px; border-top: 4px solid var(--filo); color: var(--gris);
+                        font: 600 14px/1.25 Oswald, Inter, sans-serif; }
+            .pasos li.va { border-color: var(--azul); color: var(--azul); }
+            .pasos li.hecho { border-color: var(--navy); color: var(--navy); }
+            .titulo { margin: 20px 0 4px; }
+            .intro { margin: 0 0 4px; color: var(--gris); }
+            .cuadro { margin: 18px 0 0; }
+            .cuadro > label, .cuadro > .rotulo { display: block; margin: 0 0 6px; color: var(--navy);
+                       font: 600 1.05rem/1.25 Oswald, Inter, sans-serif; }
+            .campo.mal { border: 2px solid var(--azul); }
+            .error { margin: 6px 0 0; color: var(--azul-osc); font-weight: 600; }
+            .error::before { content: "⚠ "; }
+            .ayuda { margin: 6px 0 0; color: var(--gris); font-size: 15px; }
+            .tipos { display: flex; gap: 8px; margin: 0 0 8px; }
+            .tipos button { flex: 1; min-height: 48px; padding: 0 6px; border: 1px solid var(--control);
+                            border-radius: 14px; background: #fff; color: var(--tinta); font: inherit; font-weight: 600;
+                            cursor: pointer; }
+            .tipos button[aria-pressed="true"] { border: 2px solid var(--azul); background: var(--azul); color: #fff; }
+            .tipos button:focus-visible, .suelto:focus-visible { outline: 2px solid var(--navy); outline-offset: 2px; }
+            .suelto { min-height: 48px; padding: 0; border: 0; background: none; color: var(--azul); font: inherit;
+                      font-weight: 600; text-decoration: underline; cursor: pointer; }
+            .suelto[disabled] { color: var(--gris); text-decoration: none; cursor: default; }
+            .dado { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px;
+                    border-bottom: 1px solid var(--filo); }
+            .dado:last-child { border-bottom: 0; }
+            .dado .que { flex: 1; min-width: 0; padding: 8px 0; }
+            .dado b { display: block; color: var(--gris); font: 600 13px/1.3 Oswald, Inter, sans-serif;
+                      text-transform: uppercase; letter-spacing: .06em; }
+            .dado .suelto { flex-shrink: 0; font-size: 15px; }
+            .dado small { display: block; color: var(--gris); }
+            .bloque { margin: 16px 0 0; padding: 4px 16px; border: 1px solid var(--filo); border-radius: 18px;
+                      background: #fff; }
+            .bloque .ayuda { margin: 0 0 14px; }
+            .bloque h2 { margin: 12px 0 4px; color: var(--navy); font: 600 1.15rem/1.25 Oswald, Inter, sans-serif; }
+            .linea { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; }
+            .linea span:last-child { flex-shrink: 0; font-variant-numeric: tabular-nums; }
+            .linea.total { margin-top: 4px; padding: 12px 0; border-top: 2px solid var(--navy); color: var(--navy);
+                           font-size: 1.25rem; font-weight: 700; }
+            .elige { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 72px; margin: 12px 0 0;
+                     padding: 12px 16px; border: 2px solid var(--filo); border-radius: 18px; background: #fff;
+                     color: var(--tinta); font: inherit; text-align: left; cursor: pointer; }
+            .elige.puesta { border-color: var(--azul); }
+            .elige .o_dcasa_icono { width: 32px; height: 32px; color: var(--azul); }
+            .elige b { display: block; color: var(--navy); font-size: 1.1rem; }
+            .nota { margin: 16px 0 0; padding: 12px 16px; border: 2px solid var(--azul); border-radius: 18px;
+                    background: #fff; color: var(--navy); font-weight: 600; }
+            .espera { margin: 48px 0; text-align: center; color: var(--gris); }
+        ]]></style>
+    </template>
+
+    <template id="compra_pagina" name="Compra: completar los datos y pagar">&lt;!DOCTYPE html&gt;
+<html lang="es">
+<head>
+    <t t-call="dcasa_ubicacion.cabeza"/>
+    <t t-call="dcasa_zona_ataque.compra_estilos"/>
+    <title>Tu pedido · <t t-esc="empresa"/></title>
+    <meta property="og:title" content="Completa tu pedido y págalo"/>
+    <meta property="og:description" t-att-content="empresa + ' · sin crear cuenta'"/>
+    <meta property="og:type" content="website"/>
+</head>
+<body>
+    <header class="cab"><div class="caja"><p class="marca" t-esc="empresa"/></div></header>
+    <main class="caja" id="o_compra" t-att-data-ruta="ruta" t-att-data-estado="estado">
+        <div t-if="estado == 'tope'" class="listo" role="status">
+            <h1 class="grande">⏳ Un momento</h1>
+            <p class="sub">Muchas visitas seguidas. Espera un minuto y toca «Reintentar».</p>
+            <a class="boton" t-att-href="reintentar">🔄 Reintentar</a>
+        </div>
+        <div t-else="" id="o_compra_fin" class="listo" role="status" t-att-hidden="estado != 'no_sirve' or None">
+            <h1 class="grande" id="o_compra_fin_titulo">Este enlace ya no sirve</h1>
+            <p class="sub" id="o_compra_fin_texto">Pídenos otro por el chat.</p>
+        </div>
+        <t t-if="estado == 'abierto'">
+            <noscript><p class="nota">Para completar tu pedido, abre este enlace en Chrome o Safari.</p></noscript>
+            <p class="espera" id="o_compra_espera" role="status">⏳ Abriendo tu pedido…</p>
+            <div id="o_compra_todo" hidden="hidden">
+                <ol class="pasos" aria-label="Pasos">
+                    <li data-paso="datos">1. Tus datos</li>
+                    <li data-paso="entrega">2. Tu entrega</li>
+                    <li data-paso="pago">3. Revisa y paga</li>
+                </ol>
+                <p class="nota" id="o_compra_aviso" role="alert" hidden="hidden"/>
+
+                <!-- 1. Tus datos -->
+                <form id="o_paso_datos" hidden="hidden" novalidate="novalidate" autocomplete="on">
+                    <h1 class="titulo" id="o_compra_hola">Tus datos</h1>
+                    <p class="intro">Son para tu factura y para llevarte el pedido.</p>
+                    <div class="cuadro" id="o_c_nombre">
+                        <label for="o_nombre">Nombre y apellido</label>
+                        <input class="campo" id="o_nombre" name="name" type="text" autocomplete="name" autocapitalize="words"
+                               maxlength="80" enterkeyhint="next" aria-describedby="o_e_nombre"/>
+                        <p class="error" id="o_e_nombre" role="alert" hidden="hidden"/>
+                    </div>
+                    <div class="cuadro" id="o_c_cedula">
+                        <span class="rotulo" id="o_r_cedula">Tu documento</span>
+                        <div class="tipos" role="group" aria-labelledby="o_r_cedula">
+                            <button type="button" data-tipo="cedula" aria-pressed="true">Cédula</button>
+                            <button type="button" data-tipo="pasaporte" aria-pressed="false">Pasaporte</button>
+                            <button type="button" data-tipo="ruc" aria-pressed="false">RUC</button>
+                        </div>
+                        <input class="campo" id="o_cedula" type="text" autocomplete="off" autocapitalize="characters"
+                               autocorrect="off" spellcheck="false" maxlength="40" enterkeyhint="next" placeholder="8-123-456"
+                               aria-labelledby="o_r_cedula" aria-describedby="o_a_cedula o_e_cedula"/>
+                        <p class="ayuda" id="o_a_cedula"/>
+                        <p class="error" id="o_e_cedula" role="alert" hidden="hidden"/>
+                    </div>
+                    <div class="cuadro" id="o_c_correo">
+                        <label for="o_correo">Correo</label>
+                        <input class="campo" id="o_correo" name="email" type="email" inputmode="email" autocomplete="email"
+                               autocapitalize="none" spellcheck="false" maxlength="120" enterkeyhint="done"
+                               placeholder="nombre@gmail.com" aria-describedby="o_a_correo o_e_correo"/>
+                        <p class="ayuda" id="o_a_correo">Ahí te llega tu factura.</p>
+                        <p class="error" id="o_e_correo" role="alert" hidden="hidden"/>
+                        <button type="button" class="boton contorno chico" id="o_sugerido" hidden="hidden"/>
+                        <button type="button" class="suelto" id="o_seguro" hidden="hidden">No, está bien como lo escribí</button>
+                    </div>
+                    <div class="bloque" id="o_ya_estan" hidden="hidden"/>
+                    <button type="submit" class="boton" id="o_seguir">Seguir</button>
+                </form>
+
+                <!-- 2. Tu entrega -->
+                <section id="o_paso_entrega" hidden="hidden">
+                    <h1 class="titulo">¿Cómo te lo entregamos?</h1>
+                    <button type="button" class="elige" data-opcion="mapa">
+                        <t t-call="dcasa_ubicacion.icono"><t t-set="icono" t-value="'camion'"/></t>
+                        <span><b>Llévenlo a mi casa</b><span id="o_t_mapa">Marca tu casa en el mapa y te decimos el envío.</span></span>
+                    </button>
+                    <button type="button" class="elige" data-opcion="retiro">
+                        <t t-call="dcasa_ubicacion.icono"><t t-set="icono" t-value="'casa'"/></t>
+                        <span><b>Lo retiro en la tienda</b><span>Sin costo de envío.</span></span>
+                    </button>
+                    <p class="error" id="o_e_entrega" role="alert" hidden="hidden"/>
+                    <button type="button" class="boton" id="o_entrega_seguir" hidden="hidden">Seguir</button>
+                    <p class="mini"><button type="button" class="suelto" id="o_volver_datos">Volver a mis datos</button></p>
+                </section>
+
+                <!-- 3. Revisa y paga -->
+                <section id="o_paso_pago" hidden="hidden">
+                    <h1 class="titulo">Revisa y paga</h1>
+                    <div class="bloque" id="o_r_datos"/>
+                    <div class="bloque" id="o_r_entrega"/>
+                    <div class="bloque" id="o_r_pedido"/>
+                    <p class="nota" id="o_no_paga" hidden="hidden"/>
+                    <button type="button" class="boton" id="o_pagar">Pagar</button>
+                </section>
+
+                <p class="mini" t-if="ayuda"><a class="suelto" t-att-href="ayuda" rel="noopener noreferrer">¿Necesitas ayuda? Escríbenos</a></p>
+            </div>
+            <script t-att-nonce="nonce" src="/dcasa_zona_ataque/static/src/compra/compra.js"/>
+        </t>
+        <a t-elif="estado == 'no_sirve' and ayuda" class="boton" t-att-href="ayuda" rel="noopener noreferrer">Pedir otro por WhatsApp</a>
+    </main>
+</body>
+</html>
+    </template>
+</odoo>

@@ -4589,6 +4589,44 @@
    ]
   },
   {
+   "id": "zona-ataque-cliente-completa-datos",
+   "categoria": "vender",
+   "grupo": "Hoy",
+   "titulo": "Dejar que el cliente complete sus datos y pague con un solo enlace",
+   "logras": "En la Zona de Ataque o en Conversaciones tocas «🔗 Enlace de pago» aunque al cliente le falten datos. La ventana te dice qué falta: puedes llenarlo tú con «Completar los datos» o tocar «Enviar enlace» y que lo haga el cliente. Él lo abre sin crear cuenta, escribe su nombre, su cédula, pasaporte o RUC y su correo, dice si retira en la tienda o marca su casa en el mapa, ve el total con su envío y paga. Si se va a la mitad, lo que escribió queda guardado y la ventana te dice en qué va.",
+   "destino": {
+    "menu": "dcasa_zona_ataque.menu_za"
+   },
+   "nota": "Viene apagado. Gerencia lo enciende en CRM › Configuración › Zona de Ataque › Ajustes, en «El cliente completa sus datos y paga». Las vendedoras lo usan solo si tienen encendido su enlace de pago. El cliente no puede cambiar un nombre ni una cédula que ya estén guardados: los ve tapados y, si están mal, toca «Está mal» y te queda una tarea. Si da otro correo u otra dirección, es solo para ese pedido. Si su cédula ya está en la ficha de otro cliente, la compra sigue y te queda una tarea para revisarlo. Si su zona no tiene tarifa, no puede pagar hasta que le pongas el envío o confirmes que se cobra sin él.",
+   "palabras": [
+    "que el cliente llene sus datos",
+    "link para completar datos",
+    "el cliente escribe su cedula",
+    "faltan datos del cliente",
+    "formulario del cliente",
+    "pasaporte del cliente",
+    "cedula de extranjero"
+   ]
+  },
+  {
+   "id": "copiar-datos-del-cliente",
+   "categoria": "vender",
+   "grupo": "Hoy",
+   "titulo": "Copiar los datos del cliente para que los confirme antes de pagar",
+   "logras": "En la ficha del cliente (👤) o en la ventana «🔗 Enlace de pago» tocas «Copiar datos» y pegas el texto donde quieras: nombre, cédula, celular, correo, entrega, lo que lleva, el envío y el total. Lo que no está sale como «falta». Con «Mandar al cliente» el texto queda escrito en la caja del chat: lo revisas y lo envías tú.",
+   "destino": {
+    "menu": "dcasa_conversaciones.menu_dcasa_panel_conversaciones"
+   },
+   "nota": "Nada se manda solo. En la Zona está siempre; en Conversaciones, si Gerencia encendió el enlace de pago de las vendedoras. Si el navegador no deja copiar, el texto sale a la vista para seleccionarlo.",
+   "palabras": [
+    "copiar datos",
+    "confirmar datos del cliente",
+    "mandar los datos para confirmar",
+    "copiar nombre y cedula",
+    "datos para whatsapp"
+   ]
+  },
+  {
    "id": "juan-reparto-pasar-a-otra",
    "categoria": "tienda",
    "grupo": "Conversaciones",

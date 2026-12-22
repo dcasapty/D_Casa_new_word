@@ -1573,6 +1573,86 @@ modelo abstracto, `dcasa.enlace.pago` (en `models/enlace_pago.py`), que usan las
 la propiedad `llamar`); en Conversaciones no se marca la venta de la Zona, así que la comisión y la atribución no cambian.
 Detalle en docs/JUAN_ODOO.md («La caja de respuesta»).
 
+### El cliente completa sus datos y paga con un solo enlace (2026-12-22)
+
+El dueño aprobó un sistema híbrido: el equipo puede seguir llenando todo («Completar los datos») o mandar el enlace aunque
+falten datos y que el cliente los ponga. Interruptor **«El cliente puede completar sus datos»** en Ajustes de la Zona
+(`dcasa.za.ajustes.cliente_completa_datos`), **apagado de fábrica**: apagado, todo queda como antes y los enlaces de este
+tipo que ya se mandaron dejan de abrir. Las vendedoras lo usan solo con su interruptor de siempre encendido.
+
+Código: `models/compra_cliente.py` (las reglas y el registro `dcasa.compra.enlace`), `controllers/compra.py` (las rutas),
+`views/compra_pagina.xml` y `static/src/compra/compra.js` (la página), `dcasa_contactos/models/identificacion.py` (cédula,
+pasaporte y RUC). Pruebas: `tests/test_compra_cliente.py`, `tests/test_compra_cliente_navegador.py` y
+`dcasa_contactos/tests/test_identificacion.py`.
+
+**El camino del cliente.** `/mi-compra/<id>/<firma>`, sin iniciar sesión: «Tus datos» → «Tu entrega» (retiro, o el mapa de
+Juan `/u/<secreto>`, que al terminar vuelve aquí) → «Revisa y paga» con las líneas, el envío y el total → la página de pago
+de siempre. Si al abrirlo ya no falta nada, va directo a pagar. El enlace vence a los 7 días y es el mismo cada vez que se
+copia o se manda.
+
+| Dato | Si falta | Si ya estaba |
+|---|---|---|
+| Nombre y apellido | Lo escribe el cliente | Lo ve tapado; «Está mal» avisa al equipo |
+| Cédula, pasaporte o RUC | Lo escribe el cliente | Lo ve tapado (`8-•••-456`); «Está mal» avisa al equipo |
+| Correo | Lo escribe el cliente | Puede dar otro **para ese pedido** (contacto aparte en «Dirección de factura») |
+| Dirección | Marca su casa en el mapa | Otra dirección aparte («Otra casa de…»); la de la ficha no se toca |
+| Celular | Lo arregla el equipo antes de mandar el enlace | Nunca se cambia: es el del chat |
+
+Un nombre que el sistema ya considera incompleto (un emoji, solo el nombre de pila) cuenta como que falta. Lo que el cliente
+puso con ese enlace lo puede corregir él mismo hasta pagar, salvo que el equipo lo cambie después: manda el equipo.
+
+**Los peores casos:**
+
+* **La cédula ya es de otra ficha.** No se unen y no se le dice nada al cliente. La compra sigue; el documento queda en el
+  pedido (`sale.order.dcasa_compra_cedula`, con un aviso arriba de la venta), la **factura sale a nombre de este cliente y sin
+  cédula** (para la DGI, consumidor final) y a quien lo atiende le queda la tarea «Cédula repetida: revisar». Si era la misma
+  persona, se unen en Posibles duplicados antes de facturar con ella. Lo mismo con un correo de otra ficha: vale solo para
+  ese pedido.
+* **Paga otra persona.** La factura sigue a nombre del cliente del pedido.
+* **La dirección cambia el envío.** Va por el mismo camino que «¿Cómo se entrega?» del equipo (`dcasa.envio.reglas._decidir`,
+  con su candado). El total nuevo se ve antes de poder pagar.
+* **El precio del envío lo puso una persona.** El cliente no puede cambiar la dirección solo: avisa y le pide escribir.
+* **Zona sin tarifa.** No puede pagar hasta que una persona ponga el precio o confirme que se cobra sin él.
+* **El equipo cambia la cotización mientras él la mira.** «Pagar» compara lo que vio con lo que hay (líneas, envío, total,
+  dirección): si es distinto, primero enseña el total nuevo. Y si ya tenía abierta la ventana de pago, un pago por un monto
+  que no es el total no se abre (`payment.transaction.create`). Nunca un pago parcial.
+* **Se va a la mitad.** Lo que estaba bien ya quedó guardado; la ventana del equipo dice en qué va y qué falta.
+* **Pago en curso, pagado o confirmado.** No se edita nada, tampoco desde el mapa.
+* **Enlace alterado, vencido, pedido cancelado o que pasó a otro cliente.** «Este enlace ya no sirve», sin decir por qué.
+* **Dos pestañas.** Cada cambio sube una versión y todo pasa por el candado del pedido: la vieja no pisa a la nueva.
+* **Abuso.** 60 peticiones por minuto por IP, cuerpo de 2 KB, `no-store`, sin indexar, CSP con nonce. El HTML no lleva datos
+  del cliente; llegan aparte y tapados. El nombre solo acepta letras y todo se pinta como texto.
+* **Un agente de IA** no saca este enlace: con él podría escribir la cédula de un cliente. Tampoco confirma un envío.
+
+**La página de pago** de esos pedidos (`/my/orders/…`) ya no enseña dirección, correo ni celular a quien no inició sesión.
+Límite conocido: el PDF del pedido que se baja desde ahí sí los lleva, como siempre.
+
+**«Copiar datos» y «Mandar al cliente»** (`models/datos_cliente.py`, `js/copiar_datos.js`): en la ventana del enlace y en la
+ficha del cliente, en la Zona (siempre) y en Conversaciones (con el interruptor de las vendedoras). El texto lo arma el
+servidor en un solo lugar, sin tapar (va al chat del propio cliente) y **sin saludo** (el dueño: la conversación ya va
+andando). Lo que no está dice «falta». «Mandar al cliente» lo deja escrito en la caja; nunca se envía solo. Si el navegador
+no deja copiar, el texto queda a la vista, seleccionado. El único mensaje con saludo sigue siendo el primero que la Zona le
+escribe a alguien por el QR: es otro número y el cliente no sabe quién le escribe.
+
+**Cédula, pasaporte y RUC.** Una sola revisión para el equipo y el cliente. Se acepta con minúsculas, espacios o puntos y se
+guarda con guiones. Sin guiones no se adivina: se piden. Se rechaza solo lo que no puede ser; lo poco común pasa con aviso.
+
+* Cédula: provincia 1 a 13, tomo y asiento (`8-926-1601`); `PE-5-687` nacido en el exterior; `N-19-473` naturalizado;
+  `E-8-74258` extranjero con domicilio. Así las describe el Decreto 53 de 1958, art. 9, en la
+  [ficha de Panamá ante la OCDE](https://www.oecd.org/tax/automatic-exchange/crs-implementation-and-assistance/tax-identification-numbers/Panama-TIN.pdf).
+  `AV` y `PI` después de la provincia (`8AV-12-345`): solo se encontraron en
+  [una fuente que no es oficial](https://docs.trinsic.id/docs/panama-cedula); se aceptan igual.
+* RUC de empresa: `155986022-2-2019`, `26631254-3-2020`, los viejos `4789-321-1515` y `2588017-1-831938`, y el número
+  tributario `3-NT-3-33`. Misma ficha de la OCDE y la
+  [ficha técnica de la factura electrónica de la DGI, abril de 2025](https://dgi.mef.gob.pa/_7FacturaElectronica/ftPAC).
+* Pasaporte: letras y números, de 5 a 20. Va en el mismo campo de la cédula (`vat`), con «Documento: Pasaporte»
+  (`res.partner.dcasa_tipo_id`). Es donde la factura electrónica busca la identificación extranjera (campo B4061 de la DGI);
+  para que salga como receptor extranjero, la ficha necesita además su país. Si no, sale como consumidor final.
+* Lo que ya estaba guardado sigue valiendo. No hizo falta migrar nada: sin «Documento», se deduce de su forma.
+
+**Correo.** Vale cualquier dominio. Si se parece a uno conocido (`gmial.com`) se sugiere el bueno con un toque, y también se
+puede decir «está bien como lo escribí» (en la ficha: «El correo está bien escrito así»).
+
 ## La ficha y la caja del boceto de Hillary (2026-12-19, rama `claude/za-p0-detalle`)
 
 Auditoría: [AUDITORIA_ZONA_PANEL_19DIC.md](AUDITORIA_ZONA_PANEL_19DIC.md), puntos P0-3, P0-4 y P0-5 y la nota 8 del boceto

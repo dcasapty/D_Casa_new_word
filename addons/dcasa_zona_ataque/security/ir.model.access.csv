@@ -50,3 +50,4 @@ access_za_telegram_codigo_admin,dcasa.za.telegram.codigo admin,model_dcasa_za_te
 access_envio_tarjeta_admin,dcasa.envio.tarjeta admin,model_dcasa_envio_tarjeta,base.group_system,1,0,0,0
 access_za_pago_pregunta_gerencia,dcasa.za.pago.pregunta gerencia,model_dcasa_za_pago_pregunta,dcasa_base.group_gerencia,1,0,0,0
 access_za_pago_pregunta_admin,dcasa.za.pago.pregunta admin,model_dcasa_za_pago_pregunta,base.group_system,1,0,0,0
+access_compra_enlace_admin,dcasa.compra.enlace admin,model_dcasa_compra_enlace,base.group_system,1,0,0,0

@@ -15,6 +15,7 @@
 import { Component, onMounted, onWillUnmount, useExternalListener, useRef, useState } from "@odoo/owl";
 import { useService } from "@web/core/utils/hooks";
 import { dolares, mensajeDeError } from "@dcasa_conversaciones/js/utilidades";
+import { ZaCopiarDatos } from "./copiar_datos";
 import { MODELO } from "./store";
 
 export class ZaEnlaceDePago extends Component {
@@ -28,7 +29,11 @@ export class ZaEnlaceDePago extends Component {
         cerrar: Function,
         alEnviar: Function,
         alCambiar: { type: Function, optional: true },
+        // «Copiar datos» y «Mandar al cliente» (copiar_datos.js): ``pedirTexto(ordenId)`` → ``{texto}`` y dónde se pone.
+        pedirTexto: { type: Function, optional: true },
+        ponerEnCaja: { type: Function, optional: true },
     };
+    static components = { ZaCopiarDatos };
 
     setup() {
         this.orm = useService("orm");
@@ -61,6 +66,21 @@ export class ZaEnlaceDePago extends Component {
 
     dolares(valor) {
         return dolares(valor);
+    }
+
+    /** ¿Hay un enlace para mandar? Con todo listo o, con «El cliente puede completar sus datos», para que él lo complete. */
+    get seManda() {
+        const e = this.state.enlace;
+        return !!(e && (e.listo || e.completa_cliente));
+    }
+
+    pedirTexto() {
+        return this.props.pedirTexto(this.orden.id);
+    }
+
+    ponerEnCaja(texto) {
+        this.props.ponerEnCaja(texto);
+        this.props.cerrar();
     }
 
     /** ``za_enlace_de_pago`` del caso, o la puerta que se le pasó (``llamar``). */
@@ -124,7 +144,7 @@ export class ZaEnlaceDePago extends Component {
     /** «Enviar al cliente»: por el chat del caso, con todos sus frenos. El texto y el enlace los arma el servidor. */
     async enviar() {
         const s = this.state;
-        if (s.ocupado || !s.enlace?.listo || !this.props.puedeEscribir) {
+        if (s.ocupado || !this.seManda || !this.props.puedeEscribir) {
             return;
         }
         s.ocupado = "enviar";
@@ -148,7 +168,8 @@ export class ZaEnlaceDePago extends Component {
                 return;
             }
             s.enviado = true;
-            const exito = r.ya_estaba ? "Ese enlace ya se le había mandado: no salió otra vez."
+            const exito = r.completa_cliente && !r.ya_estaba && !r.programado ? "Enlace mandado: el cliente completa lo que falta y paga."
+                : r.ya_estaba ? "Ese enlace ya se le había mandado: no salió otra vez."
                 : r.programado ? "El enlace de pago quedó programado." : "Enlace de pago mandado al cliente.";
             if (r.mensaje || r.caso) {
                 this.props.alEnviar(r, exito);

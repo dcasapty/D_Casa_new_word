@@ -10,6 +10,12 @@ la producción. Apruébalo y punto.»); la revisión adversarial no se salta (re
 **Excepción desde el 2026-11-20: todo cambio de diseño se le muestra en capturas antes/después y espera su «sí»** («antes de cualquier cosa o
 cambio en el diseño me gustaría verlo antes»; ver LEEME_PRIMERO §2).
 
+## Estado al 2026-12-22: el cliente completa sus datos y paga (rama `enlace-hibrido`, sin desplegar)
+
+Falta: 1) mostrarle al dueño las capturas; 2) CI y el despliegue conjunto; 3) decidir cuándo encender «El cliente puede
+completar sus datos» (apagado). «Copiar datos» sale desde el primer día en la Zona. Detalle en
+[ZONA_DE_ATAQUE.md](ZONA_DE_ATAQUE.md), «El cliente completa sus datos y paga con un solo enlace».
+
 ## Estado al 2026-12-22: la línea del pedido y «Mandar a Caja» en Conversaciones (rama `ultima-tanda`, sin desplegar)
 
 Falta: 1) mostrarle al dueño `docs/capturas/linea_pedido_*.png`; 2) CI y el despliegue conjunto; 3) decidir cuándo encender

@@ -130,6 +130,14 @@ La receta completa, la que se usó en los despliegues 31 a 47, está en un solo 
 > sigue. Se guardan las diez más recientes; las viejas se resumen en una línea abajo y su texto completo pasa a
 > [historico/BITACORA_ANTERIOR.md](historico/BITACORA_ANTERIOR.md).
 
+### 2026-12-22: el cliente completa sus datos y paga con un solo enlace (rama `enlace-hibrido`, NO desplegada)
+
+- El enlace de pago sale aunque falten datos: el cliente los pone, dice cómo se entrega, ve el total y paga. **Apagado**
+  (`cliente_completa_datos`). Lo guardado lo ve tapado y no lo cambia; un correo u otra dirección son solo para ese pedido.
+- «Copiar datos» y «Mandar al cliente» en la ventana del enlace y en la ficha: siempre en la Zona, sin saludo.
+- Cédula, pasaporte y RUC con una sola revisión; el pasaporte ya no frena a un extranjero.
+- Sigue: que el dueño vea las capturas y decida cuándo encenderlo.
+
 ### 2026-12-22: la línea del pedido y «Mandar a Caja» en Conversaciones (rama `ultima-tanda`, NO desplegada)
 
 - Una sola tira arriba del chat (pedido, Pago → Bodega → Chofer, cómo se entrega) en la Zona y en Conversaciones, con el mismo
