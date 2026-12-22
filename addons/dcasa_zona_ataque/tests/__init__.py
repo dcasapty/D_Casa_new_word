@@ -119,3 +119,4 @@ from . import test_entradas_por_mes
 
 from . import test_persona_unica
 from . import test_enlace_pago_vendedoras
+from . import test_venta_propia

@@ -53,8 +53,9 @@ class ZaAtribucionComision(models.Model):
         venta.invalidate_recordset(['comision_estado', 'estado'])
         if venta.comision_estado != 'pendiente':
             return False
-        if venta.caso_id.etapa == 'perdido':
-            # La venta se pagó de un caso que la Zona ya había descartado: queda como dato, sin comisión ni bono.
+        if venta.caso_id.etapa == 'perdido' and venta.motivo in (False, 'mensaje'):
+            # La venta se pagó de un caso que la Zona ya había descartado: queda como dato, sin comisión ni bono (salvo
+            # que la venta sea suya: la cotizó o es la vendedora, ``atribucion_propia.py``).
             # Gerencia la ve marcada (y recibe el aviso de la venta) por si hay que reabrir el caso.
             venta.write({'comision_estado': 'descartado'})
             return True

@@ -73,6 +73,9 @@ class ZaCase(SofiaQrCase):
                                  groups='base.group_user,dcasa_base.group_caja')
         cls.vendedora.name = 'Hillary Gómez'
         cls.za = cls.env['dcasa.za.ajustes'].obtener()
+        # «Cuenta lo que ella vende sin mensaje» rige desde que se instala (la hora real, no la congelada): aquí apagado
+        # para que ninguna prueba dependa del día en que corre; ``test_venta_propia`` lo enciende.
+        cls.za.venta_propia_desde = False
         # El envío masivo está apagado de fábrica (decisión del dueño, 2026-12-18); sus pruebas lo encienden aquí.
         cls.env['ir.config_parameter'].sudo().set_param('dcasa_zona_ataque.envio_masivo_encendido', '1')
 
