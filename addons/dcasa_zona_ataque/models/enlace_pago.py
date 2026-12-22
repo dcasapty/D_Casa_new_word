@@ -288,6 +288,9 @@ class EnlaceDePagoReglas(models.AbstractModel):
         """Deja ESA venta lista para pagarse completa sin firma ni sesión y devuelve su enlace con el ``access_token``.
         Quien llama ya revisó los datos y que se pueda cobrar."""
         orden = orden.sudo()
+        if orden._dcasa_aparte_por_confirmar():
+            raise UserError(self.env._('%s Una persona tiene que confirmarlo al mandar el enlace: no se mandó nada.',
+                                       self._aviso_sin_tarifa(orden)))
         if orden.state in ('draft', 'sent'):
             valores = {'require_payment': True, 'require_signature': False, 'prepayment_percent': 1.0}
             if any(orden[campo] != valor for campo, valor in valores.items()):
@@ -396,7 +399,8 @@ class ZaCasoEnlacePago(models.Model):
           ``za_enviar_pago(caso_id, orden_id, 'web')``, con todos sus frenos). ``enviado`` lo dice; ``programado``, si
           el ritmo del QR lo dejó para más tarde; ``ya_estaba``, si ese mismo enlace ya había salido. Si falta algo,
           no sale nada. Si va a una zona sin tarifa, tampoco: ``confirmar`` trae el aviso y se vuelve a llamar con
-          ``confirmado=True`` cuando la persona lo leyó."""
+          ``confirmado=True`` cuando la persona lo leyó. Hasta entonces ``enlace`` es ``None`` también al copiarlo, y la
+          venta no se puede pagar en línea."""
         usuario = self._za_quien(escribe=True)
         return self._za_enlace_de_pago(caso_id, orden_id, usuario, entrega=entrega, enviar=enviar,
                                        confirmado=confirmado is True)
@@ -416,10 +420,13 @@ class ZaCasoEnlacePago(models.Model):
         respuesta = {'orden': self._za_orden_como_dict(orden), **self.env['dcasa.enlace.pago']._respuesta(orden)}
         if faltan:
             return {**respuesta, 'listo': False, 'faltan': faltan, 'enlace': None}
-        if enviar:
-            sin_tarifa = '' if confirmado else self.env['dcasa.enlace.pago']._aviso_sin_tarifa(orden)
+        if confirmado:
+            self.env['dcasa.envio.reglas']._confirmar_aparte(orden, usuario)
+        if orden._dcasa_aparte_por_confirmar() or (enviar and not confirmado):
+            sin_tarifa = self.env['dcasa.enlace.pago']._aviso_sin_tarifa(orden)
             if sin_tarifa:
                 return {**respuesta, 'listo': True, 'faltan': [], 'enlace': None, 'confirmar': sin_tarifa}
+        if enviar:
             envio = self._za_enviar_pago(caso_id, orden_id, 'web', usuario, brian_accion=brian_accion)
             return {**respuesta, 'listo': True, 'faltan': [], 'enlace': envio['enlace'],
                     'enviado': bool(envio.get('enviado')), 'programado': bool(envio.get('programado')),

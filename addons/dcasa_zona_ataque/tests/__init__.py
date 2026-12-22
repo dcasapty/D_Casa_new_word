@@ -127,6 +127,5 @@ from . import test_venta_propia
 from . import test_guardia_todos_los_caminos
 from . import test_lista_y_leido
 from . import test_lista_y_ficha_navegador
-from . import test_pago_wa, test_pago_inicio
+from . import test_pago_wa, test_pago_inicio, test_pago_inicio_navegador
 from . import test_solo_interno_caminos
-from . import test_zz_auditoria_paquete

@@ -124,8 +124,17 @@ export function esTrabajador(cfg: Config, canal: CanalId, idExterno: string): bo
   return canal === "whatsapp_qr" && !!cfg.qr_interno && cfg.qr_interno.numeros.includes(idExterno);
 }
 
-/** ¿Tiene Juan prohibido escribirle a este número por el QR? */
+/**
+ * ¿Todavía no se ha leído ninguna configuración de Odoo (el Worker acaba de arrancar y Odoo no contesta)? Entonces no se sabe si el QR es
+ * «Solo interno» ni quién es trabajador: por ese canal no se contesta ni se atiende nada hasta saberlo.
+ */
+export function qrSinConfigurar(cfg: Config, canal: CanalId): boolean {
+  return canal === "whatsapp_qr" && cfg === CONFIG_POR_DEFECTO;
+}
+
+/** ¿Tiene Juan prohibido escribirle a este número por el QR? Sin configuración de verdad, a nadie. */
 export function vedadoPorSoloInterno(cfg: Config, canal: CanalId, idExterno: string): boolean {
+  if (qrSinConfigurar(cfg, canal)) return true;
   return canal === "whatsapp_qr" && !!cfg.qr_interno?.solo_interno && !esTrabajador(cfg, canal, idExterno);
 }
 

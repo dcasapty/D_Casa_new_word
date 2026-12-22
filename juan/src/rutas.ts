@@ -15,7 +15,7 @@
 //   POST /tienda/v1/mensaje           → Brian de la tienda, el chat de dcasapty.com (CORS + pase de Odoo: tienda/rutas.ts)
 //   POST /tienda/v1/voz               → sus notas de voz: el audio entra, solo sale el texto (tienda/voz.ts)
 
-import { atiendeEntrante, canalActivo, CONFIG_POR_DEFECTO, esTrabajador, type Config } from "./config";
+import { atiendeEntrante, canalActivo, CONFIG_POR_DEFECTO, esTrabajador, qrSinConfigurar, type Config } from "./config";
 import { adaptadorPorRuta } from "./canales";
 import { crudoDe, prepararEntrante } from "./canales/preparar";
 import { validarPlantilla } from "./canales/plantillas";
@@ -105,6 +105,8 @@ async function entregar(e: Entrante, d: DepsRutas): Promise<void> {
   // y aquí no pasa — canal apagado o configuración desconocida — lo decide el rescate del Durable Object: ver `guardarAntes`.)
   // Un comentario de una publicación: con los interruptores de «Comentarios» (apagados de fábrica).
   const cfg = await d.config();
+  // Sin configuración no se sabe si escribió un trabajador, y lo suyo nunca le cae a Juan: el puente lo guarda y lo entrega otra vez.
+  if (qrSinConfigurar(cfg, e.canal)) throw new Error("sin la configuración de Odoo no se sabe de quién es este mensaje del QR");
   if (esTrabajador(cfg, e.canal, e.id_externo) && (await entregarInterno(e, d))) return;
   if (!atiendeEntrante(cfg, e)) return;
   const listo = await prepararEntrante(e);

@@ -46,15 +46,39 @@ class SaleOrderEnvioDelChat(models.Model):
         'Envío que se cotiza aparte', readonly=True, copy=False,
         help='El lugar al que va y que no tiene tarifa en la tabla de envíos: el total no lleva ese envío y el enlace '
              'de pago lo avisa antes de salir. Lo marca el sistema.')
+    dcasa_envio_aparte_visto = fields.Boolean(
+        'Una persona confirmó cobrar sin ese envío', readonly=True, copy=False,
+        help='Mientras no, la cotización no se puede pagar en línea ni firmar: tampoco con un enlace mandado antes.')
     dcasa_envio_total_enviado = fields.Float(
         'Total que tiene el cliente', readonly=True, copy=False, digits=(16, 2),
-        help='El total de la cotización que ya se le mandó, si después cambió por la entrega. Se borra al volver a '
-             'mandarla.')
+        help='El total de la cotización que ya se le mandó, si después cambió por la entrega, o el del enlace de pago '
+             'que tiene. Se borra al volver a mandarla.')
 
     def action_quotation_sent(self):
         resultado = super().action_quotation_sent()
         self.env['dcasa.envio.reglas']._ya_se_mando(self)
         return resultado
+
+    def _dcasa_aparte_por_confirmar(self):
+        """¿Va a un lugar sin tarifa y ninguna persona ha confirmado que se cobra sin ese envío? Como Uno Express sin
+        precio (``dcasa_ubicacion/models/uno_express.py``): no se paga en línea ni se firma."""
+        self.ensure_one()
+        orden = self.sudo()
+        return bool(orden.state in ESTADOS_ABIERTOS and orden.dcasa_envio_aparte and not orden.dcasa_envio_aparte_visto
+                    and orden.env['dcasa.envio.reglas']._sin_tarifa(orden))
+
+    def _has_to_be_paid(self):
+        return super()._has_to_be_paid() and not self._dcasa_aparte_por_confirmar()
+
+    def _has_to_be_signed(self):
+        return super()._has_to_be_signed() and not self._dcasa_aparte_por_confirmar()
+
+    def _dcasa_flete_exigir(self):
+        """Al abrir un pago, también con un enlace que el cliente ya tenía."""
+        if any(orden._dcasa_aparte_por_confirmar() for orden in self):
+            raise UserError(self.env._('Todavía te confirmamos el costo del envío a tu zona. Escríbenos y te pasamos '
+                                       'el total para pagar.'))
+        return super()._dcasa_flete_exigir()
 
 
 class EnvioReglas(models.AbstractModel):
@@ -337,11 +361,31 @@ class EnvioReglas(models.AbstractModel):
 
     @api.private
     @api.model
+    def _tiene_el_enlace(self, orden):
+        """Salió un enlace de pago: el cliente tiene el total de ahora, aunque la cotización siga en borrador."""
+        orden = orden.sudo()
+        if orden.state in ESTADOS_ABIERTOS:
+            orden.dcasa_envio_total_enviado = orden.amount_total
+
+    @api.private
+    @api.model
+    def _confirmar_aparte(self, orden, usuario):
+        """Una persona leyó que el envío no va en el total y decidió cobrar así: ya se puede pagar en línea."""
+        orden = orden.sudo()
+        if not usuario._brian_es_agente() and orden._dcasa_aparte_por_confirmar():
+            orden.dcasa_envio_aparte_visto = True
+            orden.message_post(body=self.env._(
+                '%(quien)s confirmó que se cobra sin el envío a %(donde)s, que se cotiza aparte.', quien=usuario.name,
+                donde=orden.dcasa_envio_aparte), subtype_xmlid='mail.mt_note')
+
+    @api.private
+    @api.model
     def _total_que_cambio(self, orden):
         """``{antes_texto, ahora_texto}`` si el cliente tiene una cotización con otro total, o ``None``."""
         orden = orden.sudo()
         antes = orden.dcasa_envio_total_enviado
-        if orden.state != 'sent' or not antes or not orden.currency_id.compare_amounts(antes, orden.amount_total):
+        if orden.state not in ESTADOS_ABIERTOS or not antes \
+                or not orden.currency_id.compare_amounts(antes, orden.amount_total):
             return None
         return {'antes_texto': dinero(antes), 'ahora_texto': dinero(orden.amount_total)}
 
@@ -547,8 +591,10 @@ class EnvioReglas(models.AbstractModel):
     def _queda_aparte(self, orden, donde):
         """Va a un lugar sin tarifa: el envío que el sistema había sumado para OTRO lugar ya no es el suyo y sale (uno
         que puso una persona se queda)."""
-        self._lineas_de_envio(orden).filtered(lambda ln: ln._dcasa_envio_del_sistema()).unlink()
-        orden.write({'dcasa_envio_aparte': donde, 'dcasa_za_a_domicilio': True})
+        ya_no_van = self._lineas_de_envio(orden).filtered(lambda ln: ln._dcasa_envio_del_sistema())
+        visto = orden.dcasa_envio_aparte_visto and orden.dcasa_envio_aparte == donde and not ya_no_van
+        ya_no_van.unlink()
+        orden.write({'dcasa_envio_aparte': donde, 'dcasa_envio_aparte_visto': visto, 'dcasa_za_a_domicilio': True})
 
     @api.private
     @api.model
@@ -562,6 +608,9 @@ class EnvioReglas(models.AbstractModel):
                 total=dinero(orden.amount_total))
         else:
             texto = envio.get('frase') or envio.get('frase_para_el_cliente') or self.env._('Listo.')
+        if orden._dcasa_aparte_por_confirmar():
+            texto += ' ' + self.env._('No se puede pagar en línea (tampoco con un enlace de antes) hasta que lo '
+                                      'confirmes al mandar el enlace de pago, o le pongas el envío.')
         if self._total_que_cambio(orden):
             texto += ' ' + self.env._('El cliente tiene la cotización con el total de antes: mándasela otra vez.')
         return texto

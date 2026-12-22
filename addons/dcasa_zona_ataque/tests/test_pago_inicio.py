@@ -71,6 +71,33 @@ class TestPagosEnElInicio(ComprobanteCase):
         self.assertEqual((self.comprobante.estado, self.comprobante.motivo_rechazo, self.comprobante.resuelto_canal),
                          ('rechazado', 'La foto no se lee', 'inicio'))
 
+    def test_entro_otro_monto(self):
+        for usuario in (self.vendedora, self.persona, self.agente):
+            with self.assertRaises(AccessError, msg=usuario.name):
+                self.como(usuario).inicio_otro_monto(self.comprobante.id)
+        datos = self.como(self.caja).inicio_otro_monto(self.comprobante.id)
+        self.assertEqual((datos['cantidad'], datos['filas'][0]['a_mano']), (1, True), 'sigue por validar, en Odoo')
+        self.assertIn('otro monto', datos['filas'][0]['freno'])
+        self.assertEqual((self.comprobante.estado, self.factura.payment_state), ('pendiente', 'not_paid'))
+        self.assertEqual(self.orden.activity_ids.filtered(lambda a: a.summary == 'Entró otro monto').user_id,
+                         self.persona)
+        for llamada in (lambda c: c.inicio_si_entro(self.comprobante.id, self.factura.amount_residual),
+                        lambda c: c.inicio_no_entro(self.comprobante.id, 'No aparece'),
+                        lambda c: c.inicio_otro_monto(self.comprobante.id)):
+            with self.assertRaisesRegex(UserError, 'se resuelve en Odoo'):
+                llamada(self.como(self.caja))
+        self.assertNotIn('El monto es otro', datos['motivos'])
+
+    def test_si_ya_se_registro_una_parte_no_registra_el_resto(self):
+        self.cobra_caja(self.factura, monto=round(self.factura.amount_total / 2, 2))
+        falta = self.factura.amount_residual
+        fila = self.en_el_inicio(self.caja)['filas'][0]
+        self.assertTrue(fila['a_mano'])
+        self.assertIn('misma transferencia', fila['freno'])
+        with self.assertRaisesRegex(UserError, 'misma transferencia'):
+            self.como(self.caja).inicio_si_entro(self.comprobante.id, falta)
+        self.assertEqual(self.factura.amount_residual, falta)
+
     def test_quien_lo_mando_lo_ve_pero_no_lo_valida(self):
         self.comprobante.sudo().enviado_por = self.gerencia
         self.assertTrue(self.en_el_inicio(self.gerencia)['filas'][0]['propio'])

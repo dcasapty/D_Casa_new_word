@@ -132,18 +132,80 @@ class TestPreguntaYRespuesta(PagoWaCase):
         self.assertEqual(comprobante.pago_id.amount, total)
 
     def test_dos_pregunta_el_motivo_rechaza_y_avisa_a_quien_lo_mando(self):
-        for respuesta, motivo in (('1', 'No aparece en Yappy'), ('2', 'El monto es otro'), ('3', 'La foto no se lee'),
-                                  ('es de otra tienda', 'es de otra tienda')):
-            with self.subTest(respuesta):
+        for respuestas, motivo in ((('A',), 'No aparece en Yappy'), (('b',), 'La foto no se lee'),
+                                   (('C', 'es de otra tienda'), 'es de otra tienda')):
+            with self.subTest(respuestas):
                 comprobante, orden, _f = self.preguntado(celular=f'6101{next(_numero):04d}')
                 self.assertEqual(self.contesta('2'), 'motivo')
-                self.assertEqual(comprobante.estado, 'pendiente')
-                self.pasa(seconds=2)
-                self.assertEqual(self.contesta(respuesta), 'rechazado')
+                for respuesta in respuestas:
+                    self.assertEqual(comprobante.estado, 'pendiente')
+                    self.pasa(seconds=2)
+                    hecho = self.contesta(respuesta)
+                self.assertEqual(hecho, 'rechazado')
                 self.assertEqual((comprobante.estado, comprobante.motivo_rechazo), ('rechazado', motivo))
                 self.assertFalse(comprobante.pago_id)
                 tarea = orden.activity_ids.filtered(lambda a: a.summary == 'Comprobante rechazado')
                 self.assertEqual(tarea.user_id, self.persona, 'sin Telegram, le queda la tarea')
+
+    def test_hasta_que_llegue_la_letra_no_se_rechaza_nada(self):
+        comprobante, orden, _f = self.preguntado()
+        self.contesta('2')
+        for texto in ('Perdón, sí entró', '1', '2', '3', 'D', 'A y B', 'No aparece en Yappy', ''):
+            self.pasa(minutes=11)
+            self.assertEqual(self.contesta(texto), 'ayuda', texto)
+            self.assertSinPago(comprobante, orden)
+        self.assertEqual(self.contesta('A', tipo='archivo'), 'ayuda')
+        self.assertEqual(self.contesta('c'), 'motivo')
+        for texto in ('1', 'A', '12', '1234', '...'):
+            self.pasa(minutes=11)
+            self.assertEqual(self.contesta(texto), 'ayuda', texto)
+            self.assertSinPago(comprobante, orden)
+        self.assertIn('Escribe el motivo', self.dichos()[-1])
+
+    def test_con_cero_vuelve_a_la_pregunta(self):
+        for camino in (('2',), ('2', 'C')):
+            with self.subTest(camino):
+                comprobante, orden, _f = self.preguntado(celular=f'6101{next(_numero):04d}')
+                for paso in camino:
+                    self.contesta(paso)
+                    self.pasa(seconds=2)
+                self.assertEqual(self.contesta('0'), 'volver')
+                self.assertIn('¿Entró este pago?', self.dichos()[-1])
+                self.assertEqual(self.contesta('1'), 'demasiado_pronto', 'todavía no pudo ver la pregunta otra vez')
+                self.assertSinPago(comprobante, orden)
+                self.pasa(seconds=20)
+                self.assertEqual(self.contesta('1'), 'validado')
+
+    def test_un_dos_atrasado_y_su_motivo_nunca_registran_un_pago(self):
+        """Los mensajes llegan en desorden: lo que contestó como motivo llega antes que su «2»."""
+        for motivo in ('A', 'B', 'C', 'no lo veo en la cuenta'):
+            with self.subTest(motivo):
+                comprobante, orden, _f = self.preguntado(celular=f'6101{next(_numero):04d}')
+                dos = fields.Datetime.now().replace(microsecond=0)
+                self.pasa(seconds=40)
+                self.assertEqual(self.contesta(motivo), 'ayuda')
+                self.assertEqual(self.contesta('2', ts=dos), 'motivo')
+                self.assertSinPago(comprobante, orden)
+                self.pasa(seconds=5)
+                self.contesta('A')
+
+    def test_tres_entro_otro_monto(self):
+        comprobante, orden, _f = self.preguntado()
+        otro, otra_orden, _f2 = self.preguntado(nombre='Beto Otro', celular='61010002')
+        self.assertEqual(self.contesta('3'), 'otro_monto')
+        self.assertSinPago(comprobante, orden)
+        self.assertTrue(comprobante.a_mano)
+        self.assertIn('otro monto', comprobante.wa_freno)
+        self.assertFalse(comprobante.motivo_rechazo)
+        tarea = orden.activity_ids.filtered(lambda a: a.summary == 'Entró otro monto')
+        self.assertEqual(tarea.user_id, self.persona)
+        self.assertEqual(self.viva().comprobante_id, otro, 'la cola sigue')
+        self.assertEqual(self.contesta('3'), 'demasiado_pronto', 'un «3» repetido no aparta el siguiente')
+        self.assertFalse(otro.a_mano)
+        # En Odoo se registra lo que entró.
+        self.valida_caja(comprobante, monto=round(orden.amount_total * 0.6, 2))
+        self.assertEqual(comprobante.estado, 'validado')
+        self.assertSinPago(otro, otra_orden)
 
     def test_cualquier_otra_cosa_no_cambia_nada(self):
         comprobante, orden, _f = self.preguntado()
@@ -184,12 +246,6 @@ class TestPreguntaYRespuesta(PagoWaCase):
     def test_sin_nada_pendiente_un_uno_solo_recibe_ayuda(self):
         self.assertEqual(self.contesta('1'), 'ayuda')
 
-    def test_en_el_motivo_un_dos_repetido_no_es_el_motivo_dos(self):
-        comprobante, _o, _f = self.preguntado()
-        self.contesta('2')
-        self.assertEqual(self.contesta('2', ts=fields.Datetime.now() - timedelta(seconds=1)), 'demasiado_pronto')
-        self.assertEqual(comprobante.estado, 'pendiente')
-
 
 @tagged('post_install', '-at_install')
 class TestQuienPuede(PagoWaCase):
@@ -223,6 +279,29 @@ class TestQuienPuede(PagoWaCase):
         self.fila2.valida_pagos = True
         self.vuelta()
         self.assertEqual(self.viva(self.suplente).comprobante_id.enviado_por, self.jorge)
+
+    def test_la_compra_de_uno_la_valida_otro(self):
+        """Ni por WhatsApp, ni en el Inicio, ni en la bandeja, ni rechazarla."""
+        comprobante, orden, factura = self.preguntado()
+        self.env['dcasa.za.ajustes'].obtener().pagos_inicio_activo = True
+        hijo = self.env['res.partner'].create({'name': 'Validador En Casa', 'parent_id': orden.partner_id.id,
+                                               'type': 'delivery'})
+        self.jorge.sudo().partner_id = hijo
+        como = comprobante.with_user(self.jorge)
+        with self.assertRaisesRegex(AccessError, 'compra tuya'):
+            como.action_validar()
+        with self.assertRaisesRegex(AccessError, 'compra tuya'):
+            como.action_rechazar()
+        with self.assertRaisesRegex(AccessError, 'compra tuya'):
+            como.inicio_si_entro(comprobante.id, factura.amount_residual)
+        with self.assertRaisesRegex(AccessError, 'compra tuya'):
+            como.inicio_otro_monto(comprobante.id)
+        self.assertTrue(como.inicio_pagos()['filas'][0]['su_compra'])
+        self.assertEqual(self.contesta('1'), 'frenada')
+        self.assertSinPago(comprobante, orden)
+        self.assertNotIn(self.jorge, self.Pregunta._candidatos(comprobante))
+        self.valida_caja(comprobante)
+        self.assertEqual(comprobante.estado, 'validado')
 
     def test_ni_por_la_puerta_de_atras(self):
         """El camino del dinero vuelve a mirar: ni quien lo mandó, ni quien no es Caja, ni el sistema con sudo."""
@@ -261,20 +340,28 @@ class TestQuienPuede(PagoWaCase):
 @tagged('post_install', '-at_install')
 class TestDinero(PagoWaCase):
 
-    def test_si_el_monto_cambio_no_registra_y_vuelve_a_preguntar(self):
-        comprobante, orden, factura = self.preguntado()
-        viejo = factura.amount_total
-        self.cobra_caja(factura, monto=round(viejo * 0.6, 2))
+    def test_si_el_monto_cambio_no_registra_ni_vuelve_a_preguntar(self):
+        """Caja registró una parte a mano: lo que falta puede ser otra transferencia o esa misma. Se ve en Odoo."""
+        comprobante, _orden, factura = self.preguntado()
+        esperado = comprobante.monto_esperado
+        self.cobra_caja(factura, monto=round(factura.amount_total * 0.6, 2))
         falta = factura.amount_residual
-        self.assertEqual(self.contesta('1'), 'monto_cambio')
-        self.assertEqual(comprobante.estado, 'pendiente')
-        self.assertEqual(factura.amount_residual, falta, 'no se registró nada')
-        self.assertIn(f'${falta:,.2f}', self.dichos()[-1])
-        self.assertEqual((self.viva().monto, comprobante.monto_esperado), (falta, falta))
-        self.assertEqual(self.contesta('1'), 'demasiado_pronto', 'un «1» repetido no acepta el monto nuevo')
-        self.pasa(seconds=20)
-        self.assertEqual(self.contesta('1'), 'validado')
-        self.assertEqual((comprobante.monto_pagado, factura.amount_residual), (falta, 0.0))
+        self.assertEqual(self.contesta('1'), 'a_mano')
+        self.assertEqual((comprobante.estado, comprobante.a_mano, factura.amount_residual, comprobante.monto_esperado),
+                         ('pendiente', True, falta, esperado))
+        self.assertIn('resuélvelo en Odoo', self.dichos()[-1])
+        for _ in range(2):
+            self.pasa(minutes=5)
+            self.assertEqual(self.contesta('1'), 'ayuda')
+        self.assertFalse(self.viva(), 'no se vuelve a preguntar')
+        self.assertEqual(len(factura._get_reconciled_payments()), 1)
+
+    def test_si_cambio_el_pedido_despues_de_mandarlo_tampoco(self):
+        comprobante, orden, _f = self.preguntado(facturada=False)
+        orden.sudo().order_line[:1].price_unit += 50
+        self.assertEqual(self.contesta('1'), 'a_mano')
+        self.assertIn('cambió de', comprobante.wa_freno)
+        self.assertSinPago(comprobante, orden)
 
     def test_una_regla_lo_frena_y_no_queda_nada_a_medias(self):
         """La factura no se puede publicar: la venta no queda confirmada y nadie recibe un aviso de algo que no fue."""
@@ -548,3 +635,175 @@ class TestDosALaVez(PagoWaCase):
         with patch.object(type(self.Comprobante), '_registrar_el_pago', side_effect=SerializationFailure()), \
                 self.assertRaises(SerializationFailure):
             self.contesta('1')
+
+
+@tagged('post_install', '-at_install')
+class TestUnaTransferenciaUnaVez(PagoWaCase):
+    """Un «1» nunca registra dos veces el mismo dinero: ante la duda, se resuelve en Odoo."""
+
+    def pagos(self, factura):
+        return factura._get_reconciled_payments()
+
+    def hace(self, registros, **cuanto):
+        """``create_date`` lo pone la base con el reloj de verdad: se corre a hace un rato de la prueba."""
+        self.env.flush_all()
+        self.env.cr.execute(f'UPDATE {registros._table} SET create_date = %s WHERE id IN %s',
+                            [fields.Datetime.now() - timedelta(**cuanto), tuple(registros.ids)])
+        registros.invalidate_recordset(['create_date'])
+
+    def en_linea(self, orden, monto, estado='done'):
+        proveedor = self.env['payment.provider'].sudo().with_context(active_test=False).search([], limit=1)
+        metodo = self.env['payment.method'].sudo().with_context(active_test=False).search([], limit=1)
+        return self.env['payment.transaction'].sudo().create({
+            'provider_id': proveedor.id, 'payment_method_id': metodo.id, 'amount': monto,
+            'currency_id': orden.currency_id.id, 'partner_id': orden.partner_id.id,
+            'reference': f'UNA-{next(_numero)}', 'state': estado, 'last_state_change': fields.Datetime.now(),
+            'sale_order_ids': [(6, 0, orden.ids)]})
+
+    def assertNoSePregunta(self, comprobante, orden=None):
+        self.vuelta()
+        self.pasa(seconds=30)
+        self.assertNotEqual(self.viva().comprobante_id, comprobante)
+        self.assertTrue(comprobante.a_mano)
+        self.assertIn('hay que validarlo en Odoo', ' '.join(self.dichos()))
+        self.contesta('1')
+        self.assertEqual(comprobante.estado, 'pendiente')
+
+    def test_caja_registro_el_abono_antes_de_que_saliera_la_pregunta(self):
+        comprobante, _o, factura = self.comprobante()
+        self.cobra_caja(factura, monto=round(factura.amount_total / 2, 2))
+        self.assertNoSePregunta(comprobante)
+        self.assertEqual(len(self.pagos(factura)), 1)
+
+    def test_dos_fotos_del_mismo_abono(self):
+        caso, orden, factura, mensaje = self.preparar()
+        uno = self.a_caja(caso, mensaje, orden, 'yappy')
+        dos = self.a_caja(caso, self.del_cliente_con_comprobante(caso), orden, 'yappy')
+        self.valida_caja(uno, monto=round(factura.amount_total / 2, 2))
+        self.assertNoSePregunta(dos)
+        self.assertEqual(len(self.pagos(factura)), 1)
+
+    def test_otro_comprobante_del_pedido_ya_validado_aunque_el_monto_sea_el_mismo(self):
+        """Se validó, se anuló el pago y la factura volvió a deber lo mismo: el segundo comprobante no lo cobra solo."""
+        caso, orden, factura, mensaje = self.preparar()
+        uno = self.a_caja(caso, mensaje, orden, 'yappy')
+        dos = self.a_caja(caso, self.del_cliente_con_comprobante(caso), orden, 'yappy')
+        self.valida_caja(uno)
+        uno.pago_id.sudo().action_draft()
+        uno.pago_id.sudo().action_cancel()
+        self.assertEqual(factura.amount_residual, dos.monto_esperado)
+        self.assertNoSePregunta(dos)
+
+    def test_una_devolucion_en_medio(self):
+        """Pagó, se le devolvió y la factura debe lo mismo que antes: la foto vieja no vuelve a cobrar."""
+        comprobante, _orden, factura = self.preguntado()
+        pago = self.cobra_caja(factura) or self.pagos(factura)
+        pago = self.pagos(factura) or pago
+        pago.sudo().action_draft()
+        pago.sudo().action_cancel()
+        self.assertEqual(factura.amount_residual, comprobante.monto_esperado)
+        self.assertEqual(self.contesta('1'), 'a_mano')
+        self.assertFalse(self.pagos(factura))
+
+    def test_un_pago_en_linea_de_una_parte(self):
+        comprobante, orden, factura = self.preguntado()
+        self.en_linea(orden, round(orden.amount_total / 2, 2))
+        self.assertEqual(self.contesta('1'), 'a_mano')
+        self.assertEqual(comprobante.estado, 'pendiente')
+        self.assertFalse(self.pagos(factura))
+
+    def test_un_pago_suelto_del_cliente(self):
+        """Caja lo registró sin ligarlo a la factura: la factura sigue debiendo todo."""
+        comprobante, orden, factura = self.preguntado()
+        self.env['account.payment'].sudo().create({
+            'payment_type': 'inbound', 'partner_type': 'customer', 'partner_id': orden.partner_id.id,
+            'amount': factura.amount_total, 'journal_id': self.diario.id}).action_post()
+        self.assertEqual(self.contesta('1'), 'a_mano')
+        self.assertFalse(self.pagos(factura))
+        self.assertEqual(comprobante.estado, 'pendiente')
+
+    def test_la_misma_foto_en_dos_pedidos(self):
+        caso, orden, _f, mensaje = self.preparar()
+        uno = self.a_caja(caso, mensaje, orden, 'yappy')
+        caso2, orden2, _f2, mensaje2 = self.preparar(nombre='Beto Otro', celular='61010002')
+        mensaje2.adjunto_ids.sudo().raw = mensaje.adjunto_ids.sudo().raw
+        dos = self.a_caja(caso2, mensaje2, orden2, 'yappy')
+        self.assertNoSePregunta(uno)
+        self.assertNoSePregunta(dos)
+        with self.assertRaisesRegex(UserError, 'misma transferencia'):
+            uno.with_user(self.jorge)._cobrar_completo(uno.monto_esperado, 'inicio')
+
+    def test_un_abono_viejo_y_el_resto_ahora_si_se_registra(self):
+        """Lo normal: abonó hace días, hoy manda el resto. Eso no es la misma transferencia."""
+        comprobante, _orden, factura = self.comprobante()
+        self.cobra_caja(factura, monto=round(factura.amount_total * 0.6, 2))
+        pago = self.pagos(factura)
+        lineas = factura.line_ids | pago.move_id.line_ids
+        self.hace(pago, days=3)
+        self.hace(lineas.matched_debit_ids | lineas.matched_credit_ids, days=3)
+        comprobante.sudo().monto_esperado = factura.amount_residual   # lo que faltaba al mandarlo
+        self.vuelta()
+        self.pasa(seconds=30)
+        self.assertEqual(self.contesta('1'), 'validado', self.dichos()[-1])
+        self.assertEqual((comprobante.estado, factura.amount_residual, len(self.pagos(factura))), ('validado', 0, 2))
+
+    def test_con_un_pago_en_linea_en_curso(self):
+        comprobante, orden, _f = self.preguntado()
+        self.en_linea(orden, orden.amount_total, 'pending')
+        self.assertEqual(self.contesta('1'), 'frenada')
+        self.assertIn('en línea ahora mismo', self.dichos()[-1])
+        self.assertSinPago(comprobante, orden)
+        otro, otra_orden, _f2 = self.comprobante(nombre='Beto Otro', celular='61010002')
+        pago = self.en_linea(otra_orden, otra_orden.amount_total, 'draft')
+        self.hace(pago, minutes=5)
+        self.vuelta()
+        self.assertFalse(self.viva(), 'mientras paga en línea no se pregunta')
+        self.assertFalse(otro.wa_freno)
+        pago.state = 'cancel'
+        self.vuelta()
+        self.assertEqual(self.viva().comprobante_id, otro)
+
+    def test_pago_en_linea_y_tambien_mando_un_comprobante(self):
+        comprobante, orden, _f = self.preguntado()
+        self.en_linea(orden, orden.amount_total)
+        self.vuelta()
+        self.assertEqual((comprobante.estado, comprobante.a_mano), ('pendiente', True), 'no se cierra callado')
+        self.assertFalse(self.viva())
+        avisos = [t for t in self.dichos() if 'pagado dos veces' in t]
+        self.assertEqual(len(avisos), 1)
+        self.assertIn('devolv', avisos[0])
+        self.assertIn('pagado dos veces', ' '.join(str(n) for n in orden.message_ids.mapped('body')))
+        for _ in range(3):
+            self.pasa(minutes=2)
+            self.vuelta()
+        self.assertEqual(len([t for t in self.dichos() if 'pagado dos veces' in t]), 1, 'se avisa una vez')
+        with self.assertRaises(AccessError):
+            comprobante.with_user(self.persona).action_ya_registrado()
+        comprobante.with_user(self.caja).action_ya_registrado()
+        self.assertEqual((comprobante.estado, comprobante.resuelto_por, comprobante.resuelto_canal),
+                         ('cerrado', self.caja, 'odoo'))
+        self.assertFalse(comprobante.pago_id)
+
+    def test_sin_whatsapp_el_pago_doble_deja_una_tarea(self):
+        self.env['dcasa.za.ajustes'].obtener().write({'pagos_wa_activo': False, 'pagos_inicio_activo': True})
+        comprobante, orden, _f = self.comprobante()
+        with self.assertRaisesRegex(UserError, 'todavía se puede'):
+            comprobante.with_user(self.caja).action_ya_registrado()
+        self.en_linea(orden, orden.amount_total)
+        self.vuelta()
+        self.assertTrue(comprobante.a_mano)
+        self.assertTrue(orden.activity_ids.filtered(lambda a: a.summary == 'Revisar un posible pago doble'))
+        fila = self.env['dcasa.za.comprobante'].with_user(self.caja).inicio_pagos()['filas'][0]
+        self.assertTrue(fila['a_mano'])
+
+    def test_lo_que_se_dejo_para_odoo_no_se_contesta_despues_por_whatsapp(self):
+        for respuestas in (('1',), ('2', 'A'), ('3',)):
+            with self.subTest(respuestas):
+                comprobante, orden, _f = self.preguntado(celular=f'6101{next(_numero):04d}')
+                self.env['dcasa.za.ajustes'].obtener().pagos_inicio_activo = True
+                for respuesta in respuestas[:-1]:
+                    self.contesta(respuesta)
+                    self.pasa(seconds=5)
+                comprobante.with_user(self.caja).inicio_otro_monto(comprobante.id)
+                self.assertEqual(self.contesta(respuestas[-1]), 'a_mano')
+                self.assertSinPago(comprobante, orden)

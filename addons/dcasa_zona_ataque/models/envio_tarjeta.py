@@ -165,6 +165,9 @@ class EnvioTarjeta(models.Model):
         Reglas = self.env['dcasa.envio.reglas'].with_user(usuario).sudo()
         orden = self.orden_id.with_user(usuario).sudo()
         cifras = Reglas._cifras_o_aparte(self.lugar_id)
+        if orden.partner_id.commercial_partner_id != self.partner_id.commercial_partner_id:
+            return {'resultado': self.env._('%s ahora es de otro cliente: no se le sumó el envío ni la dirección.',
+                                            orden.name)}
         freno = Reglas._freno(orden)
         if freno:
             return {'resultado': ' '.join(p for p in (Reglas._texto_del_freno(orden, freno),

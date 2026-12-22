@@ -26,6 +26,29 @@ const BUENOS = [
   "https://www.waze.com/ul?ll=8.8800123%2C-79.7833456&navigate=yes",
   "https://ul.waze.com/ul?ll=8.88,-79.78",
   "maps.app.goo.gl/k3XyZ12abCDeF45g7",
+  "https://maps.app.goo.gl/k3XyZ12abCDeF45g7?g_st=com.google.maps.preview.copy",
+  "https://maps.app.goo.gl/k3XyZ12abCDeF45g7?g_st=awb",
+  "https://maps.app.goo.gl/k3XyZ12abCDeF45g7?g_ep=CAESBzI1LjEuMDAYACDXggMqYyw5NDI0Mjk5MUICUEE%3D&g_st=iw",
+  // Un lugar como lo copia el navegador, con su nombre, sus ids y su fecha.
+  "https://www.google.com/maps/place/Parque+Libertador/@8.8801842,-79.7859203,17z/data=!3m1!4b1!4m6!3m5!1s0x8faca1c5b7a0f0d9:0x6f1f2b9f1b7d3e52!8m2!3d8.8801842!4d-79.7833454!16s%2Fg%2F11c5s8ryz3?entry=ttu&g_ep=EgoyMDI1MDExNS4wIKXMDSoASAFQAw%3D%3D",
+  "https://www.google.com/maps/place/Caf%C3%A9+Dur%C3%A1n+%26+Co./@8.98,-79.52,17z/data=!4m6!3m5!1s0x0:0x6f1f2b9f1b7d3e52!8m2!3d8.98!4d-79.52!16s%2Fm%2F0b1xyz",
+  "https://www.google.com/maps/place/8%C2%B052'48.7%22N+79%C2%B047'03.0%22W/@8.8801842,-79.7859203,17z/data=!3m1!4b1!4m4!3m3!8m2!3d8.8801842!4d-79.7833454?entry=ttu",
+  "https://www.google.com/maps/place/McDonald's/@8.8801842,-79.7859203,17z",
+  "https://www.google.com/maps/dir/Parque+Libertador,+La+Chorrera/Costa+Verde,+La+Chorrera/@8.8901842,-79.8059203,14z/data=!3m1!4b1!4m14!4m13!1m5!1m1!1s0x8faca1c5b7a0f0d9:0x6f1f2b9f1b7d3e52!2m2!1d-79.7833454!2d8.8801842!1m5!1m1!1s0x8faca0b1c2d3e4f5:0x1a2b3c4d5e6f7a8b!2m2!1d-79.8133454!2d8.9001842!3e0?entry=ttu",
+  "https://www.google.com/maps/dir/?api=1&destination=8.8800123%2C-79.7833456&travelmode=driving",
+  "https://www.google.com/maps/dir//8.8801842,-79.7833454/@8.8801842,-79.7859203,17z/data=!4m2!4m1!3e0!8j1765432100",
+  "https://www.google.com/maps/search/?api=1&query=8.8800123%2C-79.7833456",
+  "https://www.google.com/maps/search/?api=1&query=D%27CASA&query_place_id=ChIJN1t_tDeuEmsRUsoyG83frY4",
+  "https://www.google.com/maps/search/8.880012,+-79.783345?entry=tts",
+  "https://www.google.com/maps/@8.8801842,-79.7859203,15z",
+  "https://www.google.com/maps/@8.8801842,-79.7859203,3a,75y,90h,90t/data=!3m7!1e1!3m5!1sAF1QipNx-abcDEFghiJKLmnopQ!2e0!6shttps:%2F%2Fstreetviewpixels-pa.googleapis.com%2Fv1%2Fthumbnail%3Fcb_client%3Dmaps_sv.tactile.gps%26w%3D900%26h%3D600%26pitch%3D0%26panoid%3DAbCdEfGhIjKl%26yaw%3D123.45678!7i16384!8i8192?entry=ttu",
+  "https://maps.google.com/maps?q=8.8800123,-79.7833456&z=17&hl=es",
+  "https://maps.google.com/maps?q=loc:8.8800123,-79.7833456",
+  "https://www.google.com/maps/place/Casa/data=!4m2!3m1!1s0x8faca1c5b7a0f0d9:0x6f1f2b9f1b7d3e52?utm_source=mstt_1&entry=gps",
+  "https://waze.com/ul?q=La%20Chorrera&navigate=yes",
+  "https://www.waze.com/live-map/directions?to=ll.8.8800123%2C-79.7833456",
+  "https://www.waze.com/es-419/live-map/directions?navigate=yes&to=place.ChIJN1t_tDeuEmsRUsoyG83frY4",
+  "https://ul.waze.com/ul?venue_id=183041347.1830544543.3045217&overview=yes&utm_campaign=default&utm_source=waze_website&utm_medium=lm_share_location",
 ];
 
 const MALOS = [
@@ -87,6 +110,57 @@ describe("los enlaces de mapa de una persona", () => {
     const r = revisar("Estamos aquí: https://maps.app.goo.gl/k3XyZ12ab. Haz el Yappy al 6999-8888.");
     expect(r.texto).toBe("Estamos aquí: https://maps.app.goo.gl/k3XyZ12ab.");
     expect(revisar("Mándame tu clave. Es aquí: https://waze.com/ul/hd1u0ztfpu").texto).toBe("Es aquí: https://waze.com/ul/hd1u0ztfpu");
+  });
+
+  it("tampoco en los datos de Google, en una clave, codificada varias veces ni repartida", () => {
+    const datos = "https://www.google.com/maps/place/Casa/data=";
+    for (const enlace of [
+      "https://www.google.com/maps/data=Yappy+al+6999-8888",
+      `${datos}!4m2!2sYappy+al+6999-8888`,
+      `${datos}!4m2!1s69998888`,
+      `${datos}!4m2!7i69998888`,
+      `${datos}!4m2!1s0x69998888:0x1`,
+      `https://www.google.com/maps?ftid=0x69998888:0x1`,
+      "https://www.google.com/maps/place/D'CASA+Yappy+6999-8888",
+      `${datos}!4m2!16s%2Fg%2F1_69998888`,
+      `${datos}!4m2!2s6999!2s8888`,
+      `${datos}!6shttps:%2F%2Fevil.example%2Fpaga`,
+      "https://www.google.com/maps?data=!2sYappy+69998888",
+      "https://www.google.com/maps/embed?pb=!1m2!2sYappy+69998888",
+      "https://www.google.com/maps/search/6999/8888",
+      "https://www.google.com/maps/search/Yappy%2525206999%25252D8888",
+      "https://www.google.com/maps/search/100%/Yappy%206999%252D8888",
+      "https://www.google.com/maps?q=%2536999-8888",
+      "https://www.google.com/maps?q=Parque&g_ep=Yappy-al-6999-8888",
+      "https://www.google.com/maps?q=Parque&69998888=1",
+      "https://maps.app.goo.gl/Yappy-al-6999-8888",
+      "https://maps.app.goo.gl/YappyAl69998888",
+      "https://maps.app.goo.gl/a6-9-9-9-8-8-8-8",
+      "https://goo.gl/maps/Yappy_6999_8888",
+      "https://maps.app.goo.gl/k3XyZ12ab?g_st=6999-8888",
+      "https://waze.com/ul/6999-8888",
+      "https://waze.com/ul?venue_id=69998888.1830544543.3045217",
+      "https://www.waze.com/live-map/directions?to=place.6999-8888",
+    ]) {
+      expect(revisar(`Hola Karen. Paga aquí: ${enlace}`).texto, enlace).not.toMatch(/8888|evil|goo\.gl|google|waze/);
+    }
+  });
+
+  it("de Waze solo valen /ul y /live-map", () => {
+    for (const enlace of ["https://www.waze.com/", "https://www.waze.com/signin?redirect=/x", "https://www.waze.com/forum/paga", "https://www.waze.com/ulises", "https://www.waze.com/x/ul", "https://www.waze.com/ul/../forum"]) {
+      expect(revisar(`Entra: ${enlace}`).texto, enlace).toBe("");
+    }
+  });
+
+  it("ninguna clave corta de verdad se quita por error", () => {
+    const letras = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
+    let semilla = 7;
+    const azar = () => (semilla = (semilla * 48271) % 2147483647) / 2147483647;
+    for (let i = 0; i < 400; i++) {
+      const clave = `a${Array.from({ length: 16 }, () => letras[Math.floor(azar() * letras.length)]).join("")}`;
+      if (/\d{7}/.test(clave)) continue;
+      expect(revisar(`Aquí: https://maps.app.goo.gl/${clave}`).quitado, clave).toEqual([]);
+    }
   });
 
   it("lo dudoso de la misma oración sale completo y se avisa con su enlace", () => {

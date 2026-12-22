@@ -1,5 +1,6 @@
-"""«Pagos por validar» en el Inicio (docs/WHATSAPP_INTERNO.md): los comprobantes que esperan, con las mismas dos
-respuestas de WhatsApp y sin necesitarlo. APAGADO de fábrica. Lo pinta ``dcasa_interfaz``."""
+"""«Pagos por validar» en el Inicio (docs/WHATSAPP_INTERNO.md): los comprobantes que esperan, con las mismas respuestas
+de WhatsApp («Sí entró», «No entró», «Entró otro monto») y sin necesitarlo. APAGADO de fábrica. Lo pinta
+``dcasa_interfaz``."""
 from odoo import api, models
 from odoo.exceptions import AccessError, UserError
 
@@ -21,15 +22,17 @@ class ZaComprobanteInicio(models.Model):
         filas = []
         for comprobante in self.sudo().search(dominio, order='id', limit=MAX_EN_INICIO):
             monto = comprobante._por_cobrar()
+            a_mano = comprobante._por_que_a_mano()
             filas.append({
                 'id': comprobante.id, 'cliente': comprobante.partner_id.display_name,
                 'orden': comprobante.orden_id.name, 'monto': monto,
                 'forma': dict(FORMAS).get(comprobante.forma) or '',
                 'espera': comprobante.espera_texto, 'espera_larga': comprobante.espera_larga,
                 'imagen': any((a.mimetype or '').startswith('image/') for a in comprobante.adjunto_ids),
-                'freno': comprobante.wa_freno or '',
+                'freno': comprobante.wa_freno or a_mano, 'a_mano': bool(a_mano),
                 # Revisión de dinero B2: quien lo mandó no lo valida.
-                'propio': comprobante.enviado_por == self.env.user})
+                'propio': comprobante.enviado_por == self.env.user,
+                'su_compra': comprobante._es_su_compra(self.env.user)})
         return {'cantidad': self.sudo().search_count(dominio), 'filas': filas,
                 'motivos': list(self.env['dcasa.za.pago.pregunta']._motivos().values())}
 
@@ -47,6 +50,8 @@ class ZaComprobanteInicio(models.Model):
         comprobante._exigir_caja()
         comprobante._bloquear()
         comprobante._exigir_pendiente()
+        if comprobante.sudo().a_mano:
+            raise UserError(self.env._('Este pago se resuelve en Odoo: %s', comprobante.sudo().wa_freno or ''))
         return comprobante
 
     @api.model
@@ -62,11 +67,20 @@ class ZaComprobanteInicio(models.Model):
             raise UserError(self.env._('Falta el monto.'))
         if comprobante._ya_pagado():
             raise UserError(self.env._('Ese pedido ya se pagó por otro lado: no hay nada que registrar.'))
+        porque = comprobante._por_que_a_mano()
+        if porque:
+            raise UserError(self.env._('No se registró nada: %s Resuélvelo en Odoo.', porque))
         ahora = comprobante._por_cobrar()
         if comprobante.currency_id.compare_amounts(ahora, monto) != 0:
             raise UserError(self.env._('El monto cambió: ahora son %s. Revisa el comprobante y contesta otra vez.',
                                        dinero(ahora)))
         comprobante._cobrar_completo(ahora, 'inicio')
+        return self._para_inicio()
+
+    @api.model
+    def inicio_otro_monto(self, comprobante_id):
+        """«Entró otro monto»: no registra ni rechaza; queda para resolver en Odoo y se le avisa a quien lo mandó."""
+        self._del_inicio(comprobante_id)._entro_otro_monto('inicio')
         return self._para_inicio()
 
     @api.model

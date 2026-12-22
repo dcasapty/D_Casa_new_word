@@ -12,7 +12,7 @@
 // Eso es de Odoo (docs/JUAN.md → «Quién sabe qué»).
 
 import type { ModelMessage } from "ai";
-import { atiendeEntrante, canalActivo, CONFIG_POR_DEFECTO, dentroDeHorario, diaDelNegocio, mesDelNegocio, porQueNoContesta, vedadoPorSoloInterno, type Config } from "../config";
+import { atiendeEntrante, canalActivo, CONFIG_POR_DEFECTO, dentroDeHorario, diaDelNegocio, mesDelNegocio, porQueNoContesta, qrSinConfigurar, vedadoPorSoloInterno, type Config } from "../config";
 import type { AdaptadorCanal, CanalId, CitaEntrante, ComentarioEntrante, Entrante, MedioSaliente, Saliente } from "../canales/tipos";
 import { VIDA_DE_UN_COMENTARIO_MS } from "../canales/metaComentarios";
 import { EnvioParcialError, EnvioRechazadoError, enlaceDeMedio, partirPorLargo, sinNegritas } from "../canales/tipos";
@@ -2026,6 +2026,13 @@ export class MotorConversacion {
     const epoca0 = this.epoca();
     const cfg = await this.deps.config();
     const ahora = this.deps.ahora();
+    if (qrSinConfigurar(cfg, this.canalId())) {
+      // El mensaje sigue pendiente (y ya va para Odoo por la cola): se contesta cuando se sepa si el QR es «Solo interno».
+      this.mensajes.marcarPendientes(ids, true);
+      this.kv.poner("t_rafaga", ahora + RESCATE_MS);
+      this.log("warn", "sin la configuración de Odoo no se contesta por el QR; se mira otra vez en 2 minutos");
+      return;
+    }
     await this.actualizarFotoDePerfil(cfg);
 
     if (!cfg.bot_activo_global || !canalActivo(cfg, this.canalId()) || vedadoPorSoloInterno(cfg, this.canalId(), this.idExterno())) {

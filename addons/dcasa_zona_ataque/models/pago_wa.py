@@ -1,17 +1,20 @@
 """Validar pagos por WhatsApp (docs/WHATSAPP_INTERNO.md, decisión de la dueña del 2026-12-22). APAGADO de fábrica.
 
 Cuando un comprobante se manda a Caja, a quien «Valida pagos» en el WhatsApp interno le llega con su imagen y contesta
-«1» (entró) o «2» (no entró). Lo que hace que un «1» nunca sea de otro cliente:
+«1» (entró), «2» (no entró) o «3» (entró otro monto). Lo que hace que un «1» nunca sea de otro cliente:
 
 * una persona tiene UNA pregunta abierta (índice único). La siguiente sale después de su respuesta;
 * si una pregunta se cierra SIN que conteste (se pagó por otro lado, pasó al suplente) y ya le había llegado, no recibe
   otra hasta que escriba algo (``por_consumir``). Su «1» atrasado se gasta ahí, no en el cliente siguiente. Hace falta
   porque un teléfono sin señal entrega tarde lo que se escribió antes, con hora de ahora;
 * una respuesta que llegó antes de la pregunta, o en sus primeros segundos, no vale (dos «1» seguidos);
+* el porqué de un «2» se contesta con letras (A, B, C): los mensajes pueden llegar en desorden y el «1» de un motivo se
+  leería como «sí entró». Hasta que llegue la letra no se rechaza nada, y «0» vuelve a la pregunta;
 * cada mensaje de WhatsApp se atiende una sola vez, y la pregunta y el comprobante se bloquean y se vuelven a mirar.
 
-Solo vale un texto que sea exactamente 1 o 2, escrito desde el número de esa persona, que todavía puede cobrar y que no
-es quien mandó el comprobante. Un reenvío, una foto, una nota de voz o un grupo no validan nada.
+Solo vale un texto que sea exactamente 1, 2 o 3, escrito desde el número de esa persona, que todavía puede cobrar, que
+no es quien mandó el comprobante y que no es el cliente de ese pedido. Un reenvío, una foto, una nota de
+voz o un grupo no validan nada.
 
 El reparto, los recordatorios y el suplente corren en un cron de un minuto, en el horario laboral de Ajustes de Juan.
 """
@@ -35,7 +38,8 @@ ESPERA = timedelta(minutes=30)
 DEMASIADO_PRONTO = timedelta(seconds=5)
 RESULTADOS = [
     ('validado', 'Entró'), ('rechazado', 'No entró'), ('frenada', 'Una regla lo frenó'),
-    ('monto_cambio', 'Cambió el monto'), ('resuelto_aparte', 'Se resolvió en Odoo'), ('pasada', 'Pasó al suplente'),
+    ('a_mano', 'Se resuelve en Odoo'), ('otro_monto', 'Entró otro monto'),
+    ('resuelto_aparte', 'Se resolvió en Odoo'), ('pasada', 'Pasó al suplente'),
     ('no_salio', 'No le llegó'), ('sin_permiso', 'Ya no valida pagos'), ('apagado', 'Se apagó'),
 ]
 # Con estos, a esa persona no se le vuelve a preguntar por el mismo comprobante.
@@ -59,7 +63,8 @@ class ZaPagoPregunta(models.Model):
     usuario_id = fields.Many2one('res.users', 'A quién', required=True, readonly=True, index=True, ondelete='restrict')
     currency_id = fields.Many2one(related='comprobante_id.currency_id')
     monto = fields.Monetary('Monto que se le dijo', readonly=True)
-    estado = fields.Selection([('abierta', 'Espera 1 o 2'), ('motivo', 'Espera el motivo'), ('cerrada', 'Cerrada')],
+    estado = fields.Selection([('abierta', 'Espera 1, 2 o 3'), ('motivo', 'Espera el motivo'),
+                               ('escribe', 'Espera que escriba el motivo'), ('cerrada', 'Cerrada')],
                               required=True, default='abierta', readonly=True)
     resultado = fields.Selection(RESULTADOS, readonly=True)
     mensaje_id = fields.Many2one('dcasa.wa.interno.mensaje', readonly=True, ondelete='restrict')
@@ -90,19 +95,26 @@ class ZaPagoPregunta(models.Model):
         comprobante = comprobante.sudo()
         return self.env._(
             '💵 ¿Entró este pago?\nCliente: %(cliente)s\nPedido: %(orden)s\nMonto: %(monto)s\nCómo pagó: %(forma)s\n\n'
-            'Responde 1 si entró o 2 si no entró.\nSi entró otro monto, resuélvelo en Odoo.',
+            'Responde 1 si entró, 2 si no entró o 3 si entró otro monto.',
             cliente=comprobante.partner_id.display_name, orden=comprobante.orden_id.name, monto=dinero(monto),
             forma=dict(FORMAS).get(comprobante.forma) or self.env._('no lo dijo'))
 
     @api.model
     def _texto_motivo(self):
-        return self.env._('¿Por qué no entró? Responde 1 si no aparece en Yappy, 2 si el monto es otro, 3 si la foto '
-                          'no se lee, o escríbelo.')
+        return self.env._('¿Por qué no entró? Responde con la letra:\nA no aparece en Yappy\nB la foto no se lee\n'
+                          'C otro motivo\n\n0 para volver a la pregunta.')
+
+    @api.model
+    def _texto_escribe(self):
+        return self.env._('Escribe el motivo, o 0 para volver a la pregunta.')
+
+    def _que_se_le_pregunto(self):
+        """Lo que hay que recordarle mientras dice por qué no entró."""
+        return self._texto_escribe() if self.estado == 'escribe' else self._texto_motivo()
 
     @api.model
     def _motivos(self):
-        return {'1': self.env._('No aparece en Yappy'), '2': self.env._('El monto es otro'),
-                '3': self.env._('La foto no se lee')}
+        return {'A': self.env._('No aparece en Yappy'), 'B': self.env._('La foto no se lee')}
 
     @api.model
     def _decir(self, usuario, texto, clase='aviso', adjuntos=None):
@@ -117,11 +129,8 @@ class ZaPagoPregunta(models.Model):
         """Le pregunta a ``usuario`` por el monto que falta AHORA. Vacío si ya no hay nada que preguntar."""
         comprobante = comprobante.sudo()
         monto = comprobante._por_cobrar()
-        moneda = comprobante.currency_id
-        if moneda.compare_amounts(monto, 0) <= 0:
+        if comprobante.currency_id.compare_amounts(monto, 0) <= 0:
             return self.browse()
-        if moneda.compare_amounts(monto, comprobante.monto_esperado) != 0:
-            comprobante.write({'monto_esperado': monto})
         mensaje = self._decir(usuario, self._texto(comprobante, monto), adjuntos=comprobante.adjunto_ids)
         if not mensaje:
             return self.browse()
@@ -177,10 +186,11 @@ class ZaPagoPregunta(models.Model):
             return 'consumida'
         texto = (datos.get('texto') or '').strip()
         es_texto = datos.get('tipo') == 'texto' and not datos.get('reenviado')
-        ultimo = viva.motivo_mensaje_id if viva.estado == 'motivo' else viva.mensaje_id
-        margen = timedelta(0) if viva.estado == 'motivo' else DEMASIADO_PRONTO
+        en_el_motivo = viva.estado != 'abierta'
+        ultimo = viva.motivo_mensaje_id if en_el_motivo else viva.mensaje_id
+        margen = timedelta(0) if en_el_motivo else DEMASIADO_PRONTO
         if not ultimo.enviado_en or datos['ts'] < ultimo.enviado_en + margen:
-            fila._ayudar(self._texto_motivo() if viva.estado == 'motivo' else self.env._(
+            fila._ayudar(viva._que_se_le_pregunto() if en_el_motivo else self.env._(
                 'Por seguridad no tomé esa respuesta: llegó antes de que vieras el pago de %s. Míralo y contesta otra '
                 'vez.', self._de_quien(viva.comprobante_id)))
             return 'demasiado_pronto'
@@ -189,14 +199,17 @@ class ZaPagoPregunta(models.Model):
             self.env['dcasa.za.comprobante']._despertar_pagos()
             fila._responder(self.env._('No registré nada: tu usuario ya no puede validar pagos.'))
             return 'sin_permiso'
-        if viva.estado == 'motivo':
+        if en_el_motivo:
             return viva._con_el_motivo(fila, mensaje, texto if es_texto else '')
         if es_texto and texto == '1':
             return viva._si_entro(fila, mensaje)
         if es_texto and texto == '2':
             return viva._no_entro(fila)
+        if es_texto and texto == '3':
+            return viva._entro_otro_monto(fila, mensaje)
         fila._ayudar(self.env._(
-            'No cambié nada. ¿Entró el pago de %(quien)s por %(monto)s? Responde solo 1 si entró o 2 si no entró.',
+            'No cambié nada. ¿Entró el pago de %(quien)s por %(monto)s? Responde solo 1 si entró, 2 si no entró o 3 si '
+            'entró otro monto.',
             quien=self._de_quien(viva.comprobante_id), monto=dinero(viva.monto)))
         return 'ayuda'
 
@@ -204,11 +217,14 @@ class ZaPagoPregunta(models.Model):
         """Bloquea el comprobante y mira si todavía espera; si no, cierra la pregunta y se lo dice."""
         comprobante = self.comprobante_id
         comprobante._bloquear()
-        if comprobante.estado == 'pendiente' and not comprobante._ya_pagado():
+        a_mano = comprobante.estado == 'pendiente' and comprobante.a_mano
+        if comprobante.estado == 'pendiente' and not a_mano and not comprobante._ya_pagado():
             return True
-        self._cerrar('resuelto_aparte', mensaje)
-        fila._responder(self.env._('No registré nada: el pago de %s ya se resolvió por otro lado.',
-                                   self._de_quien(comprobante)))
+        self._cerrar('a_mano' if a_mano else 'resuelto_aparte', mensaje)
+        fila._responder(self.env._('No hice nada: el pago de %(quien)s se resuelve en Odoo (%(porque)s)',
+                                   quien=self._de_quien(comprobante), porque=comprobante.wa_freno or '')
+                        if a_mano else self.env._('No registré nada: el pago de %s ya se resolvió por otro lado.',
+                                                  self._de_quien(comprobante)))
         self.env['dcasa.za.comprobante']._despertar_pagos()
         return False
 
@@ -221,17 +237,12 @@ class ZaPagoPregunta(models.Model):
     def _si_entro(self, fila, mensaje):
         self.ensure_one()
         if not self._sigue_pendiente(fila, mensaje):
-            return 'resuelto_aparte'
+            return self.resultado
         comprobante, usuario = self.comprobante_id, fila.usuario_id
-        ahora = comprobante._por_cobrar()
-        if comprobante.currency_id.compare_amounts(ahora, self.monto) != 0:
-            antes = self.monto
-            self._cerrar('monto_cambio', mensaje)
-            fila._responder(self.env._(
-                'No registré nada: el monto de %(quien)s cambió de %(antes)s a %(ahora)s. Te lo mando otra vez.',
-                quien=self._de_quien(comprobante), antes=dinero(antes), ahora=dinero(ahora)))
-            self._preguntar(comprobante, usuario)
-            return 'monto_cambio'
+        porque = comprobante._por_que_a_mano()
+        if porque:
+            comprobante._dejar_a_mano(porque)
+            return self._frenada(fila, mensaje, porque, 'a_mano')
         try:
             self._como_la_persona(usuario)._cobrar_completo(self.monto, 'whatsapp')
         except CHOQUES:
@@ -247,11 +258,27 @@ class ZaPagoPregunta(models.Model):
             monto=dinero(self.monto), orden=comprobante.orden_id.name, cliente=comprobante.partner_id.display_name))
         return 'validado'
 
-    def _frenada(self, fila, mensaje, porque):
+    def _entro_otro_monto(self, fila, mensaje):
+        self.ensure_one()
+        if not self._sigue_pendiente(fila, mensaje):
+            return self.resultado
+        comprobante = self.comprobante_id
+        try:
+            self._como_la_persona(fila.usuario_id)._entro_otro_monto('whatsapp')
+        except UserError as error:
+            return self._frenada(fila, mensaje, str(error))
+        self._cerrar('otro_monto', mensaje)
+        fila._responder(self.env._(
+            'Listo: no registré nada. El pago de %(quien)s queda para resolver en Odoo con «Validar», donde se pone lo '
+            'que entró. Ya le avisé a %(persona)s.', quien=self._de_quien(comprobante),
+            persona=comprobante.enviado_por.name or self.env._('la Zona')))
+        return 'otro_monto'
+
+    def _frenada(self, fila, mensaje, porque, resultado='frenada'):
         """Una regla de siempre no lo dejó: no quedó nada, sigue por validar y se resuelve en Odoo."""
         comprobante = self.comprobante_id
         porque = ' '.join(porque.split())[:MAX_MOTIVO]
-        self._cerrar('frenada', mensaje)
+        self._cerrar(resultado, mensaje)
         comprobante.write({'wa_freno': porque})
         comprobante.orden_id.message_post(body=self.env._(
             '%(quien)s contestó por WhatsApp que el pago entró, pero no se registró: %(porque)s',
@@ -260,7 +287,7 @@ class ZaPagoPregunta(models.Model):
             '⚠️ No registré el pago de %(quien)s: %(porque)s\nSigue por validar: resuélvelo en Odoo.',
             quien=self._de_quien(comprobante), porque=porque))
         self.env['dcasa.za.comprobante']._despertar_pagos()
-        return 'frenada'
+        return resultado
 
     def _no_entro(self, fila):
         self.ensure_one()
@@ -269,14 +296,33 @@ class ZaPagoPregunta(models.Model):
                     'motivo_mensaje_id': fila._responder(self._texto_motivo()).id})
         return 'motivo'
 
-    def _con_el_motivo(self, fila, mensaje, texto):
+    def _volver_a_preguntar(self, fila):
+        """«0»: no se rechaza. La pregunta sale otra vez y lo que cuenta es lo que conteste después de verla."""
         self.ensure_one()
-        motivo = self._motivos().get(texto, texto)
-        if len(motivo) < 3:
-            fila._ayudar(self._texto_motivo())
+        (self.motivo_mensaje_id | self.recordatorio_id)._cancelar()
+        self.write({'estado': 'abierta', 'recordatorio_id': False, 'motivo_mensaje_id': False,
+                    'mensaje_id': fila._responder(self._texto(self.comprobante_id, self.monto)).id})
+        return 'volver'
+
+    def _con_el_motivo(self, fila, mensaje, texto):
+        """La letra del motivo o, después de la C, lo que escriba. Mientras no sea eso, no se rechaza nada."""
+        self.ensure_one()
+        if texto == '0':
+            return self._volver_a_preguntar(fila)
+        if self.estado == 'escribe':
+            motivo = texto if len(texto) >= 3 and any(c.isalpha() for c in texto) else ''
+        elif texto.upper() == 'C':
+            self.recordatorio_id._cancelar()
+            self.write({'estado': 'escribe', 'recordatorio_id': False,
+                        'motivo_mensaje_id': fila._responder(self._texto_escribe()).id})
+            return 'motivo'
+        else:
+            motivo = self._motivos().get(texto.upper(), '')
+        if not motivo:
+            fila._ayudar(self._que_se_le_pregunto())
             return 'ayuda'
         if not self._sigue_pendiente(fila, mensaje):
-            return 'resuelto_aparte'
+            return self.resultado
         comprobante = self.comprobante_id
         como = self._como_la_persona(fila.usuario_id)
         try:
@@ -308,6 +354,8 @@ class ZaPagoPregunta(models.Model):
             pasos.append(self._revisar_las_abiertas)
             if H.dentro_de_horario(fields.Datetime.now(), ajustes.horario()):
                 pasos += [self._recordar_y_pasar, self._repartir]
+        else:
+            pasos.append(self.env['dcasa.za.comprobante']._apartar_los_de_a_mano)
         for paso in pasos:
             try:
                 paso()
@@ -325,12 +373,12 @@ class ZaPagoPregunta(models.Model):
     @api.model
     def _candidatos(self, comprobante):
         """Quién puede validar ESTE comprobante, en orden: del directorio, con permiso, que no lo haya mandado y al que
-        no se le haya preguntado ya."""
+        no se le haya preguntado ya, ni sea su propia compra."""
         ya = self.sudo().search([('comprobante_id', '=', comprobante.id),
                                  ('resultado', 'in', YA_LE_TOCO)]).usuario_id
         filas = self.env['dcasa.wa.interno'].sudo().search([('valida_pagos', '=', True)])
         return [f.usuario_id for f in filas if f._vigente() and f.usuario_id not in ya | comprobante.enviado_por
-                and comprobante._puede_validar(f.usuario_id)]
+                and comprobante._puede_validar(f.usuario_id) and not comprobante._es_su_compra(f.usuario_id)]
 
     @api.model
     def _revisar_las_abiertas(self):
@@ -338,9 +386,14 @@ class ZaPagoPregunta(models.Model):
         for pregunta in self._vivas():
             comprobante, usuario = pregunta.comprobante_id, pregunta.usuario_id
             fila = self.env['dcasa.wa.interno']._de_usuario(usuario)
-            if comprobante.estado != 'pendiente':
-                pregunta._cerrar('resuelto_aparte')
-                if pregunta.por_consumir:
+            if comprobante.estado != 'pendiente' or comprobante.a_mano:
+                a_mano = comprobante.estado == 'pendiente'
+                pregunta._cerrar('a_mano' if a_mano else 'resuelto_aparte')
+                if a_mano and pregunta.por_consumir:
+                    self._decir(usuario, self.env._(
+                        'El pago de %s se resuelve en Odoo. No contestes por ese. Escríbeme OK y te mando el siguiente '
+                        'cuando haya.', self._de_quien(comprobante)))
+                elif pregunta.por_consumir:
                     self._decir(usuario, self.env._(
                         'El pago de %(quien)s ya se resolvió por otro lado (%(como)s). No contestes por ese. Escríbeme '
                         'OK y te mando el siguiente cuando haya.', quien=self._de_quien(comprobante),
@@ -356,13 +409,14 @@ class ZaPagoPregunta(models.Model):
         ahora = fields.Datetime.now()
         for pregunta in self._vivas():
             comprobante, usuario = pregunta.comprobante_id, pregunta.usuario_id
-            ultimo = pregunta.motivo_mensaje_id if pregunta.estado == 'motivo' else pregunta.mensaje_id
+            ultimo = pregunta.motivo_mensaje_id if pregunta.estado != 'abierta' else pregunta.mensaje_id
             recordado = pregunta.recordatorio_id
             if not recordado:
                 if ultimo.enviado_en and ahora - ultimo.enviado_en >= ESPERA:
-                    pregunta.recordatorio_id = self._decir(usuario, self._texto_motivo()
-                                                           if pregunta.estado == 'motivo' else self.env._(
-                        '⏰ Todavía espera el pago de %(quien)s por %(monto)s. Responde 1 si entró o 2 si no entró.',
+                    pregunta.recordatorio_id = self._decir(usuario, pregunta._que_se_le_pregunto()
+                                                           if pregunta.estado != 'abierta' else self.env._(
+                        '⏰ Todavía espera el pago de %(quien)s por %(monto)s. Responde 1 si entró, 2 si no entró o 3 '
+                        'si entró otro monto.',
                         quien=self._de_quien(comprobante), monto=dinero(pregunta.monto)))
                 continue
             if not recordado.enviado_en or ahora - recordado.enviado_en < ESPERA:
@@ -384,11 +438,17 @@ class ZaPagoPregunta(models.Model):
         preguntados = ocupados.comprobante_id
         for comprobante in self.env['dcasa.za.comprobante'].sudo().search(
                 [('estado', '=', 'pendiente'), ('wa_freno', '=', False)], order='id'):
-            if comprobante in preguntados:
+            if comprobante in preguntados or comprobante._pago_en_linea_en_curso():
                 continue
             personas = self._candidatos(comprobante)
+            a_mano = comprobante._por_que_a_mano()
+            if personas and a_mano:
+                self._a_mano(comprobante, personas[0], a_mano)
+                comprobante._dejar_a_mano(a_mano)
+                continue
             if personas and not comprobante._diario_para_cobrar():
-                self._a_mano(comprobante, personas[0])
+                self._a_mano(comprobante, personas[0], self.env._(
+                    'no dice cómo pagó o falta escoger su cuenta en Ajustes de la Zona.'))
                 continue
             for usuario in personas:
                 if usuario in frenados.usuario_id:
@@ -407,9 +467,9 @@ class ZaPagoPregunta(models.Model):
             self._decir(pregunta.usuario_id, self.env._('Hay un pago por validar. Escríbeme OK y te lo mando.'))
 
     @api.model
-    def _a_mano(self, comprobante, usuario):
-        """No se sabe en qué cuenta entró: un «1» no se podría registrar, así que ni se pregunta."""
-        porque = self.env._('no dice cómo pagó o falta escoger su cuenta en Ajustes de la Zona.')
+    def _a_mano(self, comprobante, usuario, porque):
+        """Un «1» no se podría registrar (no se sabe en qué cuenta entró, o puede ser un pago que ya está): ni se
+        pregunta."""
         comprobante.write({'wa_freno': porque})
         self._decir(usuario, self.env._('💵 El pago de %(quien)s hay que validarlo en Odoo: %(porque)s',
                                         quien=self._de_quien(comprobante), porque=porque))

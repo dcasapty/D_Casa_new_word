@@ -386,9 +386,11 @@ class ZaCasoCierre(models.Model):
         """Le dice al cliente cómo pagar (``como``: web · tarjeta · yappy · abono), por el QR. Si va a una zona sin
         tarifa no sale nada: ``confirmar`` trae el aviso y se vuelve a llamar con ``confirmado=True``."""
         usuario = self._za_quien(escribe=True)
-        if confirmado is not True and como in FORMAS_DE_PAGO:
+        if como in FORMAS_DE_PAGO:
             orden = self._za_orden_del_caso(self._za_caso_para(caso_id), orden_id, estados=ESTADOS_PARA_COBRAR)
-            sin_tarifa = self.env['dcasa.enlace.pago']._aviso_sin_tarifa(orden)
+            if confirmado is True:
+                self.env['dcasa.envio.reglas']._confirmar_aparte(orden, usuario)
+            sin_tarifa = '' if confirmado is True else self.env['dcasa.enlace.pago']._aviso_sin_tarifa(orden)
             if sin_tarifa:
                 return {'enviado': False, 'ya_estaba': False, 'confirmar': sin_tarifa}
         return self._za_enviar_pago(caso_id, orden_id, como, usuario)
@@ -409,6 +411,9 @@ class ZaCasoCierre(models.Model):
         if orden._dcasa_uno_express_por_confirmar():
             raise UserError(self.env._('%s va por Uno Express y todavía no tiene precio: pónselo en «🚚 ¿Cómo se '
                                        'entrega?» antes de decirle al cliente cómo pagar.', orden.name))
+        if orden._dcasa_aparte_por_confirmar():
+            raise UserError(self.env._('%s Una persona tiene que confirmarlo antes: no se mandó nada.',
+                                       self.env['dcasa.enlace.pago']._aviso_sin_tarifa(orden)))
         cuerpo, esencial = self._za_texto_de_pago(orden, como)
 
         def armar_texto(caso_, sigue):
@@ -416,6 +421,8 @@ class ZaCasoCierre(models.Model):
 
         self._za_marcar_venta(caso, orden)
         resultado = self._za_mandar(caso_id, armar_texto, usuario, None, brian_accion, esencial)
+        if como != 'abono':
+            self.env['dcasa.envio.reglas']._tiene_el_enlace(orden)
         if not resultado['ya_estaba']:
             caso = self._za_como(self._za_caso_para(caso_id), usuario, brian_accion)
             caso.env['dcasa.za.evento']._anotar(

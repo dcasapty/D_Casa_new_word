@@ -53,6 +53,8 @@ class ZaComprobanteValidar(models.TransientModel):
                 'aviso': '' if factura else self.env._(
                     'Este pedido todavía no tiene una factura publicada: primero hay que confirmar la venta y '
                     'facturarla (Ventas); después se valida el comprobante.')})
+            if factura and comprobante.sudo().a_mano:
+                valores['aviso'] = self.env._('Revisa antes de registrar: %s', comprobante.sudo().wa_freno or '')
         return valores
 
     def action_confirmar(self):

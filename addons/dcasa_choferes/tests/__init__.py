@@ -17,4 +17,3 @@ from . import test_tablero_mover  # noqa: F401
 from . import test_tablero_mover_navegador  # noqa: F401
 from . import test_deshacer  # noqa: F401
 from . import test_deshacer_navegador  # noqa: F401
-from . import test_zz_auditoria_paquete

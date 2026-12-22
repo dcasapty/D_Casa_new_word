@@ -46,9 +46,13 @@ Al mandar un comprobante a Caja le llega la foto con el cliente, el pedido, el m
 - **1, entró:** registra el monto completo con «Pagar» de siempre, a nombre de esa persona. Si el pedido no tiene factura,
   antes confirma la venta, crea la factura y la publica, todo junto. Si una regla lo frena (la entrega sin decidir,
   mercancía apartada, un dato del cliente), no queda nada a medias: le dice por qué y sigue por validar en Odoo.
-- **2, no entró:** pregunta por qué, lo rechaza y le avisa a quien lo mandó (Telegram o una tarea en el pedido).
+- **2, no entró:** pregunta por qué. **A** no aparece en Yappy, **B** la foto no se lee, **C** otro motivo (y lo escribe).
+  Hasta que llega la letra no se rechaza nada, y **0** vuelve a la pregunta. Al rechazar le avisa a quien lo mandó
+  (Telegram o una tarea en el pedido).
+- **3, entró otro monto:** no registra ni rechaza nada. Queda para resolver en Odoo con «Validar», donde se pone lo que
+  entró; se le avisa a quien lo mandó y sigue el siguiente. En el Inicio es el botón «Entró otro monto».
 - **Otra cosa** (un audio, una foto, «sí», «1.»): no cambia nada y recuerda qué contestar.
-- **Entró otro monto:** se resuelve en Odoo con «Validar». Deshacer un pago, también en Odoo.
+- Deshacer un pago se hace en Odoo.
 
 Por qué un «1» nunca es de otro cliente:
 
@@ -56,13 +60,33 @@ Por qué un «1» nunca es de otro cliente:
 - Una respuesta que llega antes de la pregunta, o en sus primeros 5 segundos, no vale.
 - Si una pregunta se cierra sin su respuesta (se pagó por otro lado o pasó al suplente), no recibe otra hasta que escriba
   algo; por eso el mensaje dice «Escríbeme OK». Un teléfono sin señal puede entregar tarde un «1» viejo.
-- Si el monto cambió, no registra: manda el nuevo y pregunta otra vez.
+- El motivo va con letras: los mensajes pueden llegar en desorden, y un «1» de motivo se leería como «sí entró».
 - El mismo mensaje entregado dos veces cuenta una vez, y el comprobante se bloquea mientras se registra.
+
+### Una transferencia nunca se registra dos veces
+
+Un toque no sabe si lo que falta es otra transferencia o la misma que alguien ya registró. Por eso no pregunta ni registra,
+en WhatsApp ni en el Inicio, y el comprobante queda «se resuelve en Odoo» con el motivo (`_por_que_a_mano`) si:
+
+- El pedido tuvo **otro pago o una devolución** desde dos horas antes de la foto: en línea (aunque sea una parte), en Caja,
+  suelto del cliente, anulado, o una nota de crédito.
+- **Otro comprobante** del pedido ya se validó, uno del mismo cliente se validó por el mismo monto, o es **la misma foto** en
+  otro pedido.
+- **Lo que falta por cobrar cambió** desde que se mandó.
+- El pedido se pagó **en línea** y también hay un comprobante por validar. No se cierra callado: se les avisa una vez a
+  quienes validan que el cliente puede haber pagado dos veces y quizás haya que devolverle.
+
+Mientras el cliente está pagando en línea no se pregunta, y un «1» que llegue en ese momento no registra.
+
+Caja lo abre y toca **«Validar»** (si es otro dinero) o **«Ya está registrado: cerrarlo»** (si era el mismo, o ya se devolvió).
+Un abono de hace días y el resto hoy sí se registra con un toque.
+
+Nadie valida ni rechaza el comprobante de **su propia compra**, por ningún camino, tampoco en la bandeja.
 
 **Tiempos:** a los 30 minutos sin respuesta, un recordatorio; 30 minutos después, al suplente. Si no hay suplente, sigue
 esperando y está en el Inicio. Los avisos salen solo en el horario de Ajustes de Juan. Con el QR caído esperan hasta un día.
 
-**Si el pedido se paga por otro lado,** el comprobante queda «Ya pagado» solo y la pregunta se cancela.
+**Si el pedido se paga completo en Caja,** el comprobante queda «Ya pagado» solo y la pregunta se cancela.
 
 ## «Solo interno»
 
@@ -76,6 +100,10 @@ suyo en `emitir` (`juan/src/motor/conversacion.ts`), su única salida. Caminos c
 - **Herramientas del MCP y Brian:** `escribir_al_cliente`, `responder_conversacion`, `enviar_…_por_qr` y las de ubicación.
 - **Solos:** programados, la fila del ritmo, reintentos, seguimientos de Juan, la ubicación y «hoy te llega».
 - **Juan:** respuestas, el pase a una persona, el tope del día y los seguimientos.
+
+**Sin configuración.** Si el Worker acaba de arrancar y Odoo no contesta, Juan no sabe si el QR es solo interno ni quién es
+trabajador: no le escribe a nadie por el QR. El puente guarda el mensaje y lo entrega otra vez, y lo que Juan ya tenía lo mira
+de nuevo cada 2 minutos.
 
 Lo que alguien escribe a mano desde el teléfono del QR no pasa por el sistema y no se puede frenar.
 

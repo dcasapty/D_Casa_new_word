@@ -2,6 +2,7 @@
 siempre) o los rechaza con su motivo, el agente solo deja su propuesta y el adjunto sensible nunca llega a un agente."""
 import base64
 import io
+import itertools
 import json
 
 from freezegun import freeze_time
@@ -19,9 +20,13 @@ SALUDO = "Buenos días, soy Hillary de D'CASA. ¿Pudiste ver la cama?"
 TEXTO_PRIVADO = 'Mi cédula es 8-123-4567, ya pagué por Yappy'
 
 
+_foto = itertools.count()
+
+
 def jpeg_de_prueba():
+    """Una foto distinta cada vez: la misma foto en dos comprobantes significa otra cosa (``pago_cobro.py``)."""
     imagen = io.BytesIO()
-    Image.new('RGB', (50, 40), (10, 120, 200)).save(imagen, 'JPEG')
+    Image.new('RGB', (50, 40 + next(_foto)), (10, 120, 200)).save(imagen, 'JPEG')
     return imagen.getvalue()
 
 

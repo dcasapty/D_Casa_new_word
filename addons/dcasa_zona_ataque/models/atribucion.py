@@ -43,7 +43,7 @@ from odoo.exceptions import UserError
 
 from . import atribucion_reglas as AR
 from . import reglas as R
-from .ajustes import GRUPO_AGENTE, GRUPO_PERSONA
+from .ajustes import GRUPO_AGENTE, GRUPO_PERSONA, es_persona
 
 _logger = logging.getLogger(__name__)
 
@@ -578,8 +578,11 @@ class ZaAtribucion(models.Model):
             caso, via = self.env['dcasa.za.caso'].sudo().browse(elegido[0]), elegido[1]
             _caso_id, _via, _pase, datos, usuario = next(c for c in validos if c[0] == caso.id)
             motivo, persona = 'mensaje', self._persona_de(caso, usuario)
-            if propia and caso.etapa == 'perdido':
-                motivo, persona = propia   # había descartado el caso, pero la venta la hizo ella: sí da comisión
+            de_nadie = not persona or not es_persona(persona._za_principal())
+            if propia and (caso.etapa == 'perdido' or (de_nadie and propia[1])):
+                # Había descartado el caso, o el mensaje que cuenta no es de nadie (Juan, una plantilla) y el caso no
+                # tiene persona: la venta la hizo ella, sí da comisión.
+                motivo, persona = propia
         else:
             caso, via = self._caso_de_la_venta_propia(move, ordenes, dia_de_pago, limite)
             (motivo, persona), datos = propia, {}

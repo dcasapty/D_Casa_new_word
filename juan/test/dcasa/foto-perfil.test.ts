@@ -127,6 +127,7 @@ describe("foto de perfil", () => {
   it("con Odoo caído no se guarda nada y la conversación no se rompe", async () => {
     const m = mundoConFoto();
     await m.deps.herramientas(); // las herramientas ya se conocían: sin ellas el asistente no contesta (ver «arranque cerrado»)
+    await m.config(); // la configuración ya se conocía: sin ella Juan no contesta por el QR
     m.odoo.caido = true;
     m.guion([{ texto: "Hola" }]);
     await m.conversar("Hola");

@@ -22,23 +22,40 @@
                         <strong class="o_dcasa_pago_monto" t-out="props.dinero(fila.monto)"/>
                         <span>Pedido <t t-out="fila.orden"/> · <t t-out="fila.forma or 'No dijo cómo pagó'"/></span>
                         <small t-attf-class="{{fila.espera_larga ? 'o_dcasa_pago_larga' : ''}}" t-out="fila.espera"/>
-                        <p t-if="fila.freno" class="o_dcasa_pago_freno">No se registró por WhatsApp: <t t-out="fila.freno"/></p>
+                        <p t-if="fila.freno" class="o_dcasa_pago_freno"><t t-out="fila.a_mano ? 'Se resuelve en Odoo' : 'No se registró por WhatsApp'"/>: <t t-out="fila.freno"/></p>
                     </div>
                     <p t-if="fila.propio" class="o_dcasa_pago_propio">Lo mandaste tú: lo valida otra persona.</p>
+                    <p t-elif="fila.su_compra" class="o_dcasa_pago_propio">Es una compra tuya: lo valida otra persona.</p>
+                    <div t-elif="fila.a_mano" class="o_dcasa_pago_acciones">
+                        <button type="button" class="btn btn-outline-primary o_dcasa_pago_abrir"
+                                t-on-click="() => this.verComprobante(fila)">Abrir</button>
+                    </div>
                     <div t-elif="state.abierto !== fila.id" class="o_dcasa_pago_acciones">
                         <button type="button" class="btn btn-outline-primary o_dcasa_pago_no"
                                 t-on-click="() => this.abrir(fila, 'no')">No entró</button>
+                        <button type="button" class="btn btn-outline-primary o_dcasa_pago_otro_monto"
+                                t-on-click="() => this.abrir(fila, 'otro')">Entró otro monto</button>
                         <button type="button" class="btn btn-primary o_dcasa_pago_si"
                                 t-on-click="() => this.abrir(fila, 'si')">Sí entró</button>
                     </div>
                     <div t-elif="state.que === 'si'" class="o_dcasa_pago_respuesta">
-                        <p>Se registra el pago completo de <strong t-out="props.dinero(fila.monto)"/>. Si pagó solo una
-                            parte, abre el comprobante.</p>
+                        <p>Se registra el pago completo de <strong t-out="props.dinero(fila.monto)"/>. Si fue otro
+                            monto, toca «Volver» y «Entró otro monto».</p>
                         <div class="o_dcasa_pago_acciones">
                             <button type="button" class="btn btn-outline-primary" t-att-disabled="state.ocupado"
                                     t-on-click="volver">Volver</button>
                             <button type="button" class="btn btn-primary o_dcasa_pago_registrar" t-att-disabled="state.ocupado"
                                     t-on-click="() => this.siEntro(fila)">Registrar pago</button>
+                        </div>
+                    </div>
+                    <div t-elif="state.que === 'otro'" class="o_dcasa_pago_respuesta">
+                        <p>No se registra nada todavía. Queda para resolverlo en Odoo, donde se pone lo que entró, y se le
+                            avisa a quien lo mandó.</p>
+                        <div class="o_dcasa_pago_acciones">
+                            <button type="button" class="btn btn-outline-primary" t-att-disabled="state.ocupado"
+                                    t-on-click="volver">Volver</button>
+                            <button type="button" class="btn btn-primary o_dcasa_pago_dejar" t-att-disabled="state.ocupado"
+                                    t-on-click="() => this.otroMonto(fila)">Dejarlo para Odoo</button>
                         </div>
                     </div>
                     <div t-else="" class="o_dcasa_pago_respuesta">

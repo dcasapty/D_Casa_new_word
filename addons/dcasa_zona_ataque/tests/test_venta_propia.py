@@ -73,6 +73,24 @@ class VentaPropiaCase(MedicionCase):
 @freeze_time(AHORA)
 class TestVentaPropia(VentaPropiaCase):
 
+    def test_un_mensaje_que_no_es_de_nadie_no_le_quita_su_venta(self):
+        """Juan en modo Zona le escribió y el caso no tiene persona: la que cotizó o vendió es ella y cobra ella."""
+        for numero, (creo, motivo) in enumerate(((self.persona, 'cotizacion'), (self.vendedora, 'vendedora'))):
+            with self.subTest(motivo):
+                partner, _conv, _lead, caso = self.caso_nuevo('Sin Persona', f'6170003{numero}')
+                caso.sudo().persona_id = False
+                self.la_zona_le_escribio(caso, autor='bot')
+                venta = self.cobra(self.vendida(self.cotizacion(partner, creo, vendedora=self.persona)), motivo)
+                self.assertEqual(venta.caso_id, caso)
+                self.assertTrue(venta.ultimo_mensaje_en, 'el mensaje sigue siendo el dato')
+
+    def test_el_mensaje_de_una_persona_sigue_mandando(self):
+        partner, _conv, _lead, caso = self.caso_nuevo('Con Persona', '61700039')
+        caso.sudo().persona_id = self.persona
+        self.la_zona_le_escribio(caso, autor='bot')
+        venta = self.activas(self.vendida(self.cotizacion(partner, self.persona)))
+        self.assertEqual((venta.motivo, venta.persona_id), ('mensaje', self.persona))
+
     def test_su_cotizacion_sin_mensaje_ni_caso_cuenta(self):
         factura = self.vendida(self.cotizacion(self.comprador(), self.persona))
         venta = self.cobra(factura, 'cotizacion')

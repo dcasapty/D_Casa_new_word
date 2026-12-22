@@ -4,7 +4,7 @@
  */
 import { describe, expect, it, vi } from "vitest";
 import type { Env } from "../src/env";
-import { esTrabajador, normalizarConfig, vedadoPorSoloInterno } from "../src/config";
+import { CONFIG_POR_DEFECTO, esTrabajador, normalizarConfig, vedadoPorSoloInterno } from "../src/config";
 import { crearWhatsappQr } from "../src/canales/whatsappQr";
 import type { Entrante } from "../src/canales/tipos";
 import type { CuerpoInterno } from "../src/odoo/cliente";
@@ -174,5 +174,58 @@ describe("«Solo interno»", () => {
     mundo.guion([{ texto: "¡Hola! Sí tenemos." }]);
     await mundo.conversar("Hola");
     expect(mundo.canal.salidas.length).toBeGreaterThan(0);
+  });
+});
+
+describe("sin haber leído la configuración de Odoo (un Worker recién arrancado y Odoo caído)", () => {
+  it("Juan no contesta por el QR, no gasta IA y contesta cuando Odoo vuelve", async () => {
+    const mundo = crearMundo({ idExterno: CLIENTE, config: encendido(false) });
+    const deVerdad = mundo.odoo.config.bind(mundo.odoo);
+    mundo.odoo.config = async () => {
+      throw new Error("Odoo reiniciando");
+    };
+    mundo.guion([{ texto: "¡Hola! Sí tenemos." }]);
+    await mundo.conversar("Hola, ¿tienen camas?");
+    await mundo.pasar(10 * 60_000);
+    expect(mundo.canal.salidas).toEqual([]);
+    expect(mundo.idsDeModelo).toEqual([]);
+    mundo.odoo.config = deVerdad;
+    await mundo.pasar(3 * 60_000);
+    expect(mundo.canal.salidas).toHaveLength(1);
+    await mundo.pasar(10 * 60_000);
+    expect(mundo.canal.salidas).toHaveLength(1);
+  });
+
+  it("si resulta que era «Solo interno», no le escribe nunca, y pedir una persona tampoco se escapa", async () => {
+    const mundo = crearMundo({ idExterno: CLIENTE, config: encendido(true) });
+    const deVerdad = mundo.odoo.config.bind(mundo.odoo);
+    mundo.odoo.config = async () => {
+      throw new Error("Odoo reiniciando");
+    };
+    await mundo.conversar("Hola, ¿tienen camas?");
+    await mundo.conversar("quiero hablar con una persona");
+    mundo.odoo.config = deVerdad;
+    await mundo.pasar(10 * 60_000);
+    expect(mundo.canal.salidas).toEqual([]);
+    expect(mundo.odoo.mensajes.filter((x) => x.autor === "cliente")).toHaveLength(2);
+  });
+
+  it("por otro canal contesta como siempre", async () => {
+    const mundo = crearMundo({ canal: "telegram", idExterno: "123" });
+    mundo.odoo.config = async () => {
+      throw new Error("Odoo reiniciando");
+    };
+    mundo.guion([{ texto: "¡Hola! Sí tenemos." }]);
+    await mundo.conversar("Hola");
+    expect(mundo.canal.salidas.length).toBeGreaterThan(0);
+  });
+
+  it("el puente recibe un 500 y lo entrega otra vez: el «1» de un trabajador no le cae a Juan", async () => {
+    const m = montar();
+    m.deps.config = async () => CONFIG_POR_DEFECTO;
+    const err = vi.spyOn(console, "error").mockImplementation(() => {});
+    expect((await m.hook()).status).toBe(500);
+    err.mockRestore();
+    expect([m.ingestados, m.internos]).toEqual([[], []]);
   });
 });

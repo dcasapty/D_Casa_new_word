@@ -1,5 +1,5 @@
 /**
- * «Pagos por validar» del Inicio: los comprobantes que esperan, con «Sí entró» y «No entró» (docs/WHATSAPP_INTERNO.md).
+ * «Pagos por validar» del Inicio: los comprobantes que esperan, con «Sí entró», «No entró» y «Entró otro monto» (docs/WHATSAPP_INTERNO.md).
  *
  * Todo lo decide el servidor (`dcasa.za.comprobante`: quién puede, cuánto falta, qué se registra). «Sí entró» manda el
  * monto que la persona vio: si cambió mientras tanto, el servidor no registra nada y lo dice.
@@ -18,7 +18,7 @@ export class PagosPorValidar extends Component {
         this.orm = useService("orm");
         this.action = useService("action");
         this.aviso = useService("notification");
-        // `abierto`: el pago que se está contestando y qué se tocó ("si" pide confirmar; "no", el motivo).
+        // `abierto`: el pago que se está contestando y qué se tocó ("si" y "otro" piden confirmar; "no", el motivo).
         this.state = useState({ datos: this.props.datos, abierto: null, que: "", motivo: "", ocupado: false, error: "" });
         const reloj = browser.setInterval(() => this.refrescar(), CADA_CUANTO);
         onWillUnmount(() => browser.clearInterval(reloj));
@@ -44,6 +44,10 @@ export class PagosPorValidar extends Component {
 
     siEntro(fila) {
         return this.contestar("inicio_si_entro", [fila.id, fila.monto], `Registraste ${this.props.dinero(fila.monto)} de ${fila.orden}.`);
+    }
+
+    otroMonto(fila) {
+        return this.contestar("inicio_otro_monto", [fila.id], `El pago de ${fila.orden} queda para resolver en Odoo.`);
     }
 
     noEntro(fila, motivo) {

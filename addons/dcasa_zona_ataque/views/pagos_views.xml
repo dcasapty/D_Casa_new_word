@@ -33,9 +33,17 @@
                     <span class="o_za_cmp_rotulo">Por dónde</span>
                     <field name="resuelto_canal" nolabel="1"/>
                 </div>
-                <div class="o_za_cmp_dato" invisible="not wa_freno or estado != 'pendiente'">
-                    <span class="o_za_cmp_rotulo">No se registró por WhatsApp</span>
-                    <field name="wa_freno" nolabel="1"/>
+            </xpath>
+            <!-- Aparte de «Cómo se resolvió», que no se ve mientras está por validar. -->
+            <xpath expr="//div[hasclass('o_za_cmp_resuelto')]" position="before">
+                <field name="a_mano" invisible="1"/>
+                <div class="o_za_cmp_tarjeta o_za_cmp_freno" invisible="not wa_freno or estado != 'pendiente'">
+                    <span class="o_za_cmp_rotulo" invisible="a_mano">No se registró por WhatsApp</span>
+                    <span class="o_za_cmp_rotulo" invisible="not a_mano">Revísalo antes de registrar</span>
+                    <p><field name="wa_freno" nolabel="1"/></p>
+                    <button name="action_ya_registrado" type="object" class="o_za_cmp_enlace" invisible="not a_mano"
+                            confirm="¿Ese pago ya está registrado, o ya se devolvió? Se cierra sin registrar nada.">Ya está
+                        registrado: cerrarlo</button>
                 </div>
             </xpath>
         </field>

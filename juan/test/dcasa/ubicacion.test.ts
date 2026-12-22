@@ -137,6 +137,7 @@ describe("el cliente comparte su ubicación por el chat", () => {
   it("con Odoo caído hasta la ráfaga, el punto no se guarda a ciegas: queda «no guardada» y se pide el barrio", async () => {
     const m = crearMundo();
     m.guion([{ texto: "¿Me dices el barrio?" }]);
+    await m.config(); // la configuración ya se conocía: sin ella Juan no contesta por el QR
     m.odoo.caido = true;
     await m.escribir(TEXTO_UBICACION_COMPARTIDA, { ubicacion: PUNTO });
     await m.pasar(16_000);

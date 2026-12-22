@@ -7,11 +7,17 @@ combos, datos del cliente…), crea la factura del pedido (``_create_invoices``)
 la misma transacción: si una regla lo frena, no queda nada a medias.
 
 Un abono (menos de lo que falta) no se registra por aquí: se hace en Odoo, con «Validar».
+
+Una transferencia nunca se registra dos veces. Un toque no sabe si el pago que falta es OTRO o el mismo que alguien ya
+registró, así que ante la duda no pregunta ni registra: el comprobante queda «a mano» (``_por_que_a_mano``) y una
+persona lo resuelve en Odoo, con «Validar» o, si ya estaba, con «Ya está registrado».
 """
 from contextlib import contextmanager
+from datetime import timedelta
 
 from odoo import api, fields, models
 from odoo.addons.dcasa_conversaciones.models.wa_interno import GRUPOS_DEL_DIRECTORIO, exigir_gerencia_persona
+from odoo.addons.website_dcasa.models.campana import PAGO_EN_BORRADOR_RECIENTE
 from odoo.exceptions import AccessError, UserError
 
 from .comprobante import es_caja
@@ -20,6 +26,8 @@ DIARIO_DE_LA_FORMA = {'yappy': 'pagos_diario_yappy_id', 'transferencia': 'pagos_
 DIARIO_SIN_FORMA = 'pagos_diario_otra_id'
 INTERRUPTORES = frozenset({'pagos_wa_activo', 'pagos_inicio_activo', 'pagos_diario_yappy_id',
                            'pagos_diario_transferencia_id', DIARIO_SIN_FORMA})
+# Caja pudo ver entrar la transferencia y registrarla un rato antes de que el cliente mandara la foto.
+ANTES_DE_LA_FOTO = timedelta(hours=2)
 DOMINIO_DIARIO = "[('type', 'in', ('bank', 'cash'))]"
 
 
@@ -76,6 +84,140 @@ class ZaAjustesPagos(models.Model):
 
 class ZaComprobanteCobro(models.Model):
     _inherit = 'dcasa.za.comprobante'
+
+    a_mano = fields.Boolean('Se resuelve en Odoo', readonly=True, copy=False,
+                            help='Un toque no lo puede registrar (el motivo está al lado): lo resuelve Caja, aquí.')
+
+    # ------------------------------------------------------------------
+    # ¿Puede ser un pago que ya está?
+    # ------------------------------------------------------------------
+
+    @api.private
+    def _por_que_a_mano(self):
+        """Por qué un toque NO puede registrar este pago, o ``''``: podría ser la misma transferencia dos veces."""
+        self.ensure_one()
+        comprobante = self.sudo()
+        if comprobante.a_mano:
+            return comprobante.wa_freno or self.env._('hay que revisarlo a mano.')
+        desde = (comprobante.mensaje_id.ts or comprobante.enviado_en or comprobante.create_date) - ANTES_DE_LA_FOTO
+        if comprobante._hubo_otro_movimiento(desde):
+            return self.env._('este pedido tuvo otro pago o una devolución por la misma hora de la foto o después, y '
+                              'puede ser la misma transferencia.')
+        if comprobante._otro_comprobante_igual(desde):
+            return self.env._('ya hay otro comprobante que puede ser de esta misma transferencia.')
+        ahora = comprobante._por_cobrar()
+        if comprobante.currency_id.compare_amounts(ahora, comprobante.monto_esperado) != 0:
+            return self.env._('lo que falta por cobrar cambió de %(antes)s a %(ahora)s desde que se mandó.',
+                              antes=dinero(comprobante.monto_esperado), ahora=dinero(ahora))
+        return ''
+
+    def _hubo_otro_movimiento(self, desde):
+        """¿Entró o salió dinero de este pedido desde ``desde``? En línea (aunque sea una parte), un pago o una
+        devolución (aunque después lo hayan anulado), una nota de crédito, o algo conciliado con su factura."""
+        self.ensure_one()
+        orden = self.orden_id
+        transacciones = orden.transaction_ids | orden.transaction_ids.child_transaction_ids
+        if transacciones.filtered(lambda t: t.state in ('authorized', 'done')
+                                  and (t.last_state_change or t.create_date) >= desde):
+            return True
+        facturas = orden.invoice_ids | orden.invoice_ids.reversal_move_ids
+        if facturas.filtered(lambda f: f.move_type == 'out_refund' and f.state == 'posted' and f.create_date >= desde):
+            return True
+        lineas = facturas.line_ids.filtered(lambda linea: linea.account_id.account_type == 'asset_receivable')
+        # sudo-contable-ok: solo mira si se concilió algo con las facturas (out_invoice) de este pedido.
+        if self.env['account.partial.reconcile'].sudo().search_count([
+                ('create_date', '>=', desde),
+                '|', ('debit_move_id', 'in', lineas.ids), ('credit_move_id', 'in', lineas.ids)], limit=1):
+            return True
+        # Los del cliente que no están en la factura de OTRO pedido: sueltos, anulados o de este.
+        # sudo-contable-ok: solo mira si hay pagos de este cliente; no devuelve ninguno.
+        pagos = self.env['account.payment'].sudo().search([
+            ('partner_id', 'child_of', orden.partner_id.commercial_partner_id.id), ('create_date', '>=', desde),
+            ('state', '!=', 'draft')])
+        return bool(pagos.filtered(lambda p: not p.reconciled_invoice_ids or p.reconciled_invoice_ids & facturas))
+
+    def _otro_comprobante_igual(self, desde):
+        """¿Otro comprobante puede ser de esta transferencia? Uno de este pedido ya resuelto como pagado, uno del mismo
+        cliente validado por el mismo monto, o la misma foto en cualquier pedido."""
+        self.ensure_one()
+        otros = self.sudo().search([('id', '!=', self.id), ('estado', 'in', ('validado', 'cerrado')),
+                                    ('resuelto_en', '>=', desde), '|', ('orden_id', '=', self.orden_id.id),
+                                    ('partner_id', 'child_of', self.orden_id.partner_id.commercial_partner_id.id)])
+        if otros.filtered(lambda c: c.orden_id == self.orden_id or self.currency_id.compare_amounts(
+                c.monto_pagado, self.monto_esperado) == 0):
+            return True
+        fotos = [suma for suma in self.adjunto_ids.mapped('checksum') if suma]
+        misma_foto = self.sudo().search([('id', '!=', self.id), ('estado', '!=', 'rechazado'),
+                                         ('adjunto_ids.checksum', 'in', fotos)]) if fotos else self.browse()
+        # Dos por validar del MISMO pedido: se pregunta por el primero, y al resolverlo el otro cae en lo de arriba.
+        return bool(misma_foto.filtered(lambda c: c.estado != 'pendiente' or c.orden_id != self.orden_id))
+
+    @api.private
+    def _pago_en_linea_en_curso(self):
+        """¿El cliente está pagando este pedido en línea ahora mismo?"""
+        self.ensure_one()
+        reciente = fields.Datetime.now() - PAGO_EN_BORRADOR_RECIENTE
+        return bool(self.sudo().orden_id.transaction_ids.filtered(
+            lambda t: t.state in ('pending', 'authorized')
+            or (t.state == 'draft' and t.create_date and t.create_date > reciente)))
+
+    @api.private
+    def _dejar_a_mano(self, porque):
+        """Deja de preguntarse y de poder registrarse con un toque: lo resuelve Caja en Odoo."""
+        self.sudo().write({'a_mano': True, 'wa_freno': porque})
+
+    @api.private
+    def _entro_otro_monto(self, canal):
+        """«Entró otro monto»: no registra ni rechaza nada. Queda para resolver en Odoo y se le dice a quien lo mandó.
+        Como el usuario de ``self``; quien llama ya bloqueó el comprobante y vio que sigue por validar."""
+        self.ensure_one()
+        self._exigir_caja()
+        quien, comprobante = self.env.user, self.sudo()
+        orden = comprobante.orden_id
+        comprobante._dejar_a_mano(self.env._('%s dice que entró otro monto.', quien.name))
+        orden.message_post(body=self.env._(
+            '%(quien)s dice que del comprobante de %(orden)s entró otro monto (%(por)s). No se registró nada: se '
+            'resuelve en la bandeja de comprobantes.', quien=quien.name, orden=orden.name,
+            por=self.env._('por WhatsApp') if canal == 'whatsapp' else self.env._('desde el Inicio')),
+            subtype_xmlid='mail.mt_note')
+        comprobante._avisar_a_quien_lo_mando(self.env._(
+            '⚠️ Del comprobante de %(cliente)s (pedido %(orden)s) entró otro monto, no %(monto)s. Todavía no está '
+            'registrado: Caja lo resuelve en Odoo.', cliente=comprobante.partner_id.display_name, orden=orden.name,
+            monto=dinero(comprobante.monto_esperado)), self.env['res.users'],
+            resumen=self.env._('Entró otro monto'))
+        self._despertar_pagos()
+
+    def action_ya_registrado(self):
+        """«Ya está registrado»: era un pago que ya estaba (o ya se devolvió). Lo cierra sin registrar nada."""
+        self.ensure_one()
+        self._exigir_caja()
+        self._bloquear()
+        self._exigir_pendiente()
+        if not self.sudo().a_mano:
+            raise UserError(self.env._('Este comprobante todavía se puede validar o rechazar.'))
+        self.sudo().write({'estado': 'cerrado', 'resuelto_por': self.env.uid, 'resuelto_en': fields.Datetime.now(),
+                           'resuelto_canal': 'odoo'})
+        self.sudo().orden_id.message_post(body=self.env._(
+            '%s cerró el comprobante sin registrar nada: ese pago ya estaba resuelto.', self.env.user.name),
+            subtype_xmlid='mail.mt_note')
+        self._despertar_pagos()
+
+    @api.private
+    def _avisar_a_validadores(self, texto):
+        """A quienes validan pagos: por el WhatsApp interno o, si está apagado o no hay nadie, una tarea en el
+        pedido."""
+        self.ensure_one()
+        Cola, orden = self.env['dcasa.wa.interno.mensaje'], self.sudo().orden_id
+        if self._pagos_encendidos()[0]:
+            filas = self.env['dcasa.wa.interno'].sudo().search([('valida_pagos', '=', True)])
+            if [f for f in filas if self._puede_validar(f.usuario_id) and Cola._poner(f.usuario_id, texto)]:
+                return
+        grupo = self.env.ref('dcasa_base.group_caja')
+        cajas = self.env['res.users'].sudo().search([('all_group_ids', 'in', grupo.ids), ('share', '=', False)])
+        for caja in cajas.filtered(lambda u: not u._is_superuser() and self._puede_validar(u))[:3]:
+            orden.with_context(mail_activity_quick_update=True).activity_schedule(
+                'mail.mail_activity_data_todo', user_id=caja.id, summary=self.env._('Revisar un posible pago doble'),
+                note=texto)
 
     @api.private
     def _ya_pagado(self):
@@ -154,6 +296,12 @@ class ZaComprobanteCobro(models.Model):
             self._exigir_caja()
             self._bloquear()
             self._exigir_pendiente()
+            if self._pago_en_linea_en_curso():
+                raise UserError(self.env._('El cliente está pagando este pedido en línea ahora mismo. Espera a que '
+                                           'termine y revisa si también entró esta transferencia.'))
+            porque = self._por_que_a_mano()
+            if porque:
+                raise UserError(self.env._('No se registró nada: %s Resuélvelo en Odoo.', porque))
             diario = self._diario_para_cobrar()
             if not diario:
                 raise UserError(self.env._('No sé en qué cuenta entró. Valídalo en Odoo, donde se escoge el diario.'))
@@ -192,13 +340,29 @@ class ZaComprobanteCobro(models.Model):
 
     @api.model
     def _cerrar_los_ya_pagados(self):
-        """El pedido se pagó por otro lado (en línea, en Caja): su comprobante ya no espera. Devuelve cuántos cerró."""
+        """El pedido se pagó por otro lado (en Caja): su comprobante ya no espera. Devuelve cuántos cerró.
+
+        Si se pagó EN LÍNEA no se cierra: el cliente mandó además una transferencia y puede haber pagado dos veces.
+        Queda para revisar en Odoo y se le avisa una vez a quien valida."""
         cerrados = 0
         for comprobante in self.sudo().search([('estado', '=', 'pendiente')], order='id'):
             if not comprobante._ya_pagado():
                 continue
             comprobante._bloquear()
             if comprobante.estado != 'pendiente':
+                continue
+            if comprobante.orden_id.transaction_ids.filtered(lambda t: t.state == 'done'):
+                porque = self.env._('el pedido se pagó en línea y el cliente también mandó este comprobante: puede '
+                                    'haber pagado dos veces.')
+                if comprobante.wa_freno != porque:
+                    comprobante._dejar_a_mano(porque)
+                    texto = self.env._(
+                        '⚠️ %(cliente)s pagó en línea el pedido %(orden)s y también mandó un comprobante de '
+                        '%(monto)s. Puede haber pagado dos veces: revisa la cuenta y, si entró, hay que devolvérselo.',
+                        cliente=comprobante.partner_id.display_name, orden=comprobante.orden_id.name,
+                        monto=dinero(comprobante.monto_esperado))
+                    comprobante.orden_id.message_post(body=texto, subtype_xmlid='mail.mt_note')
+                    comprobante._avisar_a_validadores(texto)
                 continue
             comprobante.write({'estado': 'cerrado', 'resuelto_en': fields.Datetime.now(),
                                'resuelto_canal': 'sistema'})
@@ -207,6 +371,14 @@ class ZaComprobanteCobro(models.Model):
                 subtype_xmlid='mail.mt_note')
             cerrados += 1
         return cerrados
+
+    @api.model
+    def _apartar_los_de_a_mano(self):
+        """Sin WhatsApp (que lo hace al repartir): deja marcados los que un toque no puede registrar."""
+        for comprobante in self.sudo().search([('estado', '=', 'pendiente'), ('a_mano', '=', False)], order='id'):
+            porque = comprobante._por_que_a_mano()
+            if porque:
+                comprobante._dejar_a_mano(porque)
 
     @api.model
     def _puede_validar(self, usuario):

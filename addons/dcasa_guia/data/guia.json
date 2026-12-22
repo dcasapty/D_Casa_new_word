@@ -4982,11 +4982,11 @@
    "categoria": "facturar",
    "grupo": "Cobrar",
    "titulo": "Validar los pagos desde el Inicio o por WhatsApp",
-   "logras": "Los comprobantes que esperan salen en tu Inicio, en «Pagos por validar», con la foto y el monto. «Sí entró» registra el pago completo y, si hace falta, confirma la venta y la factura. «No entró» lo rechaza con su motivo y le avisa a quien lo mandó. Si te toca validar por WhatsApp, te llega la foto y contestas 1 si entró o 2 si no entró.",
+   "logras": "Los comprobantes que esperan salen en tu Inicio, en «Pagos por validar», con la foto y el monto. «Sí entró» registra el pago completo y, si hace falta, confirma la venta y la factura. «No entró» lo rechaza con su motivo y le avisa a quien lo mandó. «Entró otro monto» no registra nada: lo deja para que pongas en Odoo lo que entró. Si te toca validar por WhatsApp, te llega la foto y contestas 1 si entró, 2 si no entró o 3 si entró otro monto.",
    "destino": {
     "menu": "dcasa_zona_ataque.menu_za_comprobantes"
    },
-   "nota": "Viene apagado: Gerencia lo enciende en los Ajustes de la Zona de Ataque, en «Pagos por validar». Quien mandó el comprobante no lo puede validar. Si el cliente pagó solo una parte, o hay que deshacer un pago, se hace en Odoo y no por WhatsApp.",
+   "nota": "Viene apagado: Gerencia lo enciende en los Ajustes de la Zona de Ataque, en «Pagos por validar». Quien mandó el comprobante no lo puede validar, ni nadie el de su propia compra. Si ese dinero puede estar ya registrado (hubo otro pago, llegó la misma foto o el cliente también pagó en línea), sale «Se resuelve en Odoo» con el motivo: ábrelo y toca «Validar» si es otro dinero, o «Ya está registrado» si era el mismo. Deshacer un pago se hace en Odoo.",
    "palabras": [
     "comprobante",
     "yappy",
@@ -4994,6 +4994,8 @@
     "pagos por validar",
     "si entro",
     "no entro",
+    "entro otro monto",
+    "pago dos veces",
     "whatsapp",
     "caja"
    ]

@@ -348,6 +348,17 @@ class TestSeSumaSola(EnvioChatCase):
         self.assertTrue(self.orden.carrier_id.dcasa_ferguson)
         self.assertIn('otra forma', tarjeta.resultado)
 
+    def test_si_la_cotizacion_cambio_de_cliente_no_se_le_toca_nada(self):
+        _r, tarjeta = self.pedir(self.orden)
+        otro = self.Partner.create({'name': 'Otro Cliente', 'phone': '6123-0000'})
+        self.orden.sudo().write({'partner_id': otro.id, 'partner_shipping_id': otro.id, 'partner_invoice_id': otro.id})
+        antes = self.orden.amount_total
+        tarjeta.enlace_id._confirmar(*CERCA, 'pin')
+        self.assertEqual((self.orden.amount_total, self.orden.partner_shipping_id), (antes, otro))
+        self.assertFalse(tarjeta.sumada)
+        self.assertIn('ahora es de otro cliente', tarjeta.resultado)
+        self.assertTrue(self.cliente._dcasa_ubic_confiable(), 'su punto sí quedó guardado')
+
     def test_sin_tarifa_no_suma_nada(self):
         self.sin_tarifa()
         _r, tarjeta = self.pedir(self.orden)
@@ -459,6 +470,74 @@ class TestComoSeEntrega(EnvioChatCase):
         self.assertEqual(self.Mensaje.search_count([('conversacion_id', '=', self.conv.id)]), mensajes, 'no salió nada')
         r = self.panel().enlace_de_pago(self.conv.id, self.orden.id, enviar=True, confirmado=True)
         self.assertTrue(r['enviado'], r)
+
+    def test_un_enlace_de_pago_viejo_no_cobra_sin_el_envio(self):
+        """El enlace salió con el envío sumado; el cliente marca su casa en una zona sin tarifa y el envío sale solo:
+        el MISMO enlace no puede cobrar menos hasta que una persona lo confirme."""
+        self.panel(self.persona_za).envio_poner_ubicacion(self.conv.id, f'{CERCA[0]}, {CERCA[1]}')
+        self.poner('domicilio', lugar_id=self.cliente.dcasa_ubic_lugar_id.id)
+        self.za_ajustes.sudo().enlace_pago_vendedoras = True
+        self.assertTrue(self.panel().enlace_de_pago(self.conv.id, self.orden.id, enviar=True)['enviado'])
+        self.assertEqual(self.orden.state, 'draft')
+        antes = self.orden.amount_total
+        self.assertIsNone(self.envio()['ordenes'][0]['total_cambio'])
+        _r, tarjeta = self.pedir(self.orden)
+        self.sin_tarifa()
+        tarjeta.enlace_id._confirmar(*CERCA, 'pin')
+        self.orden.invalidate_recordset()
+        self.assertLess(self.orden.amount_total, antes)
+        self.orden.require_signature = True
+        self.assertFalse(self.orden._has_to_be_paid() or self.orden._has_to_be_signed())
+        self.orden.require_signature = False
+        with self.assertRaisesRegex(UserError, 'costo del envío'), self.env.cr.savepoint():
+            self.pago(self.orden, 'draft')
+        self.env.invalidate_all()
+        self.assertIn('No se puede pagar en línea', tarjeta.resultado)
+        # «El total cambió», aunque la cotización nunca se mandó: el cliente tiene el del enlace.
+        self.assertEqual(self.envio()['ordenes'][0]['total_cambio'],
+                         {'antes_texto': dinero(antes), 'ahora_texto': dinero(self.orden.amount_total)})
+        # Copiar el enlace tampoco lo destraba; confirmarlo, sí.
+        visto = self.panel().enlace_de_pago(self.conv.id, self.orden.id)
+        self.assertIsNone(visto['enlace'])
+        self.assertTrue(self.envio()['ordenes'][0]['total_cambio'], 'mirar el enlace no es mandárselo')
+        self.assertIn('se cotiza aparte', visto['confirmar'])
+        with self.assertRaisesRegex(UserError, 'Una persona tiene que confirmarlo'):
+            self.env['dcasa.enlace.pago']._url_de_pago(self.orden)
+        r = self.panel().enlace_de_pago(self.conv.id, self.orden.id, enviar=True, confirmado=True)
+        self.assertTrue(r['ya_estaba'], 'es el mismo enlace de hace un momento: vuelve a servir y no sale dos veces')
+        self.assertTrue(self.orden._has_to_be_paid())
+        self.assertIsNone(self.envio()['ordenes'][0]['total_cambio'], 'el cliente ya tiene el total de ahora')
+        self.assertTrue(self.panel().enlace_de_pago(self.conv.id, self.orden.id)['enlace'], 'ya se puede copiar')
+
+    def test_con_el_precio_puesto_o_en_otra_entrega_el_enlace_vuelve_a_servir(self):
+        lugar = self.sin_tarifa()
+        self.poner('domicilio', lugar_id=lugar.id)
+        self.orden.require_payment = True
+        self.assertFalse(self.orden._has_to_be_paid())
+        self.poner('ferguson')
+        self.assertTrue(self.orden._has_to_be_paid())
+        self.poner('domicilio', lugar_id=lugar.id)
+        self.assertFalse(self.orden._has_to_be_paid(), 'otra vez a la zona sin tarifa: se confirma otra vez')
+        self.orden.set_delivery_line(self.env['sale.order'].sudo()._dcasa_envio_transportista(), 35.0)
+        self.assertTrue(self.orden._has_to_be_paid(), 'una persona le puso el precio')
+
+    def test_uno_express_sin_precio_no_se_confirma(self):
+        self.assertFalse(self.za_ajustes.envio_obligatorio_ventas)
+        self.poner('uno_express')
+        with self.assertRaisesRegex(UserError, 'Uno Express'):
+            self.orden.with_user(self.vendedora).action_confirm()
+        self.assertEqual(self.orden.state, 'draft')
+        self.poner('uno_express', monto=12.5)
+        self.orden.with_user(self.vendedora).action_confirm()
+        self.assertEqual(self.orden.state, 'sale')
+
+    def test_uno_express_sin_precio_ya_pagado_si_se_confirma(self):
+        pagada = self.cotizacion()
+        self.pago(pagada, 'done')
+        pagada.sudo().carrier_id = self.env['delivery.carrier']._dcasa_uno_express_metodo()
+        self.assertTrue(pagada._dcasa_uno_express_por_confirmar())
+        pagada.action_confirm()
+        self.assertEqual(pagada.state, 'sale')
 
     def test_sin_decidir_el_enlace_de_pago_sigue_preguntando(self):
         if not self.env['dcasa.za.caso']._za_metodo_retiro():

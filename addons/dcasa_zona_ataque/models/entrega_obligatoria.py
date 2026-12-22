@@ -159,7 +159,15 @@ class SaleOrderEntregaObligatoria(models.Model):
         """Ventas y Juan (con su interruptor encendido): no se confirma sin decir cómo se entrega. La Zona se revisa en
         sus propias puertas (el comprobante a Caja; el enlace de pago solo pregunta si es envío o retiro); la tienda
         web, en su paso de entrega. Lo que ya trae un pago en marcha o hecho nunca se frena (un pago no falla por
-        esto)."""
+        esto).
+
+        Por Uno Express sin precio no se confirma ninguna, sin importar los interruptores: el envío quedaría sin cobrar.
+        Solo pasa si ya se pagó en línea."""
+        for orden in self:
+            if orden._dcasa_uno_express_por_confirmar() and not orden.sudo().transaction_ids.filtered(
+                    lambda t: t.state in ('authorized', 'done')):
+                raise UserError(self.env._('Antes de confirmar, %s',
+                                           orden._dcasa_texto_de_lo_que_falta(FALTA_TARIFA)))
         if not self.env.context.get(CLAVE_SIN_EXIGIR_ENTREGA):
             for orden in self:
                 canal = orden._dcasa_canal_de_entrega()

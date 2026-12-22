@@ -1504,6 +1504,12 @@ LISTA_BLANCA = {
     ('dcasa_zona_ataque', 'dcasa.za.comprobante', 'inicio_si_entro'):
         'Exige el interruptor, Caja (no un agente) y no haberlo mandado uno mismo; bloquea la fila y registra el pago '
         'con «Pagar» COMO EL USUARIO, sin sudo.',
+    ('dcasa_zona_ataque', 'dcasa.za.comprobante', 'inicio_otro_monto'):
+        'Exige el interruptor, Caja (no un agente), no haberlo mandado uno mismo y que no sea su propia compra; no '
+        'registra ni rechaza: el sudo solo lo deja «a mano» y avisa a quien lo mandó.',
+    ('dcasa_zona_ataque', 'dcasa.za.comprobante', 'action_ya_registrado'):
+        'Exige Caja (no un agente), no haberlo mandado uno mismo y que no sea su propia compra; bloquea la fila y solo '
+        'cierra uno marcado «a mano», sin registrar ningún pago.',
     ('dcasa_zona_ataque', 'dcasa.za.comprobante', 'inicio_no_entro'):
         'Exige el interruptor, Caja (no un agente) y no haberlo mandado uno mismo; el sudo solo escribe el estado y el '
         'motivo.',

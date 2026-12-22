@@ -214,6 +214,14 @@ class ZaComprobante(models.Model):
             raise AccessError(self.env._(
                 'Quien mandó el comprobante a Caja no puede validarlo ni rechazarlo: que lo revise otra persona de '
                 'Caja.'))
+        if not self.env.su and self._es_su_compra(self.env.user):
+            raise AccessError(self.env._('Este pago es de una compra tuya: que lo revise otra persona de Caja.'))
+
+    @api.private
+    def _es_su_compra(self, usuario):
+        """¿El pedido es de la misma persona (o empresa) que lo está revisando?"""
+        suya = usuario.sudo().partner_id.commercial_partner_id
+        return bool(suya & self.sudo().orden_id.partner_id.commercial_partner_id)
 
     def _exigir_pendiente(self):
         self.ensure_one()
@@ -332,8 +340,9 @@ class ZaComprobante(models.Model):
         except Exception:   # noqa: BLE001 — el aviso es un extra: lo que Caja hizo ya quedó
             _logger.exception('Zona de Ataque: no se pudo dejar dicho lo del comprobante %s', self.id)
 
-    def _avisar_a_quien_lo_mando(self, aviso, ya_avisada):
-        """El rechazo le llega a quien mandó el comprobante: por Telegram o, si no lo tiene, en una tarea del pedido."""
+    def _avisar_a_quien_lo_mando(self, aviso, ya_avisada, resumen=None):
+        """El rechazo (o que entró otro monto) le llega a quien mandó el comprobante: por Telegram o, si no lo tiene, en
+        una tarea del pedido."""
         caso, quien = self.caso_id, self.enviado_por
         if not quien.active:
             return
@@ -342,8 +351,8 @@ class ZaComprobante(models.Model):
                 caso._za_avisar_despues(quien, aviso)
             return
         self.orden_id.with_context(mail_activity_quick_update=True).activity_schedule(
-            'mail.mail_activity_data_todo', user_id=quien.id, summary=self.env._('Comprobante rechazado'),
-            note=aviso)
+            'mail.mail_activity_data_todo', user_id=quien.id,
+            summary=resumen or self.env._('Comprobante rechazado'), note=aviso)
 
     @api.private
     def _proponer(self, cuadra, nota, usuario):

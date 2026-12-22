@@ -695,8 +695,8 @@ no cuentan; los que ya salieron no se «des-mandan».
 
 **Quién cobra.** La **persona de la Zona cuyo mensaje cuenta** (el último mensaje de la Zona que renueva los 30 días, antes del
 pago). Si lo escribió un agente de IA, Juan en modo Zona o una plantilla, la persona del caso (`persona_id`, a quien le tocó por
-turno); si el caso no tiene persona, la última que le escribió; si no hay ninguna, la venta queda atribuida y la comisión «sin
-persona». *Pregunta abierta para el dueño:* **si dos personas de la Zona le escribieron al mismo cliente, ¿quién cobra?** Hoy cobra
+turno); si el caso no tiene persona, la última que le escribió; si no hay ninguna, quien la cotizó o es su vendedora si es de la
+Zona (2026-12-22); si tampoco, la venta queda atribuida y la comisión «sin persona». *Pregunta abierta para el dueño:* **si dos personas de la Zona le escribieron al mismo cliente, ¿quién cobra?** Hoy cobra
 la del último mensaje que cuenta (no se reparte).
 
 **Comparación «Antes y con la Zona» por semanas completas.** Antes se comparaba, por ejemplo, el 2–6 de diciembre (miércoles a
@@ -2210,9 +2210,10 @@ falla cerrado, traiga lo que traiga el contexto.
 
 **Google Maps y Waze** (`juan/src/dcasa/enlaces-mapa.ts`). Solo en `modo: "avisar"` con `autor: "persona"`. Host exacto,
 con las listas de `addons/dcasa_ubicacion/motor/enlaces_mapa.py` (una prueba las compara). En google.com solo `/maps`; en
-goo.gl solo `/maps/<clave>`; `maps.app.goo.gl/<clave>`; Waze, cualquier ruta. Sin usuario, puerto ni `\`. Un redirector
+goo.gl solo `/maps/<clave>`; `maps.app.goo.gl/<clave>`; en Waze solo `/ul` y `/live-map` (con o sin su idioma delante). Sin usuario, puerto ni `\`. Un redirector
 (`google.com/url?q=…`), un host parecido o un enlace o una cuenta metidos en el texto legible del enlace se siguen
-quitando. El enlace se aparta antes de revisar y vuelve tal cual (si no, la guardia le tocaba los signos). Apple Maps no
+quitando: se mira todo lo que lleva texto (también `data=`, `pb=` y la clave corta), decodificado hasta el fondo. El
+enlace se aparta antes de revisar y vuelve tal cual (si no, la guardia le tocaba los signos). Apple Maps no
 entra. **Hay que desplegar el Worker de Juan**: con el de antes, esos enlaces se siguen quitando.
 
 ### La lista
@@ -2269,7 +2270,12 @@ cada una revisa sus permisos y llama a lo mismo.
   nunca «$0.00», y ni el enlace de pago ni el portal cobran hasta que una persona escribe el precio de esa cotización (hasta
   $1,000, queda en la nota de la venta). No sale en la tienda en línea. Bodega y choferes lo tratan como Ferguson (se entrega
   al transportista). **Falta que el dueño dé la tarifa.**
-* **A domicilio sin tarifa:** el enlace de pago avisa antes de salir que el envío no va en el total; la persona confirma.
+  Sin precio tampoco se confirma la venta, digan lo que digan los interruptores, salvo que ya esté pagada en línea.
+* **A domicilio sin tarifa:** el enlace de pago avisa antes de salir que el envío no va en el total; la persona confirma. Hasta
+  entonces la cotización no se paga en línea ni se firma, **tampoco con un enlace mandado antes** (`dcasa_envio_aparte_visto`),
+  y no sale enlace para copiar. Si cambia el lugar, se confirma otra vez. Un agente de IA no puede confirmarlo.
+* **El enlace de pago guarda el total que tiene el cliente:** «El total cambió» sale también en una cotización en borrador.
+* **Si la cotización pasó a otro cliente** mientras marcaba su casa, no se le suma nada y la tarjeta lo dice.
 * **Interruptor:** «Envío en el chat para las vendedoras» en Ajustes (`dcasa.za.ajustes.envio_vendedoras`), **apagado** de
   fábrica; solo Gerencia o un administrador lo cambia. Apagado, la vendedora no ve nada nuevo y el servidor la rechaza.
   Encendido, solo trabaja los chats que atiende ella. La persona de la Zona, Gerencia y los administradores lo tienen siempre.
