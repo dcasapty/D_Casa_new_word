@@ -1519,6 +1519,9 @@ LISTA_BLANCA = {
     ('dcasa_zona_ataque', 'sale.order', 'default_get'):
         OVERRIDE + ' Quita los valores por omisión de los datos de la medición (un default_* del contexto no los '
                    'fabrica); solo lee.',
+    ('dcasa_zona_ataque', 'payment.link.wizard', 'default_get'):
+        OVERRIDE + ' Además arranca el reloj del enlace de pago (2026-12-22) solo si la persona puede EDITAR esa '
+                   'venta (has_access write) y la venta sigue por cobrar; el sudo solo escribe la hora de vencimiento.',
     ('dcasa_zona_ataque', 'account.move', 'button_draft'):
         OVERRIDE + ' Antes de volver a borrador, anula la venta atribuida a la Zona (con asientos contrarios); nunca '
                    'frena la factura si la medición falla; sin sudo() sobre la factura.',

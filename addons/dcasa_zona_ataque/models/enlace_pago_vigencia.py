@@ -286,7 +286,8 @@ class PaymentLinkWizardVigencia(models.TransientModel):
         valores = super().default_get(fields_list)
         if valores.get('res_model') == 'sale.order' and valores.get('res_id'):
             orden = self.env['sale.order'].browse(valores['res_id']).exists()
-            if orden and orden.state in ESTADOS_CON_ENLACE:
+            # Solo quien puede editar esa venta le arranca el reloj (por RPC nadie alarga un enlace ajeno).
+            if orden and orden.state in ESTADOS_CON_ENLACE and orden.has_access('write'):
                 orden._dcasa_marcar_enlace()
         return valores
 

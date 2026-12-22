@@ -3,13 +3,14 @@
 El caso que lo pidió: una clienta cotizó una cama cuando había, le sacaron el enlace de pago, la última cama se vendió
 en tienda a las 4:41 p. m. y ella pagó a la medianoche con el enlace todavía abierto. Ahora el enlace dura las horas de
 Ajustes (8 de fábrica), la página dice cuánto le queda o que venció, y no se abre el pago de lo que ya no está."""
+import contextlib
 import json
 from datetime import timedelta
 
 from freezegun import freeze_time
 
 from odoo import fields
-from odoo.exceptions import ValidationError
+from odoo.exceptions import AccessError, ValidationError
 from odoo.tests import HttpCase, TransactionCase, tagged
 
 from ..models.enlace_pago_vigencia import cuanto_falta, dia_y_hora, hora_bonita
@@ -109,6 +110,19 @@ class TestElEnlaceVence(EnlaceVigenciaComun, TransactionCase):
             active_model='sale.order', active_id=self.orden.id).create({})
         self.assertEqual(self.orden.dcasa_enlace_vence, fields.Datetime.now() + timedelta(hours=8))
         self.assertIn('Este enlace vale hasta mañana a las 12:00 a. m.', asistente.dcasa_vence_texto)
+
+    def test_quien_no_puede_editar_la_venta_no_le_alarga_el_enlace(self):
+        jefa = self.env['res.users'].create({
+            'name': 'Jefa Vigencia Prueba', 'login': 'jefa.vigencia.prueba',
+            'group_ids': [(6, 0, [self.env.ref('sales_team.group_sale_salesman').id])]})
+        otra = self.env['res.users'].create({
+            'name': 'Otra Vigencia Prueba', 'login': 'otra.vigencia.prueba',
+            'group_ids': [(6, 0, [self.env.ref('sales_team.group_sale_salesman').id])]})
+        self.orden.user_id = jefa
+        with contextlib.suppress(AccessError):
+            self.env['payment.link.wizard'].with_user(otra).with_context(
+                active_model='sale.order', active_id=self.orden.id).default_get(['res_id'])
+        self.assertFalse(self.orden.dcasa_enlace_vence)
 
     def test_la_marca_no_se_copia(self):
         self.sacar_enlace()
