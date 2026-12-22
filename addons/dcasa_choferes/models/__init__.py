@@ -22,3 +22,5 @@ from . import etapa_venta  # noqa: F401
 from . import tablero_mover  # noqa: F401
 # Deshacer un «Entregado» marcado por error (Gerencia, decisión de la dueña, 20 dic 2026).
 from . import deshacer  # noqa: F401
+# «Mis pedidos»: la página de la persona de la Zona con todo lo que vendió (en qué paso va cada pedido y qué le toca).
+from . import mis_pedidos_paso, mis_pedidos  # noqa: F401

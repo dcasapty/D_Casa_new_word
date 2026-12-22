@@ -1938,7 +1938,8 @@ pantalla contra Conversaciones y esto es lo que quedó. Capturas antes y despué
    hoy» y «cotizado hoy» pasaron a «Resultados»), «Nuevo cliente», «Ráfaga» (`oculta: true` en `funciones.js`: sus métodos del
    servidor y sus componentes siguen) y «Pausar la Zona» (solo en CRM › Configuración › Zona de Ataque › Ajustes; el aviso de
    pausa con «Reanudar» para Gerencia se queda). «Clientes · Resultados · Entregas» van UNA vez por tamaño: sobre la lista en la
-   computadora y en la barra de abajo en el celular.
+   computadora y en la barra de abajo en el celular. (Desde el 2026-12-22 «Entregas» es la página
+   «Mis pedidos», en el menú lateral; en el celular la barra de abajo la abre. Ver CHOFERES.md › «Mis pedidos».)
 10. **Etiqueta de venta.** Una pastilla en la cabecera: se ve siempre; un toque abre sus opciones (un menú chico que se
     desplaza; en el celular, una hoja) y otro la pone. Salió de «⋯».
 11. **Lo que no pidió.** «Citar» es un ícono al lado de la burbuja (no un renglón por mensaje) y «Mandar comprobante a Caja» un

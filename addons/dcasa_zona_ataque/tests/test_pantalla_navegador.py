@@ -644,7 +644,7 @@ class TestLasFuncionesEnchufadasEnElNavegador(PantallaCase):
             // («Nuevo cliente» y «Ráfaga» salieron de la pantalla el 2026-12-20: ``oculta`` en ``funciones.js``)
             const reales = ['cerrar_venta', 'lote', 'resultados', 'tres_versiones'];
             // (``mandar_chofer`` la enchufa dcasa_choferes cuando está instalado: no es una de las seis de la Zona)
-            const ids = () => za().funciones.map((f) => f.id).filter((id) => id !== 'mandar_chofer' && id !== 'entregas').sort().join();
+            const ids = () => za().funciones.map((f) => f.id).filter((id) => id !== 'mandar_chofer' && id !== 'mis_pedidos').sort().join();
             if (ids() !== reales.join()) { throw new Error('Funciones visibles: ' + ids()); }
             await esperar(() => document.querySelector('.o_za_barra'), 'la barra de funciones');
             // Si el servidor no trajera NINGÚN método, no hay barra ni botones (y nada se rompe)
@@ -1028,8 +1028,8 @@ class TestLaBarraInferiorEnElCelular(PantallaCase):
             if (document.querySelector('.o_za_barra')) { throw new Error('En el celular no hay pestañas arriba: solo la barra de abajo'); }
             const items = [...nav.querySelectorAll('.o_za_nav_item')];
             // Sin «Ráfaga» ni «Nuevo» (pedido del dueño, 2026-12-20).
-            // Solo Clientes · Resultados (· Entregas si están los choferes): «Lote» se abre desde su aviso (dueño, 2026-12-20).
-            if (items.map(texto).filter((t) => t !== 'Entregas').join(',') !== 'Clientes,Resultados') { throw new Error('La barra: ' + items.map(texto).join(',')); }
+            // Solo Clientes · Resultados (· Mis pedidos si están los choferes): «Lote» se abre desde su aviso (dueño, 2026-12-20).
+            if (items.map(texto).filter((t) => t !== 'Mis pedidos').join(',') !== 'Clientes,Resultados') { throw new Error('La barra: ' + items.map(texto).join(',')); }
             for (const item of items) {
                 const b = item.getBoundingClientRect();
                 if (b.height < 43.5 || b.width < 43.5) { throw new Error('Tocable chico: ' + texto(item) + ' ' + b.width + 'x' + b.height); }

@@ -92,6 +92,9 @@ CHOFERES_GERENCIA = ('Ficha del chofer (no es un usuario de Odoo): exige Gerenci
                      '(exigir_gerencia) ANTES de cualquier sudo(); el PIN temporal se muestra una sola vez y nunca se '
                      'guarda en claro (ni en el rastro de la ficha); el sudo solo escribe el PIN, su candado y el '
                      'estado.')
+MIS_PEDIDOS = (
+    '«Mis pedidos»: exige ser la persona de la Zona o Gerencia (una vendedora, solo con su interruptor encendido; un '
+    'agente de IA nunca) ANTES del sudo, y solo da los pedidos propios (Gerencia, los de todas).')
 CHOFERES_ASIGNA = ('Entrega del chofer: exige Gerencia, administrador o la persona de la Zona de Ataque en el servidor '
                    '(exigir_asignador) ANTES del sudo; el estado solo cambia por _transicion (un UPDATE que compara el '
                    'estado de antes, con su fila en el libro que nadie edita); nunca toca inventario ni dinero.')
@@ -2023,14 +2026,27 @@ LISTA_BLANCA = {
                    'existe en el tablero (mandar, soltar, volver a ofrecer, mandar de nuevo: exigir_asignador; '
                    'recibido en bodega: exigir_recibidor), con el usuario real; nunca toca pagos, facturas ni '
                    'inventario.',
-    ('dcasa_choferes', 'dcasa.za.caso', 'za_mis_entregas'):
-        ZONA_API + ' «Entregas» (2026-12-18): solo la persona de la Zona y Gerencia (no un agente); solo lee en qué '
-                   'paso va cada venta de la Zona (la persona, las de sus casos; Gerencia, todas), sin dinero ni '
-                   'dirección.',
     ('dcasa_choferes', 'dcasa.za.caso', 'za_marcar_retiro'):
-        ZONA_API + ' «Retira en la tienda» desde «Entregas» (2026-12-18): solo la persona del caso y Gerencia (no '
+        ZONA_API + ' «Retira en la tienda» desde «Mis pedidos» (2026-12-18): solo la persona del caso y Gerencia (no '
                    'un agente); solo pone el método de retiro a una venta de la Zona que no dice cómo se entrega; '
                    'nunca toca pagos, facturas ni inventario.',
+    # --- «Mis pedidos» (2026-12-22): la página de la persona de la Zona ----------------------------------------------
+    ('dcasa_choferes', 'dcasa.mis.pedidos', 'panel'):
+        MIS_PEDIDOS + ' Solo lee: lo activo y lo entregado hoy; ``persona_id`` solo lo acepta de Gerencia.',
+    ('dcasa_choferes', 'dcasa.mis.pedidos', 'dias_anteriores'):
+        MIS_PEDIDOS + ' Solo lee, por partes, lo entregado antes de hoy.',
+    ('dcasa_choferes', 'dcasa.mis.pedidos', 'buscar'):
+        MIS_PEDIDOS + ' Solo lee, por partes, los pedidos de ese cliente o ese número.',
+    ('dcasa_choferes', 'dcasa.mis.pedidos', 'chat'):
+        MIS_PEDIDOS + ' Solo dice qué caso, conversación (sin sudo: una que pueda ver) o venta abrir.',
+    ('dcasa_choferes', 'dcasa.mis.pedidos', 'accion'):
+        MIS_PEDIDOS + ' El pedido tiene que ser suyo; vuelve a mirar el paso y solo hace la acción que ese paso le '
+                      'ofrece a quien llama, con el método que ya existe y sus permisos (za_enviar_comprobante_a_caja, '
+                      'za_enviar, za_marcar_retiro, _mandar_orden, _reofrecer, _recibir_en_bodega, entregado a mano). '
+                      'Nunca valida pagos ni mueve inventario.',
+    ('dcasa_choferes', 'dcasa.chofer.ajustes', 'write'):
+        'El write de siempre: el ACL solo se lo da a Gerencia y a los administradores. Solo agrega vaciar el menú '
+        'guardado en memoria cuando cambia el interruptor de «Mis pedidos» para las vendedoras.',
     # --- Tablero de entregas, «Reprogramar» y «Recibido en bodega» (2026-12-15) -------------------------------------
     ('dcasa_choferes', 'dcasa.chofer.entrega', 'action_reprogramar'):
         CHOFERES_ASIGNA + ' Solo abre la ventana del día acordado con el cliente: no cambia nada.',
