@@ -6212,6 +6212,48 @@
    ]
   },
   {
+   "id": "choferes-cierre-semanal",
+   "categoria": "facturar",
+   "tambien": [
+    "reportes"
+   ],
+   "grupo": "Envíos",
+   "titulo": "Pagarle la semana a un chofer: el cierre semanal",
+   "logras": "En Envíos › Cierre semanal de choferes ves, semana por semana y chofer por chofer, cuántos envíos entregó, cuánto está por pagarle y cuánto ya se le pagó. «Marcar pagada la semana» registra de una vez el pago de todos sus envíos por pagar de esa semana, a su contacto para pagarle y con el diario de los ajustes. «Ver envíos» abre el detalle pedido por pedido, que se filtra, se agrupa y se exporta a Excel.",
+   "nota": "Solo contabilidad y Gerencia. Cada envío se paga una sola vez: lo ya pagado no se repite. Si al chofer le falta el «Contacto para pagarle», no se paga nada y la pantalla lo dice. Lo que va en camino, «No estuvo en casa» o «Se devolvió» no se paga aquí: lo decide Gerencia. Un asistente de inteligencia artificial nunca paga.",
+   "destino": {
+    "menu": "dcasa_choferes_cuentas.menu_envios_cierre_semanal"
+   },
+   "palabras": [
+    "cierre semanal",
+    "pagar la semana al chofer",
+    "pago semanal de choferes",
+    "marcar pagada la semana",
+    "cuanto se le debe al chofer esta semana",
+    "exportar pagos de choferes",
+    "choferes"
+   ]
+  },
+  {
+   "id": "choferes-ve-su-pago",
+   "categoria": "administrar",
+   "grupo": "Envíos",
+   "titulo": "Que el chofer vea en su aplicación lo que se le paga",
+   "logras": "En Envíos › Ajustes de los choferes, «El chofer ve lo que se le paga» hace que en su celular vea el envío de cada viaje, si está por pagarle o ya se le pagó, y lo que tiene por cobrar en la semana. Ahí mismo pones en qué día empieza la semana, el día de pago y si un viaje que no se entregó también se paga.",
+   "nota": "Viene apagado. El chofer solo ve el envío de sus propios viajes: nunca precios, el total de la venta ni lo de otro chofer. Es la misma cuenta que Gerencia ve en el cierre semanal. Con envío gratis lee «Sin envío cobrado».",
+   "destino": {
+    "menu": "dcasa_choferes.menu_envios_choferes_ajustes"
+   },
+   "palabras": [
+    "el chofer ve su pago",
+    "cuanto le pagan al chofer",
+    "pago en la aplicacion del chofer",
+    "dia de pago de los choferes",
+    "semana de pago",
+    "choferes"
+   ]
+  },
+  {
    "id": "mi-cuenta-estado-entrega",
    "categoria": "vender",
    "tambien": [

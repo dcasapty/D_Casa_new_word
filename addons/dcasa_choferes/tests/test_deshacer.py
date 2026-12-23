@@ -88,6 +88,29 @@ class DeshacerComun(MoverComun):
 @tagged('post_install', '-at_install')
 class TestDeshacerEntregado(DeshacerComun):
 
+    def test_la_ventana_avisa_que_le_quita_el_viaje_y_el_pago_al_chofer(self):
+        """El dueño, 23 dic 2026: al mover una entrega ya entregada, se avisa a quién se le quita el viaje (y su pago)
+        y queda escrito quién lo hizo."""
+        entrega = self.entregada()
+        ventana = self.ventana('sin_tomar')
+        self.assertEqual(ventana.aviso_quita,
+                         'Esto le quita el viaje (y el pago) a Luis Inventado. Queda escrito que lo hiciste tú.')
+        self.assertIn('aviso_quita', self.env['dcasa.chofer.mover'].with_user(self.ger).get_view(
+            view_type='form')['arch'])
+        self.assertEqual(self.ventana_de_la_ficha(entrega).aviso_quita, ventana.aviso_quita)
+        ventana.nota = MOTIVO
+        ventana.action_mover()
+        ultima = entrega.evento_ids.sorted('id')[-1]
+        self.assertEqual((ultima.tipo, ultima.origen, ultima.usuario_id), ('deshace', 'gerencia', self.ger))
+        self.assertIn('Le quita el viaje (y el pago) a Luis Inventado.', ultima.nota)
+        self.assertIn(self.ger.name, ultima.nota)
+
+    def test_mover_lo_que_no_esta_entregado_no_avisa_de_ningun_pago(self):
+        entrega = self.mandada()
+        entrega._tomar(self.luis)
+        self.foto()
+        self.assertFalse(self.ventana('devuelta').aviso_quita)
+
     def test_a_en_camino_con_el_mismo_chofer(self):
         entrega = self.entregada()
         tomada_el, en_camino_el = entrega.tomada_el, entrega.en_camino_el

@@ -311,6 +311,8 @@ class DcasaChoferMover(models.TransientModel):
     que = fields.Char('Qué se hace', compute='_compute_movida')
     pedido = fields.Char(compute='_compute_movida')
     chofer_ahora = fields.Char('Lo lleva', compute='_compute_movida')
+    # Deshacer un «Entregado» le quita el viaje (y lo que se le paga por él) al chofer que lo entregó: se dice antes.
+    aviso_quita = fields.Char(compute='_compute_movida')
     chofer_id = fields.Many2one('dcasa.chofer', 'Chofer', domain=[('estado', '=', 'activo')])
     nota = fields.Text('Nota')
 
@@ -320,20 +322,28 @@ class DcasaChoferMover(models.TransientModel):
             pide = que = False
             deshace = False
             pedido = chofer = False
+            entregada = self.env['dcasa.chofer.entrega']
             if ventana.fila_id:
                 fila = ventana.fila_id.sudo()
                 pedido, chofer = fila.pedido, fila.chofer
                 if ventana.destino:
-                    etapa, estado, _entrega = fila._donde_esta()
+                    etapa, estado, entrega = fila._donde_esta()
                     movida = motor.movida(etapa, estado, ventana.destino)
                     pide, que = movida['pide'] or False, movida['texto'] or movida.get('motivo') or False
                     deshace = movida['accion'] in motor.ACCION_DESHACER
+                    entregada = entrega if deshace else entregada
             elif ventana.entrega_id:
                 entrega = ventana.entrega_id.sudo()
                 pedido, chofer = entrega.order_id.name or entrega.name, entrega.chofer_id.name or False
                 pide, deshace = motor.PIDE_NOTA, True
                 que = self.env._('Deshacer «Entregado» de %s', entrega.name)
-            ventana.update({'pide': pide, 'que': que, 'deshace': deshace, 'pedido': pedido, 'chofer_ahora': chofer})
+                entregada = entrega
+            quita = False
+            if entregada.estado == 'entregada' and entregada.chofer_id:
+                quita = self.env._('Esto le quita el viaje (y el pago) a %s. Queda escrito que lo hiciste tú.',
+                                   entregada.chofer_id.name)
+            ventana.update({'pide': pide, 'que': que, 'deshace': deshace, 'pedido': pedido, 'chofer_ahora': chofer,
+                            'aviso_quita': quita})
 
     def action_mover(self):
         exigir_mover(self.env)

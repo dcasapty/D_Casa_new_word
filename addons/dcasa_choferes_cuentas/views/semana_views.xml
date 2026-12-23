@@ -1,0 +1,180 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Envíos › Cierre semanal de choferes: una fila por chofer y por semana, con lo que está por pagarle y lo ya
+         pagado, y «Marcar pagada la semana». Gerencia y contabilidad (los que pagan al chofer). Se exporta a Excel con
+         la exportación de siempre de la lista; el detalle envío por envío es «Cuenta por chofer». -->
+
+    <record id="vista_chofer_semana_lista" model="ir.ui.view">
+        <field name="name">dcasa.chofer.semana.lista</field>
+        <field name="model">dcasa.chofer.semana</field>
+        <field name="arch" type="xml">
+            <list string="Cierre semanal de choferes" create="false" edit="false" delete="false"
+                  decoration-muted="estado == 'pagada'">
+                <field name="semana"/>
+                <field name="semana_fin" optional="show"/>
+                <field name="chofer_id" options="{'no_open': True}"/>
+                <field name="viajes" sum="Envíos"/>
+                <field name="monto_pendiente" sum="Por pagarle"/>
+                <field name="monto_por_decidir" sum="Por decidir" optional="show"/>
+                <field name="monto_pagado" sum="Ya pagado"/>
+                <field name="monto" sum="Total" optional="hide"/>
+                <field name="estado" widget="badge" decoration-warning="estado == 'por_pagar'"
+                       decoration-info="estado == 'por_decidir'" decoration-success="estado == 'pagada'"/>
+                <field name="contacto_pago_id" optional="hide" options="{'no_open': True}"/>
+                <field name="currency_id" column_invisible="True"/>
+                <button name="action_ver_envios" type="object" string="Ver envíos" class="btn-link"/>
+                <button name="action_pagar_semana" type="object" string="Marcar pagada la semana" class="btn-primary"
+                        invisible="estado != 'por_pagar'"
+                        confirm="Se registra el pago de todos los envíos por pagar de este chofer en esta semana, a su contacto para pagarle y con el diario de los ajustes. ¿Lo pagamos?"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="vista_chofer_semana_form" model="ir.ui.view">
+        <field name="name">dcasa.chofer.semana.form</field>
+        <field name="model">dcasa.chofer.semana</field>
+        <field name="arch" type="xml">
+            <form string="Cierre semanal de un chofer" create="false" edit="false" delete="false">
+                <header>
+                    <button name="action_pagar_semana" type="object" string="Marcar pagada la semana"
+                            class="btn-primary" invisible="estado != 'por_pagar'"
+                            confirm="Se registra el pago de todos los envíos por pagar de este chofer en esta semana, a su contacto para pagarle y con el diario de los ajustes. ¿Lo pagamos?"/>
+                </header>
+                <sheet>
+                    <div class="oe_title">
+                        <h1><field name="name"/></h1>
+                        <field name="estado" widget="badge" decoration-warning="estado == 'por_pagar'"
+                               decoration-info="estado == 'por_decidir'" decoration-success="estado == 'pagada'"/>
+                    </div>
+                    <div class="alert alert-warning" role="alert"
+                         invisible="contacto_pago_id or estado != 'por_pagar'">
+                        Este chofer no tiene «Contacto para pagarle». Ponlo en su ficha (Envíos › Choferes) antes de
+                        pagar la semana.
+                    </div>
+                    <group>
+                        <group string="La semana">
+                            <field name="chofer_id"/>
+                            <field name="semana"/>
+                            <field name="semana_fin"/>
+                            <field name="viajes"/>
+                            <field name="company_id" groups="base.group_multi_company"/>
+                        </group>
+                        <group string="El pago">
+                            <field name="monto_pendiente"/>
+                            <field name="monto_por_decidir" invisible="not monto_por_decidir"/>
+                            <field name="monto_pagado"/>
+                            <field name="contacto_pago_id"/>
+                            <field name="diario"/>
+                            <field name="currency_id" invisible="True"/>
+                        </group>
+                    </group>
+                    <field name="cuenta_ids" nolabel="1">
+                        <list>
+                            <field name="orden_id" string="Pedido"/>
+                            <field name="cliente_id"/>
+                            <field name="fecha" string="Entregado el"/>
+                            <field name="situacion" widget="badge" decoration-warning="situacion == 'pendiente'"
+                                   decoration-info="situacion == 'por_decidir'"
+                                   decoration-success="situacion == 'pagado'"/>
+                            <field name="monto" sum="Total"/>
+                            <field name="pagado_el"/>
+                            <field name="pagado_por_id"/>
+                            <field name="currency_id" column_invisible="True"/>
+                        </list>
+                    </field>
+                    <p class="text-muted">
+                        Es la misma cuenta que el chofer ve en su Historial. «Marcar pagada la semana» hace, por cada
+                        envío por pagar, lo mismo que «Pagar al chofer»: su factura y su pago. Lo que está «por decidir»
+                        (va en camino, «No estuvo en casa» o «Se devolvió») no se paga aquí.
+                    </p>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="vista_chofer_semana_pivote" model="ir.ui.view">
+        <field name="name">dcasa.chofer.semana.pivote</field>
+        <field name="model">dcasa.chofer.semana</field>
+        <field name="arch" type="xml">
+            <pivot string="Cierre semanal de choferes" disable_linking="True">
+                <field name="semana" interval="day" type="row"/>
+                <field name="chofer_id" type="col"/>
+                <field name="monto_pendiente" type="measure"/>
+                <field name="monto_pagado" type="measure"/>
+            </pivot>
+        </field>
+    </record>
+
+    <record id="vista_chofer_semana_grafica" model="ir.ui.view">
+        <field name="name">dcasa.chofer.semana.grafica</field>
+        <field name="model">dcasa.chofer.semana</field>
+        <field name="arch" type="xml">
+            <graph string="Envíos por semana" type="bar" stacked="True">
+                <field name="semana" interval="day"/>
+                <field name="chofer_id"/>
+                <field name="monto" type="measure"/>
+            </graph>
+        </field>
+    </record>
+
+    <record id="vista_chofer_semana_buscar" model="ir.ui.view">
+        <field name="name">dcasa.chofer.semana.buscar</field>
+        <field name="model">dcasa.chofer.semana</field>
+        <field name="arch" type="xml">
+            <search string="Cierre semanal de choferes">
+                <field name="chofer_id"/>
+                <filter name="por_pagar" string="Por pagar" domain="[('estado', '=', 'por_pagar')]"/>
+                <filter name="por_decidir" string="Por decidir" domain="[('monto_por_decidir', '>', 0)]"/>
+                <filter name="pagadas" string="Pagadas" domain="[('estado', '=', 'pagada')]"/>
+                <separator/>
+                <filter name="semana" string="Semana" date="semana"/>
+                <separator/>
+                <filter name="por_semana" string="Semana" context="{'group_by': 'semana:day'}"/>
+                <filter name="por_chofer" string="Chofer" context="{'group_by': 'chofer_id'}"/>
+                <filter name="por_estado" string="Estado" context="{'group_by': 'estado'}"/>
+            </search>
+        </field>
+    </record>
+
+    <record id="accion_chofer_semana" model="ir.actions.act_window">
+        <field name="name">Cierre semanal de choferes</field>
+        <field name="res_model">dcasa.chofer.semana</field>
+        <field name="view_mode">list,form,pivot,graph</field>
+        <field name="context">{'search_default_por_semana': 1}</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Todavía no hay envíos de choferes</p>
+            <p>Cuando un chofer entrega un pedido con envío, aquí sale su semana: cuánto está por pagarle y cuánto ya
+                se le pagó.</p>
+        </field>
+    </record>
+
+    <menuitem id="menu_envios_cierre_semanal" name="Cierre semanal de choferes"
+              parent="dcasa_contabilidad.menu_envios_root" action="accion_chofer_semana" sequence="11"
+              groups="account.group_account_user"/>
+
+    <!-- Los ajustes del pago semanal, en la ficha de siempre de los choferes. -->
+    <record id="vista_chofer_ajustes_form_pago" model="ir.ui.view">
+        <field name="name">dcasa.chofer.ajustes.form.pago</field>
+        <field name="model">dcasa.chofer.ajustes</field>
+        <field name="inherit_id" ref="dcasa_choferes.vista_chofer_ajustes_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='dias_historial']/.." position="after">
+                <p>
+                    <b>Pago semanal a los choferes.</b> Todo lo que el cliente paga por el envío es del chofer que lo
+                    entregó, y se le paga por semana (Envíos › Cierre semanal de choferes).
+                </p>
+                <group>
+                    <field name="pago_chofer_ve"/>
+                    <field name="pago_semana_empieza"/>
+                    <field name="pago_dia"/>
+                    <field name="pago_fallido"/>
+                </group>
+                <p class="text-muted">
+                    De fábrica: el chofer no ve dinero, la semana va de lunes a domingo, no hay día fijo de pago y un
+                    viaje que no se entregó lo decide Gerencia caso por caso. Con envío gratis por promoción no hay
+                    nada por pagarle (el chofer lee «Sin envío cobrado»).
+                </p>
+            </xpath>
+        </field>
+    </record>
+</odoo>

@@ -400,7 +400,7 @@ class MisEntregas(http.Controller):
             'hoy': Entrega.search_count(entregadas + [('cerrada_el', '>=', _a_utc(_inicio_del_dia(hoy)))]),
             'semana': Entrega.search_count(entregadas + [
                 ('cerrada_el', '>=', _a_utc(_inicio_del_dia(hoy - timedelta(days=hoy.weekday()))))]),
-            'cuantos': reglas.cuantos_txt,
+            'cuantos': reglas.cuantos_txt, 'pago_semana': chofer.sudo()._pago_de_la_semana(),
         })
 
     @http.route(RAIZ + '/cuenta', type='http', auth='public', methods=['GET'])

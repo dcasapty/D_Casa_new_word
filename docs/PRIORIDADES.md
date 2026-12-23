@@ -10,6 +10,15 @@ la producción. Apruébalo y punto.»); la revisión adversarial no se salta (re
 **Excepción desde el 2026-11-20: todo cambio de diseño se le muestra en capturas antes/después y espera su «sí»** («antes de cualquier cosa o
 cambio en el diseño me gustaría verlo antes»; ver LEEME_PRIMERO §2).
 
+## Estado al 2026-12-23: pago semanal a los choferes (rama `claude/choferes-pago-semanal`, sin desplegar)
+
+1. Mostrarle al dueño las capturas (`docs/capturas/choferes_pago_*.png`) y esperar su «sí»: es diseño y es dinero.
+2. Revisión adversarial antes de producción («Marcar pagada la semana» paga de verdad).
+3. Tras desplegar: encender «El chofer ve lo que se le paga» en Envíos › Ajustes de los choferes.
+4. Decisiones del dueño que siguen abiertas (hoy son ajustes con el valor de siempre): si un viaje fallido o devuelto se paga,
+   cuánto recibe el chofer con envío gratis (hoy nada; pide decisión de la contadora) y el día de corte y de pago.
+5. Los envíos entregados antes de encender la cuenta se anotan a mano en contabilidad (decisión del dueño): no hay pantalla.
+
 ## Estado al 2026-12-23: arrastrar pagos en «Pagos por validar» (rama `claude/pagos-arrastrar-columnas`, sin desplegar)
 
 1. Mostrarle al dueño las capturas (claro, oscuro y celular) y esperar su «sí»: es un cambio de diseño.

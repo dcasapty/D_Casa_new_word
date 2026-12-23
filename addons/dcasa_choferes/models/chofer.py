@@ -255,6 +255,11 @@ class DcasaChofer(models.Model):
             entrega._soltar(motivo, origen='sistema')
         return tomadas
 
+    def _pago_de_la_semana(self):
+        """Lo que el chofer lee arriba de su Historial: cuánto tiene por cobrar y cuánto ya se le pagó esta semana.
+        Aquí, nada: lo llena ``dcasa_choferes_cuentas`` (y solo si Gerencia encendió que el chofer lo vea)."""
+        return {}
+
     def action_ver_entregas(self):
         self.ensure_one()
         self.check_access('read')

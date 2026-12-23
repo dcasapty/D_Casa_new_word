@@ -134,8 +134,10 @@ class DcasaChoferEntregaDeshacer(models.Model):
         chofer = entrega.chofer_id
         antes = {'tomada_el': entrega.tomada_el, 'en_camino_el': entrega.en_camino_el}
         nombre = motor.NOMBRES_ETAPA[destino]
-        texto = self.env._('Se deshizo «Entregado» (lo hizo %(quien)s): vuelve a «%(adonde)s». Motivo: %(nota)s',
-                           quien=usuario.name, adonde=nombre, nota=nota)
+        # Queda escrito a quién se le quitó el viaje (y, con él, lo que se le paga) y quién lo hizo.
+        quita = self.env._(' Le quita el viaje (y el pago) a %s.', chofer.name) if chofer else ''
+        texto = self.env._('Se deshizo «Entregado» (lo hizo %(quien)s): vuelve a «%(adonde)s».%(quita)s Motivo: '
+                           '%(nota)s', quien=usuario.name, adonde=nombre, quita=quita, nota=nota)
         with self.env.cr.savepoint():
             entrega._transicion(
                 a, 'entregada', tipo=reglas.TIPO_DESHACE, origen='gerencia', chofer_de=chofer,

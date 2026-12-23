@@ -251,6 +251,17 @@ class DcasaChoferEntrega(models.Model):
     # Lo que ve el chofer (la lista blanca de ``motor/reglas.py``)
     # ------------------------------------------------------------------------
 
+    def _pago_del_viaje(self):
+        """Lo que se le paga al chofer por este viaje, para su pantalla (``reglas.pago_limpio``). Aquí, nada: lo llena
+        ``dcasa_choferes_cuentas`` con el envío que cobró la venta, y solo si Gerencia encendió que el chofer lo vea."""
+        return {}
+
+    def _con_pago(self, datos):
+        pago = reglas.pago_limpio(self._pago_del_viaje())
+        if pago:
+            datos['pago'] = pago
+        return datos
+
     def _vista_disponible(self):
         """La vista previa que ve cualquier chofer: número, zona, kilómetros, qué lleva, la fecha prometida, si pasa por
         peaje y la ruta hasta el centro de la zona. Nunca dirección, teléfono, nombre, precios ni la venta."""
@@ -263,7 +274,7 @@ class DcasaChoferEntrega(models.Model):
             # la tienda al centro del barrio.
             'peaje': bool(self._destino().dcasa_ubic_lugar_id.peaje), 'ruta_zona': self._ruta_zona_url(),
         }
-        return reglas.recortar(datos, reglas.CLAVES_DISPONIBLE)
+        return reglas.recortar(self._con_pago(datos), reglas.CLAVES_DISPONIBLE)
 
     def _vista_tomada(self):
         """Lo que ve el chofer que la tomó: lo anterior más a dónde llevarla y a quién avisarle. Reutiliza la página del
@@ -335,7 +346,7 @@ class DcasaChoferEntrega(models.Model):
         datos = {'codigo': self.codigo, 'numero': self.name, 'zona': self._zona_txt(), 'estado': self.estado,
                  'estado_texto': reglas.NOMBRES.get(self.estado, ''),
                  'cuando': fields.Datetime.to_string(cuando) if cuando else ''}
-        return reglas.recortar(datos, reglas.CLAVES_HISTORIAL)
+        return reglas.recortar(self._con_pago(datos), reglas.CLAVES_HISTORIAL)
 
     def _fachada_jpeg(self):
         """Los bytes de la foto de la casa (solo la ve quien la tomó: el controlador lo comprueba)."""
