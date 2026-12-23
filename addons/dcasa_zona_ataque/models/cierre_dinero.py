@@ -41,6 +41,14 @@ class AccountMovePagoDelServidor(models.Model):
             vals = {campo: valor for campo, valor in vals.items() if campo not in CAMPOS_DE_PAGO}
         return super().write(vals)
 
+    def _compute_amount(self):
+        # Odoo llama a este cálculo también «a mano» desde ``_inverse_tax_totals`` (al guardar una factura cuyo
+        # formulario manda ``tax_totals``). Fuera de un recálculo los campos no están protegidos, así que cada
+        # ``move.amount_residual = …`` se vuelve un ``write`` de la persona y la regla de arriba lo rechazaba: no se
+        # podía guardar una factura de proveedor hecha a mano (2026-12-23). El cálculo es del servidor.
+        # sudo-contable-ok: solo recalcula totales, saldo y estado de pago desde los apuntes; no recibe valores.
+        return super(AccountMovePagoDelServidor, self.sudo())._compute_amount()
+
     @api.model_create_multi
     def create(self, vals_list):
         # Al crear se descartan (no se rechazan): el formulario de factura manda ``payment_state = 'not_paid'`` al
