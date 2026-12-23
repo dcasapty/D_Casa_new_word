@@ -1,13 +1,22 @@
 """«Pagos por validar» en el Inicio (docs/WHATSAPP_INTERNO.md): los comprobantes que esperan, con las mismas respuestas
 de WhatsApp («Sí entró», «No entró», «Entró otro monto») y sin necesitarlo. APAGADO de fábrica. Lo pinta
-``dcasa_interfaz``."""
-from odoo import api, models
+``dcasa_interfaz``.
+
+La vista de columnas (pedido del dueño, 23 dic 2026: «arrastrar el estado de un pago») no agrega nada que escriba:
+soltar una tarjeta en «Validados» es «Sí entró» y en «Rechazados» es «No entró», con los mismos métodos de aquí. Para
+pintarla, la tarjeta trae además lo validado y lo rechazado de HOY (sin imagen ni texto del cliente) y, por cada pago
+que espera, si quien mira lo puede arrastrar. Lo ya resuelto no se mueve: no existe una reversa del pago."""
+from datetime import datetime, time
+
+from odoo import api, fields, models
+from odoo.addons.dcasa_conversaciones.models import horario as H
 from odoo.exceptions import AccessError, UserError
 
 from .comprobante import FORMAS
 from .pago_cobro import dinero
 
 MAX_EN_INICIO = 20
+MAX_RESUELTOS = 12
 
 
 class ZaComprobanteInicio(models.Model):
@@ -33,8 +42,34 @@ class ZaComprobanteInicio(models.Model):
                 # Revisión de dinero B2: quien lo mandó no lo valida.
                 'propio': comprobante.enviado_por == self.env.user,
                 'su_compra': comprobante._es_su_compra(self.env.user)})
+            # Solo se arrastra lo que también se contesta con un toque (lo vuelve a revisar el servidor al soltar).
+            filas[-1]['arrastra'] = not (filas[-1]['propio'] or filas[-1]['su_compra'] or a_mano)
         return {'cantidad': self.sudo().search_count(dominio), 'filas': filas,
-                'motivos': list(self.env['dcasa.za.pago.pregunta']._motivos().values())}
+                'motivos': list(self.env['dcasa.za.pago.pregunta']._motivos().values()),
+                'validados': self._resueltos_de_hoy('validado'), 'rechazados': self._resueltos_de_hoy('rechazado')}
+
+    @api.model
+    def _resueltos_de_hoy(self, estado):
+        """Las columnas «Validados» y «Rechazados»: lo resuelto hoy (día de Panamá), lo último primero. Solo para
+        mirar: sin imagen, sin adjuntos y sin el texto del cliente. Quien llama ya comprobó que valida pagos."""
+        horario = self.env['dcasa.juan.ajustes'].obtener().horario()
+        hoy = H.a_local(fields.Datetime.now(), horario)
+        desde = H.a_utc(datetime.combine(hoy.date(), time.min, tzinfo=hoy.tzinfo))
+        dominio = [('estado', '=', estado), ('resuelto_en', '>=', desde)]
+        canales = dict(self._fields['resuelto_canal']._description_selection(self.env))
+        filas = []
+        for comprobante in self.sudo().search(dominio, order='resuelto_en desc, id desc', limit=MAX_RESUELTOS):
+            cuando = H.a_local(comprobante.resuelto_en, horario)
+            filas.append({
+                'id': comprobante.id, 'cliente': comprobante.partner_id.display_name,
+                'orden': comprobante.orden_id.name,
+                'monto': comprobante.monto_pagado if estado == 'validado' else comprobante.monto_esperado,
+                'forma': dict(FORMAS).get(comprobante.forma) or '',
+                'quien': comprobante.resuelto_por.name or '',
+                'hora': f"{cuando.hour % 12 or 12}:{cuando.minute:02d} {'a. m.' if cuando.hour < 12 else 'p. m.'}",
+                'canal': canales.get(comprobante.resuelto_canal) or '',
+                'motivo': comprobante.motivo_rechazo or ''})
+        return {'cantidad': self.sudo().search_count(dominio), 'filas': filas}
 
     @api.model
     def _del_inicio(self, comprobante_id):

@@ -1514,7 +1514,8 @@ LISTA_BLANCA = {
     ('dcasa_zona_ataque', 'dcasa.za.comprobante', 'action_ver_pedido'): ACCION_VENTANA,
     ('dcasa_zona_ataque', 'dcasa.za.comprobante', 'inicio_pagos'):
         'Tarjeta «Pagos por validar» del Inicio: con su interruptor apagado, o si quien mira no es Caja (o es un '
-        'agente), devuelve None; nunca la imagen ni el texto del cliente.',
+        'agente), devuelve None; nunca la imagen ni el texto del cliente. Solo lee: también lo validado y lo '
+        'rechazado de hoy para la vista de columnas (arrastrar usa inicio_si_entro e inicio_no_entro, sin nada nuevo).',
     ('dcasa_zona_ataque', 'dcasa.za.comprobante', 'inicio_si_entro'):
         'Exige el interruptor, Caja (no un agente) y no haberlo mandado uno mismo; bloquea la fila y registra el pago '
         'con «Pagar» COMO EL USUARIO, sin sudo.',

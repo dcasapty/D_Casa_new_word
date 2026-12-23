@@ -3136,3 +3136,17 @@ comprime** en producción (`br`): lo único sin comprimir son las 4 fuentes TTF 
   ajustes tras subir Odoo, mirar `https://dcasa-juan.dcasapty.workers.dev/salud`: `tienda.ajustes` debe decir `odoo` (2026-12-22).
 - **Abrir el PR de la subida lanza un CI de `pull_request`** aunque el título lleve `[skip ci]`: cancelarlo después del squash
   (51197300550, 2026-12-22).
+
+## Lo que enseñó «arrastrar pagos» (2026-12-23, rama `claude/pagos-arrastrar-columnas`)
+
+- **Arrastrar dinero no es arrastrar una entrega.** El tablero de choferes nunca toca pagos y tiene su `deshacer.py`; un
+  comprobante validado ya registró un pago y pudo confirmar la venta y publicar la factura. Sin una reversa escrita y
+  aprobada, la columna «Validados» no suelta tarjetas.
+- **Soltar = tocar el botón.** La vista de columnas no tiene métodos propios que escriban: al soltar abre la misma
+  confirmación y llama a `inicio_si_entro` / `inicio_no_entro`. Así los permisos y las pruebas de siempre la cubren.
+- **Arrastre nativo del navegador** (`draggable`, `dragstart`, `dragover`, `drop`) en un componente OWL: no funciona con
+  el dedo, y eso es lo que se quería (en el celular quedan los botones). La imagen de adentro lleva
+  `draggable="false"` para que se tome la tarjeta y no la foto. En las pruebas se mandan `DragEvent` con un
+  `DataTransfer` de verdad.
+- **Un worktree no trae `vendor/odoo`**: `scripts/test.sh` acepta `ODOO_DIR=/ruta/al/checkout/vendor/odoo`. Y si el
+  puerto está ocupado por otra sesión, se cambia `HTTP_PORT`; no se mata el proceso de otro.

@@ -82,6 +82,12 @@
 
     &:hover { background: rgba(255, 255, 255, .08); color: var(--dc-en-cabeza); }
 }
+// «Pagos por validar»: el interruptor Lista · Columnas, sobre la cabeza gris.
+.o_dcasa_pagos .o_dcasa_pagos_vista button {
+    color: var(--dc-en-cabeza-2);
+
+    &:hover, &[aria-pressed="true"] { color: var(--dc-en-cabeza); }
+}
 .o_dcasa_lista { border-color: var(--dc-linea); }
 .o_dcasa_meta { border-color: var(--dc-linea); }
 .o_dcasa_meta_barra { background: var(--dc-cabeza); }
