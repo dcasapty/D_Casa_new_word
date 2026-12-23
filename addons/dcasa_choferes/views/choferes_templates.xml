@@ -90,7 +90,7 @@
         @media (max-width: 359px) {
             .inter .riel { display: none; }
             h1 { font-size: 1.4rem; }
-            .chips { grid-template-columns: 1fr 1fr; }
+            main .chips { grid-template-columns: 1fr 1fr; }
         }
         .cab h1 { overflow-wrap: normal; }
         .noavisa { margin: 0 0 12px; color: var(--tinta); }
