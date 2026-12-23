@@ -282,7 +282,7 @@ el celular, el atajo de la barra de abajo de la Zona se queda y abre la página.
 
 **Cada cuadro** lleva foto, cliente, producto y destino, monto y abajo UNA cosa: un botón si le toca a ella o dónde está si lo
 tiene otro. Sin número, barra de pasos, hora ni botón de chat: tocar el cuadro abre el chat (la Zona si el pedido o el cliente
-tiene su caso; si no, Conversaciones; si nunca escribió, la venta).
+tiene su caso abierto; si no, o si el caso ya se cerró, Conversaciones; si nunca escribió, la venta).
 
 | Paso | Quién actúa | Botón |
 |---|---|---|
@@ -326,6 +326,26 @@ tiene su caso; si no, Conversaciones; si nunca escribió, la venta).
 - **Una cédula no pide «Mandar a Caja».** En la ventana de las fotos está «La que escogí no es un comprobante».
 - El mismo paso y el mismo botón salen en **la línea del pedido** arriba del chat ([ZONA_DE_ATAQUE.md](ZONA_DE_ATAQUE.md),
   última sección).
+
+**Filtrar por lo que toca hacer y el chat de un caso cerrado (23 dic 2026):**
+
+- **Las fichas de arriba.** En «Activos», una fila de fichas con su contador: «Todos» y una por cada cosa que toca, en el mismo
+  orden de la página: los problemas («Caja lo rechazó»…), «Mandar a Caja», «Elegir entrega», «Mandar al chofer», «Marcar
+  entregado» y lo que está en manos de otros («Caja revisa el pago», «En camino»…). Solo salen las que tienen algún pedido.
+  Tocar una ficha deja solo esos cuadros; tocarla otra vez o tocar «Todos» los muestra todos. Lo escogido se recuerda mientras
+  dure la sesión del navegador (`sessionStorage`); si la ficha recordada ya no tiene pedidos, se ven todos. La pestaña «Activos»
+  sigue contando todo. En el celular las fichas van en un renglón que se corre con el dedo.
+- **Por dentro.** No hay pasos nuevos: cada ficha sale de `motor.PASOS` (`motor.filtro`: lo que le toca a la persona se agrupa
+  por su botón, y por eso «Mandar a Caja» junta «Falta el pago» y «El cliente mandó su comprobante»; lo demás, por lo que dice
+  el cuadro). El paso no es una columna de la base (lo decide `_pasos` en memoria), así que los contadores no pueden salir de un
+  `GROUP BY`: `panel` los cuenta del mismo lote que ya calculó (`filtros`), sin una consulta más (la prueba de los 500 pedidos lo
+  mira). Como lo activo llega siempre completo, filtrar es escoger entre los cuadros que ya están en la pantalla (`filtro` de
+  cada cuadro); el día que lo activo se pagine, el filtro tiene que pasar al servidor.
+- **Un caso cerrado ya no lleva a un chat donde no se puede escribir.** Cuando el cliente ya compró, su caso de la Zona se
+  cierra y la pantalla de la Zona dice «Este caso ya está cerrado». Ahora, si el caso está cerrado y quien mira puede abrir un
+  chat de ese cliente (sin `sudo`: con sus propios permisos), tocar el cuadro abre ese chat en Conversaciones, donde se le
+  contesta si la ventana de 24 horas de WhatsApp sigue abierta. Con el caso abierto todo sigue igual, y sin un chat que pueda
+  abrir se abre el caso cerrado como antes.
 
 ### Orden de la lista del chofer (12 dic 2026)
 

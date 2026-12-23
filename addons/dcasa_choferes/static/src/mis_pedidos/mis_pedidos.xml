@@ -52,6 +52,18 @@
                 <p t-if="state.cargando" class="o_mp_vacio" role="status"><i class="fa fa-circle-o-notch fa-spin" aria-hidden="true"/> Buscando tus pedidos…</p>
 
                 <t t-elif="state.pestana === 'activos'">
+                    <!-- Lo que toca hacer: una ficha por paso, con su contador. Tocarla filtra; otra vez, lo quita. -->
+                    <div t-if="state.filtros.length > 1" class="o_mp_fichas" t-ref="fichas" role="group" aria-label="Filtrar por lo que toca hacer">
+                        <button type="button" class="o_mp_ficha" data-filtro="" t-att-class="{ o_activa: !filtroVigente }"
+                                t-att-aria-pressed="!filtroVigente ? 'true' : 'false'" t-on-click="() => this.filtrar('')">
+                            Todos <span class="o_mp_ficha_cuantos" t-esc="state.activos.length"/>
+                        </button>
+                        <button t-foreach="state.filtros" t-as="f" t-key="f.id" type="button" class="o_mp_ficha" t-att-data-filtro="f.id"
+                                t-att-class="{ o_activa: filtroVigente === f.id }" t-att-aria-pressed="filtroVigente === f.id ? 'true' : 'false'"
+                                t-on-click="() => this.filtrar(f.id)">
+                            <t t-esc="f.nombre"/> <span class="o_mp_ficha_cuantos" t-esc="f.cuantos"/>
+                        </button>
+                    </div>
                     <section t-foreach="secciones" t-as="seccion" t-key="seccion.id" class="o_mp_seccion" t-att-data-seccion="seccion.id">
                         <h2><t t-esc="seccion.titulo"/> <span class="o_mp_cuantos" t-esc="seccion.pedidos.length"/></h2>
                         <div class="o_mp_cuadros">

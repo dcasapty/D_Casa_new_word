@@ -345,6 +345,48 @@ class TestMisPedidosComprobantes(MisPedidosComun):
         self.assertEqual(activos[0]['id'], malo.id)
         self.assertEqual([c['problema'] for c in activos], [True, False, False, False])
 
+    # -- las fichas de arriba: filtrar por lo que toca hacer (2026-12-23) ---------------------------------------------
+
+    def test_las_fichas_cuentan_lo_que_toca_hacer(self):
+        self.de_la_zona(self.pedido_envio)                                  # mandar al chofer
+        self.de_la_zona(self.pedido_sin)                                    # elegir entrega
+        self.de_la_zona(self.pedido_retiro)                                 # en manos de otros
+        malo = self.de_la_zona(self.cotizacion(self.cliente_flete))         # el problema
+        self.comprobante(malo, 'rechazado')
+        falta_pago = self.de_la_zona(self.cotizacion(self.cliente('Con Comprobante')))
+        self.mensaje_con_foto(falta_pago.partner_id, ts=fields.Datetime.now() + timedelta(seconds=30))
+        datos = self.panel()
+        self.assertEqual([(f['id'], f['nombre'], f['cuantos']) for f in datos['filtros']], [
+            ('rechazado', 'Caja lo rechazó', 1), ('hacer_caja', 'Mandar a Caja', 1),
+            ('hacer_entrega', 'Elegir entrega', 1), ('hacer_chofer', 'Mandar al chofer', 1),
+            ('retiro', 'Listo para retirar en la tienda', 1)],
+            'en el orden de la página y solo las que tienen pedidos')
+        self.assertEqual(sum(f['cuantos'] for f in datos['filtros']), len(datos['activos']), 'cada pedido, una vez')
+        de_cada = {c['id']: c['filtro'] for c in datos['activos']}
+        self.assertEqual((de_cada[self.pedido_envio.id], de_cada[self.pedido_sin.id], de_cada[falta_pago.id]),
+                         ('hacer_chofer', 'hacer_entrega', 'hacer_caja'), 'el cuadro dice en qué ficha cae')
+        # Lo entregado no cuenta: las fichas son de lo activo.
+        self.validar(self.pedido_retiro.picking_ids)
+        self.assertNotIn('retiro', [f['id'] for f in self.panel()['filtros']])
+
+    def test_las_fichas_usan_los_pasos_que_ya_existen(self):
+        """Ninguna ficha se inventa: cada paso cae en una, y la de lo que le toca a la persona se llama como su botón
+        («Mandar a Caja» junta al que le falta el pago y al que ya mandó su comprobante)."""
+        for clave, (_orden, quien, problema, texto, boton, accion) in motor.PASOS.items():
+            with self.subTest(clave):
+                esperado = (f'hacer_{accion}', boton) if quien == motor.PERSONA and not problema else (clave, texto)
+                self.assertEqual(motor.filtro(clave), esperado)
+        self.assertEqual(motor.filtros(['pago', 'en_camino', 'comprobante', 'rechazado', 'como']), [
+            {'id': 'rechazado', 'nombre': 'Caja lo rechazó', 'cuantos': 1},
+            {'id': 'hacer_caja', 'nombre': 'Mandar a Caja', 'cuantos': 2},
+            {'id': 'hacer_entrega', 'nombre': 'Elegir entrega', 'cuantos': 1},
+            {'id': 'en_camino', 'nombre': 'En camino', 'cuantos': 1}])
+        self.assertEqual(motor.filtros([]), [])
+        nombres = {}
+        for clave in motor.PASOS:
+            ficha, nombre = motor.filtro(clave)
+            self.assertEqual(nombres.setdefault(ficha, nombre), nombre, 'una ficha, un solo nombre')
+
     # -- envío o retiro obligatorio (plan pago → chofer, 2026-12-18) --------------------------------------------------
 
     def test_sin_envio_ni_retiro_falta_decir_como_se_entrega(self):
@@ -468,6 +510,28 @@ class TestMisPedidosDeQuien(MisPedidosComun):
         self.assertEqual(Mis.chat(pedido.id), {'caso_id': False, 'conversacion_id': chat.id, 'orden_id': False})
         self.de_la_zona(pedido)
         self.assertEqual(Mis.chat(pedido.id)['caso_id'], pedido.sudo().dcasa_za_caso_id.id)
+
+    def test_con_el_caso_cerrado_se_abre_el_chat_donde_si_se_puede_escribir(self):
+        """El cliente ya compró y su caso se cerró: la Zona no deja escribir ahí. Se abre su chat en Conversaciones; sin
+        un chat que quien mira pueda abrir, el caso cerrado, como antes."""
+        Mis = self.Mis.with_user(self.zona)
+        pedido = self.de_la_zona(self.pedido_envio)
+        caso = pedido.sudo().dcasa_za_caso_id
+        nada = {'caso_id': False, 'conversacion_id': False, 'orden_id': False}
+        caso.write({'etapa': 'cerrado', 'cerrado_en': fields.Datetime.now()})
+        self.assertFalse(caso.abierto)
+        self.assertEqual(Mis.chat(pedido.id), {**nada, 'caso_id': caso.id}, 'nunca ha escrito: el caso cerrado')
+        chat = self.mensaje_con_foto(self.cliente_envio).conversacion_id
+        self.assertEqual(Mis.chat(pedido.id), {**nada, 'conversacion_id': chat.id})
+        self.assertEqual(self.Mis.with_user(self.ger).chat(pedido.id), {**nada, 'conversacion_id': chat.id})
+        # Sin sudo: un chat que quien mira no puede abrir no se le ofrece.
+        vacio = self.env['dcasa.conversacion']
+        with patch.object(type(self.Mis), '_chats_visibles', lambda modelo_, orden: vacio):
+            self.assertEqual(Mis.chat(pedido.id), {**nada, 'caso_id': caso.id})
+        # Con el caso abierto, todo sigue igual: la Zona.
+        caso.etapa = 'contactado'
+        self.assertTrue(caso.abierto)
+        self.assertEqual(Mis.chat(pedido.id), {**nada, 'caso_id': caso.id})
 
     def test_cada_quien_lo_suyo_y_gerencia_todo_con_su_selector(self):
         self.de_la_zona(self.pedido_envio)
@@ -668,8 +732,10 @@ class TestMisPedidosRendimiento(MisPedidosComun):
             self.Mis.with_user(self.zona).panel()          # calienta lo que se guarda en memoria
             self.env.invalidate_all()
             antes = self.env.cr.sql_log_count
-            activos = self.Mis.with_user(self.zona).panel()['activos']
+            datos = self.Mis.with_user(self.zona).panel()
+            activos = datos['activos']
             self.assertEqual({c['id'] for c in activos}, set(suyas.ids), 'salen todos, también los viejos')
+            self.assertEqual(sum(f['cuantos'] for f in datos['filtros']), len(activos), 'las fichas, del mismo lote')
             return self.env.cr.sql_log_count - antes
         pocas, muchas = consultas(20), consultas(n)
         self.assertLessEqual(muchas, pocas + 12, f'con 20: {pocas} consultas; con {n}: {muchas}')

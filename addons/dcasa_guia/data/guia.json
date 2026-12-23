@@ -5202,7 +5202,7 @@
    "categoria": "vender",
    "grupo": "Hoy",
    "titulo": "Ver tus pedidos y qué te toca hacer (Mis pedidos)",
-   "logras": "En «Mis pedidos» (menú lateral) ves en cuadros todo lo que vendiste, en la Zona de Ataque y en Conversaciones. En «Activos», arriba, «Te toca a ti»: cada cuadro trae un solo botón («Mandar a Caja», «Elegir entrega», «Mandar al chofer», «Pedir otra foto») y se hace ahí mismo. Si una foto no es un comprobante (una cédula, por ejemplo), lo marcas y no se vuelve a ofrecer. Si un pedido tiene un problema sale primero, en rojo, con el motivo y el botón que lo resuelve. Debajo, «En manos de otros»: solo dice dónde está el pedido (Caja revisa el pago, Bodega lo está alistando, En camino). «Entregados hoy» empieza de cero cada día. Toca un cuadro y se abre el chat de ese cliente.",
+   "logras": "En «Mis pedidos» (menú lateral) ves en cuadros todo lo que vendiste, en la Zona de Ataque y en Conversaciones. En «Activos», arriba, «Te toca a ti»: cada cuadro trae un solo botón («Mandar a Caja», «Elegir entrega», «Mandar al chofer», «Pedir otra foto») y se hace ahí mismo. Si una foto no es un comprobante (una cédula, por ejemplo), lo marcas y no se vuelve a ofrecer. Si un pedido tiene un problema sale primero, en rojo, con el motivo y el botón que lo resuelve. Debajo, «En manos de otros»: solo dice dónde está el pedido (Caja revisa el pago, Bodega lo está alistando, En camino). «Entregados hoy» empieza de cero cada día. Arriba de los cuadros hay unas fichas con su número («Todos», «Mandar a Caja», «Elegir entrega», «Mandar al chofer»…): toca una y quedan solo esos pedidos; tócala otra vez, o toca «Todos», y vuelven todos. Toca un cuadro y se abre el chat de ese cliente; si ya compró y su caso de la Zona se cerró, se abre en Conversaciones, que es donde le puedes escribir.",
    "nota": "Lo viejo no se borra: «Ver días anteriores» lo trae agrupado por día y el buscador encuentra cualquier pedido por cliente o por número. La usa la persona de la Zona (ve lo suyo) y Gerencia (ve lo de todas y escoge a la persona). Las vendedoras de la tienda, solo si Gerencia lo enciende en Envíos › Ajustes de los choferes. Quien confirma los pagos sigue siendo Caja.",
    "destino": {
     "menu": "dcasa_choferes.menu_mis_pedidos_root"
@@ -5211,6 +5211,8 @@
     "mis pedidos",
     "mis ventas",
     "que me toca",
+    "filtrar pedidos",
+    "este caso ya esta cerrado",
     "entregas de la zona",
     "estado de la entrega",
     "donde va el pedido",

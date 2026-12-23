@@ -148,6 +148,99 @@ class TestMisPedidosNavegador(MisPedidosComun, HttpCase):
             await esperar(() => texto(document.querySelector('.o_za_detalle h2')).includes('PRUEBA ENVIO'), 'el cliente en la Zona');
         """)
 
+    def test_tocar_el_cuadro_con_el_caso_cerrado_abre_conversaciones(self):
+        """El cliente ya compró y su caso se cerró: en la Zona no se le puede escribir; se abre su chat."""
+        self.mensaje_con_foto(self.cliente_envio)
+        self.pedido_envio.sudo().dcasa_za_caso_id.write({'etapa': 'cerrado', 'cerrado_en': fields.Datetime.now()})
+        self.navegar("""
+            await lista();
+            cuadro('PRUEBA ENVIO').querySelector('.o_mp_cliente').click();
+            await esperar(() => !document.querySelector('.o_mp') && !document.querySelector('.o_za_detalle')
+                && document.body.textContent.includes('CLIENTE DE PRUEBA ENVIO') && document.body.textContent.includes('Listo, ya pagué'), 'la conversación del cliente');
+        """)
+
+    FICHAS = """
+            const fichas = () => [...document.querySelectorAll('.o_mp_ficha')];
+            const ficha = (nombre) => fichas().find((f) => texto(f).startsWith(nombre));
+            const apretadas = () => fichas().filter((f) => f.getAttribute('aria-pressed') === 'true').map(texto).join('|');
+    """
+
+    def test_las_fichas_filtran_por_lo_que_toca_hacer(self):
+        self.browser_size = '1440x900'
+        self.navegar(self.FICHAS + """
+            await lista();
+            const todas = 'Todos 4|Caja lo rechazó 1|Elegir entrega 1|Mandar al chofer 1|Listo para retirar en la tienda 1';
+            if (fichas().map(texto).join('|') !== todas) { falla('Las fichas: ' + fichas().map(texto).join('|')); }
+            if (apretadas() !== 'Todos 4') { falla('Al entrar se ven todos: ' + apretadas()); }
+            // Tocar una ficha filtra.
+            ficha('Mandar al chofer').click();
+            await esperar(() => cuadros().length === 1 && cuadro('PRUEBA ENVIO') && apretadas() === 'Mandar al chofer 1', 'solo lo que va al chofer');
+            if (texto(document.querySelector('.o_mp_pestanas button')) !== 'Activos 4') { falla('La pestaña sigue contando todo'); }
+            leible([['.o_mp_ficha', 4.5], ['.o_mp_ficha.o_activa', 4.5]]);
+            sinScrollDeLado('Mis pedidos con las fichas');
+            // Otra ficha: cambia el filtro (una sola a la vez).
+            ficha('Elegir entrega').click();
+            await esperar(() => cuadros().length === 1 && cuadro('SIN METODO') && apretadas() === 'Elegir entrega 1', 'solo lo que falta elegir');
+            // Se recuerda al cambiar de pestaña…
+            document.querySelector('[data-pestana=hoy]').click();
+            await esperar(() => cuadro('Marta Entregada') && !fichas().length, 'entregados hoy, sin fichas');
+            document.querySelector('[data-pestana=activos]').click();
+            await esperar(() => cuadros().length === 1 && apretadas() === 'Elegir entrega 1', 'el filtro sigue');
+            if (window.sessionStorage.getItem('dcasa_choferes.mis_pedidos.filtro') !== 'hacer_entrega') { falla('No se guardó en la sesión'); }
+            // …y tocarla otra vez lo quita.
+            ficha('Elegir entrega').click();
+            await esperar(() => cuadros().length === 4 && apretadas() === 'Todos 4', 'todos otra vez');
+            if (window.sessionStorage.getItem('dcasa_choferes.mis_pedidos.filtro') !== null) { falla('El filtro quitado no se recuerda'); }
+            // «Todos» también lo quita.
+            ficha('Caja lo rechazó').click();
+            await esperar(() => cuadros().length === 1 && cuadros()[0].classList.contains('o_mp_problema'), 'solo el problema');
+            ficha('Todos').click();
+            await esperar(() => cuadros().length === 4, 'todos con «Todos»');
+            // Hecho lo último de una ficha, la ficha se va y se ven todos (no una página vacía).
+            ficha('Mandar al chofer').click();
+            await esperar(() => cuadros().length === 1, 'solo lo que va al chofer');
+            cuadro('PRUEBA ENVIO').querySelector('.o_mp_boton').click();
+            await esperar(() => !ficha('Mandar al chofer') && cuadros().length === 4 && apretadas() === 'Todos 4', 'que la ficha se fue');
+        """)
+
+    def test_las_fichas_se_recuerdan_al_volver_a_entrar(self):
+        """El filtro escogido sigue en la sesión del navegador: se entra ya filtrado."""
+        self.navegar(self.FICHAS + """
+            await lista();
+            // Un filtro que ya no existe no esconde nada.
+            window.sessionStorage.setItem('dcasa_choferes.mis_pedidos.filtro', 'no_existe');
+            const accion = odoo.__WOWL_DEBUG__.root.env.services.action;
+            await accion.doAction('dcasa_choferes.accion_mis_pedidos', { clearBreadcrumbs: true });
+            await esperar(() => cuadros().length === 4 && apretadas() === 'Todos 4', 'un filtro que no existe: todos');
+            window.sessionStorage.setItem('dcasa_choferes.mis_pedidos.filtro', 'hacer_entrega');
+            await accion.doAction('dcasa_choferes.accion_mis_pedidos', { clearBreadcrumbs: true });
+            await esperar(() => cuadros().length === 1 && cuadro('SIN METODO') && apretadas() === 'Elegir entrega 1', 'entra filtrado');
+        """)
+
+    def test_las_fichas_de_noche_y_en_el_celular(self):
+        self.browser_size = '390x844'
+        self.touch_enabled = True
+        self.navegar(self.FICHAS + """
+            await lista();
+            ficha('Elegir entrega').click();
+            await esperar(() => cuadros().length === 1, 'filtrado');
+            leible([['.o_mp_ficha', 4.5], ['.o_mp_ficha.o_activa', 4.5]]);
+            sinScrollDeLado('Las fichas en el celular');
+            for (const f of fichas()) {
+                if (f.getBoundingClientRect().height < 44) { falla('Una ficha chica para el dedo: ' + texto(f)); }
+            }
+            const tops = new Set(fichas().map((f) => Math.round(f.getBoundingClientRect().top)));
+            if (tops.size !== 1) { falla('En el celular las fichas van en un solo renglón que se corre'); }
+            // La escogida queda a la vista aunque esté al final del renglón.
+            ficha('Listo para retirar').click();
+            await esperar(() => { const r = ficha('Listo para retirar').getBoundingClientRect(); return r.left >= 0 && r.right <= window.innerWidth; }, 'la ficha escogida a la vista');
+            sinScrollDeLado('Las fichas corridas');
+            ficha('Elegir entrega').click();
+            await esperar(() => { const r = ficha('Elegir entrega').getBoundingClientRect(); return r.left >= 0 && r.right <= window.innerWidth; }, 'la ficha escogida a la vista');
+            const fondo = getComputedStyle(ficha('Elegir entrega')).backgroundColor;
+            if (fondo !== 'rgb(52, 60, 75)') { falla('De noche la ficha escogida va en gris, no ' + fondo); }
+        """, cookies={'color_scheme': 'dark'})
+
     def test_tocar_el_cuadro_sin_caso_abre_conversaciones(self):
         self.navegar("""
             await lista();
@@ -263,3 +356,27 @@ class TestCapturasDeMisPedidos(CapturasMixin, MisPedidosComun, HttpCase):
         self.capturar('/odoo/mis-pedidos', 'mis_pedidos_mandar_a_caja', (1440, 810, False), 'light',
                       [['ver', '.o_mp_cuadro'], ['.o_mp_boton', 'Mandar a Caja'], ['ver', '.o_mp_foto_chat img']],
                       'zona_choferes')
+
+    def test_las_fichas(self):
+        """Las fichas de «lo que toca hacer», sin filtro y con «Mandar al chofer» escogida: de día y de noche, en la
+        computadora (1366) y en el celular (390). Deja ``mis_pedidos_fichas_*.png``."""
+        cama = self.mueble('CAMA QUEEN', 368.69, (80, 110, 110, 300), (80, 200, 320, 260), (300, 260, 320, 300))
+        colchon = self.mueble('COLCHÓN FULL', 200.0, (60, 170, 340, 250))
+        mesa = self.mueble('COMEDOR', 304.67, (60, 130, 340, 150), (90, 150, 110, 290), (290, 150, 310, 290))
+        self.comprobante(self.pedido('Dora Díaz', 'Arraiján', colchon, self.metodo_envio, confirmar=False), 'rechazado')
+        self.pedido('Ana Solís', 'Arraiján', colchon, self.metodo_envio)
+        self.pedido('Luis Vega', 'La Chorrera', cama, self.metodo_envio)
+        self.de_la_zona(self.pedido_sin).partner_id.name = 'Eva Ríos'     # nadie ha dicho cómo se entrega
+        self.comprobante(self.pedido('Beto Castro', 'La Chorrera', mesa, self.metodo_envio, confirmar=False))
+        rosa = self.pedido('Rosa Méndez', 'La Chorrera', cama, self.metodo_envio, confirmar=False)
+        self.mensaje_con_foto(rosa.partner_id, ts=fields.Datetime.now() + timedelta(minutes=1), clase='comprobante')
+        self.pedido('Nico Paz', 'Capira', colchon, self.metodo_retiro)
+        fichas = [(f['nombre'], f['cuantos']) for f in self.panel()['filtros']]
+        self.assertEqual(fichas, [('Caja lo rechazó', 1), ('Mandar a Caja', 1), ('Elegir entrega', 1),
+                                  ('Mandar al chofer', 2), ('Caja revisa el pago', 1),
+                                  ('Listo para retirar en la tienda', 1)])
+        for tema, nombre_tema in (('light', 'claro'), ('dark', 'oscuro')):
+            for vista, nombre_vista in (((1366, 768, False), 'escritorio'), ((390, 844, True), 'celular')):
+                for pasos, que in (([], 'todos'), ([['.o_mp_ficha', 'Mandar al chofer']], 'filtrado')):
+                    self.capturar('/odoo/mis-pedidos', f'mis_pedidos_fichas_{que}_{nombre_tema}_{nombre_vista}', vista,
+                                  tema, [['ver', '.o_mp_cuadro'], ['ver', '.o_mp_ficha'], *pasos], 'zona_choferes')
