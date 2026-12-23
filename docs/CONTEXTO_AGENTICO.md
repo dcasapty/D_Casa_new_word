@@ -3136,3 +3136,16 @@ comprime** en producción (`br`): lo único sin comprimir son las 4 fuentes TTF 
   ajustes tras subir Odoo, mirar `https://dcasa-juan.dcasapty.workers.dev/salud`: `tienda.ajustes` debe decir `odoo` (2026-12-22).
 - **Abrir el PR de la subida lanza un CI de `pull_request`** aunque el título lleve `[skip ci]`: cancelarlo después del squash
   (51197300550, 2026-12-22).
+
+## Choferes: lo aprendido en el rediseño del 23 dic 2026
+
+- **Las pruebas de centinelas buscan cadenas en TODA la página, estilos incluidos.** `50.0`, `$`, `waze`, `tel:`, `chat`,
+  `saldo`, `cercania`, `metros` no pueden aparecer ni en un comentario de CSS ni en el id de un icono de `/choferes`.
+- **Un botón escondido con `display: none` mide 0 px** y tumba la prueba de «botones de 44 px»: la franja de «Tomar los
+  marcados» se esconde con `visibility`. Y un `<form>` pegado al borde tumba la de «16 px de margen»: va dentro de `.caja`.
+- **Con Chrome abierto en una prueba no se lee la base desde el hilo de la prueba** (comparten cursor: «no results to
+  fetch»). Leer antes lo que se va a comparar.
+- **El tope de 120 peticiones por minuto por IP** también frena las capturas con Playwright: una pasada por minuto.
+- **El worktree no trae `vendor/odoo`**: usar `ODOO_DIR=/home/user/D_Casa_new_word/vendor/odoo` con `scripts/test.sh`.
+- **Una base sin plan de cuentas no factura**: para capturas con datos de ejemplo, cargar el plan (`try_loading`) antes de sembrar.
+

@@ -60,6 +60,46 @@ TRANSICIONES_A_MANO = frozenset({
 TIPO_DESHACE = 'deshace'
 TRANSICIONES_DESHACER = frozenset({('entregada', 'tomada'), ('entregada', 'disponible'), ('entregada', 'no_estuvo')})
 
+# «Regresa a la tienda» (23 dic 2026): el chofer deja un pedido con el que YA había salido. No vuelve a la lista:
+# queda esperando hasta que Bodega lo recibe. SOLO con ``tipo='regresa'``.
+TIPO_REGRESA = 'regresa'
+TRANSICIONES_REGRESAR = frozenset({('tomada', 'pendiente')})
+
+# --- Avisos a Gerencia cuando algo se traba (en horas; 0 = apagado). Los de fábrica los dio el dueño (23 dic 2026):
+# nadie lo toma en 5 h, lo tomó y no sale en 2 h, va en camino y no cierra en 4 h. Son ajustes de Gerencia.
+HORAS_SIN_TOMAR = 5
+HORAS_SIN_SALIR = 2
+HORAS_SIN_CERRAR = 4
+MAX_HORAS_AVISO = 72
+
+
+def horas_de_aviso(horas):
+    """Las horas que valen para un aviso: un entero de 1 a ``MAX_HORAS_AVISO``; 0 o cualquier cosa rara = apagado
+    (nunca avisa por error)."""
+    if isinstance(horas, int) and not isinstance(horas, bool) and 0 < horas <= MAX_HORAS_AVISO:
+        return horas
+    return 0
+
+
+# --- Dejar un pedido: cinco motivos de un toque (23 dic 2026) ---------------------------------------------------------
+MOTIVOS_DE_DEJAR = [
+    ('no_puedo', 'No puedo ir'),
+    ('carro', 'Carro dañado'),
+    ('no_cabe', 'No cabe'),
+    ('otro_dia', 'El cliente pidió otro día'),
+    ('otro', 'Otro'),
+]
+
+
+def motivo_de_dejar(clave, texto=''):
+    """El motivo que queda en el libro: el nombre del motivo escogido o, con «Otro» (o sin escoger), lo que escribió
+    el chofer. Una clave que no existe cuenta como «sin escoger»."""
+    nombres = dict(MOTIVOS_DE_DEJAR)
+    if clave in nombres and clave != 'otro':
+        return nombres[clave]
+    return motivo_limpio(texto)
+
+
 # --- Cómo salió el viaje ---------------------------------------------------------------------------------------------
 RESULTADOS = {
     'entregada': {'texto': 'Entregado', 'nota_obligatoria': False,
@@ -226,7 +266,8 @@ def recortar(datos, claves):
 def puede_pasar(de, a, tipo=None):
     if (de, a) in TRANSICIONES:
         return True
-    return ((tipo == TIPO_REPROGRAMA and (de, a) in TRANSICIONES_REPROGRAMAR)
+    return ((tipo == TIPO_REGRESA and (de, a) in TRANSICIONES_REGRESAR)
+            or (tipo == TIPO_REPROGRAMA and (de, a) in TRANSICIONES_REPROGRAMAR)
             or (tipo == TIPO_REABRE and (de, a) in TRANSICIONES_REABRIR)
             or (tipo == TIPO_ENTREGA_MANO and (de, a) in TRANSICIONES_A_MANO)
             or (tipo == TIPO_DESHACE and (de, a) in TRANSICIONES_DESHACER))

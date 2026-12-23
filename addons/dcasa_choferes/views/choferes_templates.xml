@@ -71,8 +71,49 @@
         .cab .sub { margin: 4px 0 0; font-size: .85rem; color: var(--cab-sub); }
         .volver { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; margin: -8px 0 -6px;
                   font-weight: 600; font-size: .95rem; text-decoration: none; }
-        .icono-btn { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 48px;
-                     height: 48px; border: 1px solid rgba(255, 255, 255, .4); border-radius: 8px; }
+        .icono-btn { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 44px;
+                     height: 44px; border: 1px solid rgba(255, 255, 255, .4); border-radius: 8px; }
+        /* El interruptor «Disponible / No estoy»: un botón de formulario (sin script) en la cabecera. */
+        .inter { margin: 0; }
+        .inter button { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 4px;
+                        border: 0; background: none; color: #fff; cursor: pointer; white-space: nowrap;
+                        font: 600 .9rem Inter, sans-serif; }
+        .inter button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+        .inter .punto { width: 10px; height: 10px; border-radius: 50%; background: #B7BDCB; }
+        .inter .si .punto { background: #3FD07F; }
+        .inter .riel { position: relative; width: 44px; height: 26px; border: 2px solid rgba(255, 255, 255, .7);
+                       border-radius: 13px; }
+        .inter .riel::after { content: ''; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px;
+                              border-radius: 50%; background: #B7BDCB; }
+        .inter .si .riel::after { left: 21px; background: #3FD07F; }
+        .cab .lado { flex: none; display: flex; align-items: center; gap: 8px; }
+        @media (max-width: 359px) {
+            .inter .riel { display: none; }
+            h1 { font-size: 1.4rem; }
+            .chips { grid-template-columns: 1fr 1fr; }
+        }
+        .cab h1 { overflow-wrap: normal; }
+        .noavisa { margin: 0 0 12px; color: var(--tinta); }
+        .noavisa b { display: block; color: var(--fuerte); }
+        .noavisa a { color: var(--acento); font-weight: 700; }
+        /* Dejar el pedido: los motivos de un toque. */
+        .motivos { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 14px; padding: 0; border: 0; }
+        .motivos legend { margin: 0 0 10px; padding: 0; font: 600 1.15rem/1.2 Oswald, 'Arial Narrow', sans-serif;
+                          color: var(--fuerte); }
+        .motivos label { margin: 0; font: inherit; text-transform: none; letter-spacing: 0; cursor: pointer; }
+        .motivos input { position: absolute; opacity: 0; width: 1px; height: 1px; font-size: 1rem; }
+        .motivos span { display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px;
+                        border: 1px solid var(--borde); border-radius: 22px; background: var(--sup);
+                        color: var(--fuerte); font-weight: 600; }
+        .motivos input:checked + span { border-color: var(--azul); background: var(--azul); color: #fff; }
+        .motivos input:focus-visible + span { outline: 3px solid var(--fuerte); outline-offset: 2px; }
+        .frase { margin: 0 0 12px; color: var(--fuerte); font-weight: 600; }
+        @supports selector(:has(*)) {
+            .otro-campo { display: none; margin-bottom: 14px; }
+            form:has(input[value=otro]:checked) .otro-campo { display: block; }
+        }
+        .enlace { min-height: 44px; padding: 0; border: 0; background: none; color: var(--gris); cursor: pointer;
+                  font: inherit; text-decoration: underline; }
         h2 { margin: 20px 0 8px; font: 600 1rem/1.2 Oswald, 'Arial Narrow', sans-serif; text-transform: uppercase;
              letter-spacing: .06em; color: var(--acento); }
         main.caja { padding-top: 14px; padding-bottom: 20px; }
@@ -178,8 +219,7 @@
         .barra .boton:hover { background: #fff; }
         /* Con el teclado abierto, la franja y las pestañas no deben tapar el campo: se esconden mientras se escribe. */
         body:has(textarea:focus) .barra, body:has(textarea:focus) .nav,
-        body:has(input.campo:not([type=file]):focus) .barra, body:has(input.campo:not([type=file]):focus) .nav {
-            display: none; }
+        body:has(input.campo:not([type=file]):focus) .nav { display: none; }
         /* Celulares bajitos: la franja se queda en lo justo (sin la línea de ayuda y con el botón de 44 px). */
         @media (max-height: 620px) {
             :root { --alto-barra: 72px; }
@@ -295,9 +335,7 @@
         details[open] summary { border-bottom: 1px solid var(--borde); }
         details form { padding: 0 14px 14px; }
         details p.ayuda { margin: 12px 0 0; color: var(--gris); font-size: .92rem; }
-        details.dejar { margin-top: 22px; border: 2px solid var(--rojo); }
-        details.dejar summary { color: var(--rojo); text-align: center; list-style: none; }
-        details.dejar summary::-webkit-details-marker { display: none; }
+        .boton.dejar { margin-top: 22px; }
         .parada { margin: 0 0 4px; font: 400 1.35rem/1.1 Anton, Impact, 'Arial Narrow', sans-serif;
                   color: var(--acento); text-transform: uppercase; }
 
@@ -343,17 +381,28 @@
         <symbol id="i-grupo" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="6" rx="1"/><rect x="3" y="14" width="18" height="6" rx="1"/></symbol>
     </svg>
     <header class="cab">
-        <div class="caja fila">
-            <div>
-                <a t-if="atras" class="volver" t-att-href="atras"><svg class="ico chico" aria-hidden="true"><use href="#i-atras"/></svg><t t-out="atras_texto"/></a>
-                <p t-else="" class="marca">D'CASA Panamá · choferes</p>
-                <h1><t t-out="titulo"/></h1>
-                <p class="sub" t-if="sub"><t t-out="sub"/></p>
+        <div class="caja">
+            <a t-if="atras" class="volver" t-att-href="atras"><svg class="ico chico" aria-hidden="true"><use href="#i-atras"/></svg><t t-out="atras_texto"/></a>
+            <p t-else="" class="marca">D'CASA Panamá · choferes</p>
+            <div class="fila">
+            <h1><t t-out="titulo"/></h1>
+            <div class="lado" t-if="refresco or interruptor">
+                <form t-if="interruptor and chofer" class="inter" method="post" action="/choferes/disponible">
+                    <input type="hidden" name="csrf_token" t-att-value="csrf_token"/>
+                    <input type="hidden" name="volver" t-att-value="interruptor"/>
+                    <input type="hidden" name="estado" t-att-value="'no' if chofer.disponible else 'si'"/>
+                    <button type="submit" t-att-class="'si' if chofer.disponible else 'no'" role="switch"
+                            t-att-aria-checked="'true' if chofer.disponible else 'false'"
+                            t-att-title="'Toca para decir que no estás' if chofer.disponible else 'Toca para volver a estar disponible'"><span class="punto"/><t t-if="chofer.disponible">Disponible</t><t t-else="">No estoy</t><span class="riel"/></button>
+                </form>
+                <a t-if="refresco" class="icono-btn" t-att-href="refresco" aria-label="Actualizar ahora"><svg class="ico" aria-hidden="true"><use href="#i-recarga"/></svg></a>
             </div>
-            <a t-if="refresco" class="icono-btn" t-att-href="refresco" aria-label="Actualizar ahora"><svg class="ico" aria-hidden="true"><use href="#i-recarga"/></svg></a>
+            </div>
+            <p class="sub" t-if="sub"><t t-out="sub"/></p>
         </div>
     </header>
     <main class="caja">
+        <p class="noavisa" t-if="interruptor and chofer and not chofer.disponible"><b>No te estamos avisando de pedidos nuevos.</b><t t-if="cuentas.get('mias')">Llevas <t t-out="cuentas['mias']"/> <t t-if="cuentas['mias'] == 1">pedido</t><t t-else="">pedidos</t>: <a href="/choferes/mias"><t t-if="cuentas['mias'] == 1">entrégalo o déjalo</t><t t-else="">entrégalos o déjalos</t></a>.</t></p>
         <p t-if="aviso" t-att-class="'aviso error' if aviso.get('tipo') == 'error' else ('aviso ok' if aviso.get('tipo') == 'ok' else 'aviso')" role="status">
             <t t-out="aviso.get('texto')"/></p>
         <t t-out="0"/>
@@ -476,6 +525,7 @@
             <t t-set="titulo">Disponibles</t>
             <t t-set="sub"><t t-if="not disponibles">Sin pedidos por ahora</t><t t-elif="len(disponibles) == 1">1 pedido listo</t><t t-elif="vista == 'zona'"><t t-out="len(disponibles)"/> pedidos en <t t-out="len(grupos)"/> <t t-if="len(grupos) == 1">zona</t><t t-else="">zonas</t></t><t t-else=""><t t-out="len(disponibles)"/> pedidos listos</t> · actualizado a las <t t-out="a_las"/></t>
             <t t-set="refresco" t-value="'/choferes/disponibles'"/>
+            <t t-set="interruptor" t-value="'disponibles'"/>
             <t t-set="con_barra" t-value="elegir"/>
             <p class="tope" t-if="cupo['tope'] and cupo['lleva']">Llevas <t t-out="cupo['lleva']"/> de <t t-out="cupo['tope']"/> pedidos a la vez.<t t-if="cupo['lleno']"> Es lo más que puedes llevar: entrega o deja uno para tomar otro.</t></p>
             <div class="nada" t-if="not disponibles">
@@ -656,16 +706,7 @@
                 </details>
             </t>
 
-            <details class="dejar" t-att-open="'open' if abierto == 'dejar' else None">
-                <summary>No puedo llevarlo: dejar el pedido</summary>
-                <form method="post" t-att-action="'/choferes/entrega/' + pedido['codigo'] + '/dejar'">
-                    <input type="hidden" name="csrf_token" t-att-value="csrf_token"/>
-                    <p class="ayuda">No pasa nada: el pedido vuelve a la lista para que lo tome otro chofer, y tú dejas de ver su dirección y su teléfono. Avísanos por qué, en pocas palabras.</p>
-                    <label for="motivo_dejar">Por qué lo dejas</label>
-                    <textarea class="campo" id="motivo_dejar" name="motivo" maxlength="200" required="required"><t t-if="abierto == 'dejar'" t-out="nota"/></textarea>
-                    <button class="boton peligro" type="submit">Dejar el pedido</button>
-                </form>
-            </details>
+<a class="boton peligro dejar" t-att-href="'/choferes/entrega/' + pedido['codigo'] + '/dejar'">No puedo llevarlo: dejar el pedido</a>
 
             <div class="barra">
                 <div class="caja">
@@ -681,6 +722,37 @@
                     </t>
                 </div>
             </div>
+        </t>
+    </template>
+
+    <!-- Dejar un pedido: un motivo de un toque y un botón. Sin tono de castigo. Si ya salió con el mueble, lo regresa a
+         la tienda (no vuelve a la lista hasta que Bodega lo reciba). -->
+    <template id="chofer_dejar" name="Mis entregas: dejar un pedido">
+        <t t-call="dcasa_choferes.chofer_base">
+            <t t-set="titulo">Dejar el pedido</t>
+            <t t-set="sub"><t t-out="pedido['numero']"/><t t-if="pedido.get('zona')"> · <t t-out="pedido['zona'].split(', ')[0]"/></t><t t-if="pedido.get('piezas')"> · <t t-out="pedido['piezas']"/></t></t>
+            <t t-set="atras" t-value="'/choferes/entrega/' + pedido['codigo']"/>
+            <t t-set="atras_texto">Pedido <t t-out="pedido['numero']"/></t>
+            <t t-set="con_barra" t-value="True"/>
+            <form method="post" t-att-action="'/choferes/entrega/' + pedido['codigo'] + '/dejar'">
+                <input type="hidden" name="csrf_token" t-att-value="csrf_token"/>
+                <p t-if="error" class="aviso error" role="alert"><t t-out="error"/></p>
+                <fieldset class="motivos">
+                    <legend>¿Por qué lo dejas?</legend>
+                    <label t-foreach="motivos" t-as="m"><input type="radio" name="motivo_clave" t-att-value="m[0]" required="required"
+                           t-att-checked="'checked' if clave == m[0] else None"/><span><t t-out="m[1]"/></span></label>
+                </fieldset>
+                <div class="otro-campo">
+                    <label for="motivo_dejar">Cuéntanos en pocas palabras</label>
+                    <input class="campo" type="text" id="motivo_dejar" name="motivo" t-att-maxlength="max_motivo" t-att-value="escrito or None"/>
+                </div>
+                <p class="frase" t-if="pedido.get('en_camino')">Regrésalo a la tienda; Bodega lo recibe.</p>
+                <p class="frase" t-else="">No pasa nada: vuelve a la lista para que lo tome otro chofer.</p>
+                <p class="nota">Al dejarlo ya no ves la dirección ni el teléfono del cliente.</p>
+                <div class="barra">
+                    <div class="caja"><button class="boton" type="submit">Dejar el pedido</button></div>
+                </div>
+            </form>
         </t>
     </template>
 
@@ -712,6 +784,7 @@
             <t t-set="cuantas" t-value="len(en_camino) + len(por_salir)"/>
             <t t-set="sub"><t t-if="not cuantas">No llevas pedidos ahora</t><t t-else="">Llevas <t t-out="cuantas"/> <t t-if="cuantas == 1">pedido</t><t t-else="">pedidos</t><t t-if="en_camino"> · <t t-out="len(en_camino)"/> en camino</t></t></t>
             <t t-set="refresco" t-value="'/choferes/mias'"/>
+            <t t-set="interruptor" t-value="'mias'"/>
             <p class="tope" t-if="cupo['tope'] and cuantas">Llevas <t t-out="cupo['lleva']"/> de <t t-out="cupo['tope']"/> pedidos a la vez.<t t-if="cupo['lleno']"> Es lo más que puedes llevar: entrega o deja uno para tomar otro.</t></p>
             <div class="nada" t-if="not cuantas">
                 <div class="circ"><svg class="ico grande" aria-hidden="true"><use href="#i-camion"/></svg></div>
@@ -798,34 +871,24 @@
         </t>
     </template>
 
-    <!-- Pestaña «Cuenta»: avisos, instalar la app, PIN, llamar a la tienda y salir. -->
+    <!-- Pestaña «Cuenta»: avisos (ahí mismo se instala la app), PIN, llamar a la tienda y salir. -->
     <template id="chofer_cuenta" name="Mis entregas: cuenta">
         <t t-call="dcasa_choferes.chofer_base">
             <t t-set="titulo">Cuenta</t>
             <t t-set="sub">Hola, <t t-out="chofer.name"/> · <t t-out="chofer.celular"/></t>
-            <h2>Avisos y app</h2>
             <ul class="opciones">
-                <li><a href="/choferes/avisos"><svg class="ico" aria-hidden="true"><use href="#i-campana"/></svg>
-                    <span class="txt"><span class="t">Avisos de pedidos nuevos</span><span class="s"><t t-if="celulares">Activados en <t t-out="celulares"/> <t t-if="celulares == 1">celular</t><t t-else="">celulares</t></t><t t-else="">Actívalos para enterarte al momento</t></span></span>
-                    <span t-if="celulares" class="pill verde">Sí</span><svg class="ico chico" aria-hidden="true"><use href="#i-flecha"/></svg></a></li>
-                <li><a href="/choferes/avisos#instalar"><svg class="ico" aria-hidden="true"><use href="#i-bajar"/></svg>
-                    <span class="txt"><span class="t">Instalar la app</span><span class="s">Queda con su ícono en tu celular</span></span>
+                <li><a href="/choferes/avisos"><span class="txt"><span class="t">Avisos de pedidos nuevos</span></span>
+                    <span class="s"><t t-if="celulares">Sí</t><t t-else="">No</t></span><svg class="ico chico" aria-hidden="true"><use href="#i-flecha"/></svg></a></li>
+                <li><a href="/choferes/pin"><span class="txt"><span class="t">Cambiar mi PIN</span></span>
+                    <svg class="ico chico" aria-hidden="true"><use href="#i-flecha"/></svg></a></li>
+                <li t-if="tienda_tel"><a t-att-href="'tel:' + tienda_tel"><span class="txt"><span class="t">Llamar a la tienda</span></span>
                     <svg class="ico chico" aria-hidden="true"><use href="#i-flecha"/></svg></a></li>
             </ul>
-            <h2>Tu cuenta</h2>
-            <ul class="opciones">
-                <li><a href="/choferes/pin"><svg class="ico" aria-hidden="true"><use href="#i-llave"/></svg>
-                    <span class="txt"><span class="t">Cambiar mi PIN</span><span class="s">6 números que solo tú sepas</span></span>
-                    <svg class="ico chico" aria-hidden="true"><use href="#i-flecha"/></svg></a></li>
-                <li t-if="tienda_tel"><a t-att-href="'tel:' + tienda_tel"><svg class="ico" aria-hidden="true"><use href="#i-llamar"/></svg>
-                    <span class="txt"><span class="t">Llamar a la tienda</span><span class="s">Si algo no funciona · <t t-out="tienda"/></span></span>
-                    <svg class="ico chico" aria-hidden="true"><use href="#i-flecha"/></svg></a></li>
-            </ul>
+            <p class="nota">La tienda ve si estás disponible y cuándo abriste la app. No ve dónde estás.</p>
             <form method="post" action="/choferes/salir">
                 <input type="hidden" name="csrf_token" t-att-value="csrf_token"/>
-                <button class="boton peligro" type="submit"><svg class="ico" aria-hidden="true"><use href="#i-salir"/></svg>Salir</button>
+                <button class="enlace" type="submit">Salir</button>
             </form>
-            <p class="nota">El modo claro u oscuro sigue al de tu celular.</p>
         </t>
     </template>
 

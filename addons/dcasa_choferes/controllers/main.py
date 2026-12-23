@@ -71,6 +71,7 @@ CUENTA_INACTIVA = 'Tu cuenta no está activa. Habla con la tienda.'
 PIN_TEMPORAL = 'Elige un PIN nuevo: el que te dieron en la tienda era temporal.'
 NO_ESTA_LISTO = 'Esto todavía no está listo. Habla con la tienda.'
 SIN_MARCAR = 'Marca al menos un pedido para tomarlo. Si quieres uno solo, ábrelo con «Ver detalle».'
+VOLVISTE = ' Volviste a «Disponible».'
 CABECERAS = {
     'Cache-Control': 'no-store',
     'X-Robots-Tag': 'noindex, nofollow',
@@ -198,6 +199,7 @@ class MisEntregas(http.Controller):
         if chofer.pin_temporal:
             _aviso(PIN_TEMPORAL)
             return None, _a(RAIZ + '/pin')
+        chofer._marcar_visto()       # «última vez que abrió la aplicación» (a lo más una vez por minuto)
         return chofer, None
 
     def _pedido(self, codigo, chofer, *, mio=False):
@@ -479,12 +481,13 @@ class MisEntregas(http.Controller):
             return _a(RAIZ + '/disponibles')
         if entrega.chofer_id == chofer:
             return _a(f'{RAIZ}/entrega/{codigo}')      # ya la tenía: un segundo toque no repite nada
+        no_estaba = not chofer.disponible
         try:
             entrega._tomar(chofer)
         except (EntregaNoDisponible, TopeDePedidos, AccessError) as error:
             _aviso(error.args[0], 'error')
             return _a(RAIZ + '/disponibles')
-        _aviso('Listo, es tuya. Abajo ves adónde llevarla.', 'ok')
+        _aviso('Listo, es tuya. Abajo ves adónde llevarla.' + (VOLVISTE if no_estaba else ''), 'ok')
         return _a(f'{RAIZ}/entrega/{codigo}')
 
     @http.route(RAIZ + '/tomar-varios', type='http', auth='public', methods=['POST'],
@@ -517,6 +520,7 @@ class MisEntregas(http.Controller):
         if not entregas:
             _aviso(YA_NO_ESTA, 'error')
             return _a(RAIZ + '/disponibles')
+        no_estaba = not chofer.disponible
         try:
             tomadas, perdidas = entregas._tomar_varias(chofer)
         except (EntregaNoDisponible, TopeDePedidos, AccessError) as error:
@@ -533,13 +537,15 @@ class MisEntregas(http.Controller):
             texto += (f' {reglas.lista_de_numeros(nombrados)} ya no estaba: lo tomó otro chofer o ya no hace falta.'
                       if len(nombrados) == 1 else
                       f' {reglas.lista_de_numeros(nombrados)} ya no estaban: los tomó otro chofer o ya no hacen falta.')
-        _aviso(texto, 'ok')
+        _aviso(texto + (VOLVISTE if no_estaba else ''), 'ok')
         return _a(RAIZ + '/ruta' if len(tomadas) > 1 else f'{RAIZ}/entrega/{tomadas.codigo}')
 
-    @http.route(RAIZ + '/entrega/<string:codigo>/dejar', type='http', auth='public', methods=['POST'],
+    @http.route(RAIZ + '/entrega/<string:codigo>/dejar', type='http', auth='public', methods=['GET', 'POST'],
                 max_content_length=MAX_CUERPO)
-    def dejar(self, codigo, motivo='', **_parametros):
-        """El chofer deja un pedido que había tomado: vuelve a «disponible» para otro, con un motivo en el libro."""
+    def dejar(self, codigo, motivo='', motivo_clave='', **_parametros):
+        """El chofer deja un pedido que había tomado, con un motivo (uno de los cinco de un toque, o lo que escriba en
+        «Otro»). Si todavía no salió, vuelve a «disponible» para otro; si ya salió con el mueble, lo regresa a la
+        tienda y no se ofrece hasta que Bodega lo reciba. ``GET``: la pantalla para escoger el motivo."""
         chofer, salida = self._con_sesion()
         if salida:
             return salida
@@ -553,16 +559,40 @@ class MisEntregas(http.Controller):
         if entrega.estado != 'tomada' or entrega.chofer_id != chofer:
             _aviso('Ese pedido ya no lo llevas: no se repite nada.', 'info')
             return _a(RAIZ + '/entregas')
-        motivo = motivo if isinstance(motivo, str) else ''
+        if request.httprequest.method != 'POST':
+            return self._pagina_de_dejar(entrega, chofer)
+        escrito = motivo if isinstance(motivo, str) else ''
+        motivo = reglas.motivo_de_dejar(motivo_clave, escrito)
+        salio = bool(entrega.en_camino_el)
         try:
             entrega._dejar(chofer, motivo)
         except EntregaNoDisponible as error:
             _aviso(error.args[0], 'error')
             return _a(RAIZ + '/entregas')
         except UserError as error:      # falta el motivo…
-            return self._pedido_con_error(entrega, chofer, error.args[0], resultado='dejar', nota=motivo)
-        _aviso('Listo: dejaste el pedido. Ya lo puede tomar otro chofer y tú dejas de ver su dirección.', 'ok')
+            return self._pagina_de_dejar(entrega, chofer, error=error.args[0], clave=motivo_clave, escrito=escrito)
+        _aviso('Listo: dejaste el pedido. Regrésalo a la tienda; Bodega lo recibe.' if salio else
+               'Listo: dejaste el pedido. Ya lo puede tomar otro chofer y tú dejas de ver su dirección.', 'ok')
         return _a(RAIZ + '/entregas')
+
+    def _pagina_de_dejar(self, entrega, chofer, error='', clave='', escrito=''):
+        return _pagina('dcasa_choferes.chofer_dejar', {
+            'chofer': chofer, 'pestana': 'mias', 'pedido': entrega._vista_tomada(), 'error': error,
+            'motivos': reglas.MOTIVOS_DE_DEJAR, 'clave': clave if clave in dict(reglas.MOTIVOS_DE_DEJAR) else '',
+            'escrito': reglas.motivo_limpio(escrito), 'max_motivo': reglas.MAX_MOTIVO})
+
+    @http.route(RAIZ + '/disponible', type='http', auth='public', methods=['POST'], max_content_length=MAX_CUERPO)
+    def disponible(self, estado='', volver='', **_parametros):
+        """El interruptor «Disponible / No estoy» (un formulario con su CSRF, sin script). «No estoy» no le cierra
+        nada: solo deja de recibir avisos de pedidos nuevos."""
+        chofer, salida = self._con_sesion()
+        if salida:
+            return salida
+        if _limite():
+            return _tope(chofer)
+        if estado in ('si', 'no'):
+            chofer._poner_disponible(estado == 'si')
+        return _a(RAIZ + ('/mias' if volver == 'mias' else '/disponibles'))
 
     @http.route(RAIZ + '/entrega/<string:codigo>/en-camino', type='http', auth='public', methods=['POST'],
                 max_content_length=MAX_CUERPO)

@@ -128,6 +128,7 @@ class DcasaChoferTablero(models.Model):
         for entrega in entregas:
             columna = motor.etapa(entrega.estado, hoy=hoy, reprogramada_para=entrega.reprogramada_para,
                                   recibida=bool(entrega.recibida_en_bodega_el),
+                                  regresa=entrega._regresa_a_la_tienda(),
                                   cerrada_dia=dia_panama(entrega.cerrada_el))
             if columna is None:
                 valores[entrega.picking_id.id] = None
@@ -137,7 +138,7 @@ class DcasaChoferTablero(models.Model):
                 ultimo.get(entrega.id) or entrega.create_date
             if entrega.estado == 'no_estuvo':
                 falta = FALTAS['llamar']
-            elif entrega.estado == 'devuelta':
+            elif entrega.estado == 'devuelta' or columna == 'devuelta':
                 falta = FALTAS['recibir']
             elif entrega.estado == 'pendiente' and columna == 'por_mandar':
                 falta = FALTAS['hoy_toca'] if entrega.reprogramada_para else (

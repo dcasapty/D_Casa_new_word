@@ -106,6 +106,48 @@ página única se partió en **cinco pestañas con una barra fija abajo**, cada 
 - **No entró en esta tanda** (anotado): el pago por viaje; cerrar la entrega en pantalla propia; «Abrir toda la ruta en Google
   Maps» con varias paradas; que la lista no se recargue entera cada minuto (pide script); que el aviso abra el pedido concreto.
 
+### Disponibilidad mínima (23 dic 2026)
+
+Aprobada por el dueño con maquetas («más minimalista»): sin horarios, sin «hasta cuándo» y sin lugar preferido. Código:
+`models/disponibilidad.py`, la ruta `POST /choferes/disponible` y las plantillas; pruebas en `tests/test_disponibilidad.py`.
+
+- **En la ficha del chofer** (Envíos › Choferes): **«Disponible»** (sí de fábrica: nada cambia al desplegar; Gerencia lo puede mover
+  por él), **«Última vez que abrió la aplicación»** (se anota a lo más una vez por minuto, con un `UPDATE` directo y sin llenar
+  el rastro) y **«Sin aplicación»** (un chofer sin PIN: Gerencia le asigna y marca por él).
+- **En `/choferes`**: un interruptor chico en la cabecera de «Disponibles» y de «Mías», con una palabra: «Disponible» (punto
+  verde) o «No estoy» (punto gris). Es un formulario con CSRF, sin script. Apagado, la pantalla dice «No te estamos avisando de
+  pedidos nuevos.» y, solo si lleva pedidos, «Llevas N pedido(s): entrégalo o déjalo.» con enlace a «Mías». **«No estoy» no le
+  cierra nada**: ve la lista y puede tomar; **al tomar un pedido vuelve solo a «Disponible»** (decisión del dueño) y el aviso
+  lo dice («Volviste a «Disponible».»).
+- **Avisos push de pedido nuevo: solo a los disponibles** (y con PIN): `dcasa.chofer.push._celulares_para`. **Si entra un
+  pedido y no hay NINGÚN chofer disponible, Gerencia se entera al momento** (`_avisar_si_nadie_esta_disponible`, enganchado al
+  libro: todo camino a «disponible»). El pedido se queda en la lista igual.
+- **Cuenta**: tres renglones (Avisos de pedidos nuevos, Cambiar mi PIN, Llamar a la tienda), «Salir» como enlace discreto y la
+  línea «La tienda ve si estás disponible y cuándo abriste la app. No ve dónde estás.» (Instalar la app está en «Avisos».)
+- **Dejar el pedido** tiene su pantalla (`GET|POST /choferes/entrega/<código>/dejar`): cinco motivos de un toque (No puedo ir ·
+  Carro dañado · No cabe · El cliente pidió otro día · Otro, este con un campo de una línea), un botón y sin tono de castigo. El
+  motivo queda en el libro. **Si ya había tocado «Ya voy en camino»** la pantalla dice «Regrésalo a la tienda; Bodega lo
+  recibe.» y el pedido **no vuelve a «Disponibles»**: pasa a «esperando» con el tipo `regresa` en el libro y la marca
+  `regresa_a_tienda_el`; la sincronía no lo ofrece, en el Tablero sale en **«Devuelto: falta recibir en bodega»** y vuelve a la
+  lista cuando Bodega o Gerencia tocan **«Recibido en bodega»** (`_recibir_en_bodega`). No toca inventario ni dinero.
+- **Tablero de entregas**: arriba, una línea **«Choferes hoy»** con una ficha por chofer («● Nombre · disponible · lleva N»,
+  «· sin app», «· no está»; al pasar el ratón, hace cuánto abrió la aplicación). Si nadie está disponible y hay pedidos
+  esperando, empieza con la ficha ámbar **«Nadie disponible · N esperan · Asignar a mano»** (abre las entregas que esperan,
+  donde está «Asignar a un chofer»). La arma `dcasa.chofer.choferes_hoy` (solo para quien ve los envíos; los choferes no son
+  usuarios de Odoo y nunca la ven).
+- **Avisos a Gerencia cuando algo se traba** (Envíos › Ajustes de los choferes, **en horas, 0 = apagado**; de fábrica los que dio
+  el dueño): nadie lo toma en **5 h**, lo tomó y no sale en **2 h**, va en camino y no cierra en **4 h**. Cada uno sale **una
+  sola vez por entrega** (una marca por motivo, puesta con `UPDATE … WHERE marca IS NULL`); los revisa el cron de cada 5 minutos
+  (`_avisar_trabados`). **Por dónde** (`_avisar_a_gerencia`): un mensaje en la salida de bodega con su bandeja (como «pedido sin
+  tomar»), el **Telegram de Gerencia** que ya usa el sistema (`sale.order._dcasa_telegram_despues`, el bot de Brian, después del
+  commit) y, **si la venta es de la Zona de Ataque** (`dcasa_za_caso_id`), **también el bot de la Zona**
+  (`_za_mandar_a_la_zona`). Sin Telegram vinculado queda la bandeja. El texto solo lleva el número de la entrega, la zona y qué
+  pasa. **Un aviso que falla nunca rompe la entrega** (savepoint y `try`, con registro en nivel de advertencia).
+- **«Mandar al chofer» con un solo chofer con PIN**: se le asigna directo **solo si está «Disponible»**. Si dijo «No estoy», el
+  pedido queda en la lista, Gerencia recibe el aviso de «nadie disponible» y **no sale el correo «va en camino»** al cliente.
+- **No entró** (a propósito, versión mínima): horarios, «hasta cuándo», días y lugar preferido, «sin señales», motivos de lista
+  en «no estuvo» y «se devolvió», «dejar todos», y que «El cliente pidió otro día» pase solo a reprogramar (hoy es un motivo más).
+
 ### Viajes por lote y «Mi ruta» (tanda 2, 2026-12-11)
 
 Un chofer puede llevar **varios pedidos en un mismo viaje**. No hay un «viaje» aparte en la base: **el viaje es lo que el chofer
@@ -958,7 +1000,10 @@ nombre completo; (4) el número de días de la página del QR es el que ya dice 
 
 ## Pruebas
 
-`addons/dcasa_choferes/tests/` (todo con datos inventados): el rediseño por pestañas (`test_rediseno`: las reglas nuevas y la
+`addons/dcasa_choferes/tests/` (todo con datos inventados): la disponibilidad (`test_disponibilidad`: la ficha y la última vez,
+el interruptor, tomar en «No estoy», el push solo a los disponibles, el aviso de «nadie disponible» por la bandeja, por el
+Telegram de Gerencia y por el de la Zona, que un aviso caído no rompe nada, los tres avisos de trabado una sola vez, dejar con
+motivos, regresar a la tienda y «Recibido en bodega», mandar al único chofer que no está y la línea «Choferes hoy»), el rediseño por pestañas (`test_rediseno`: las reglas nuevas y la
 lista blanca, cada pestaña con su título y sin script, la dirección de siempre, los numeritos, la tarjeta con el peaje, la vista
 por zona y el orden por chofer, «Marcar los N», que «Tomar los marcados» dice cuál ya no estaba sin buscar pedidos ajenos, la ruta
 al centro de la zona y nunca a la casa, el paso a paso, Mías, el historial por día y su ajuste, Cuenta, los estados vacíos, que

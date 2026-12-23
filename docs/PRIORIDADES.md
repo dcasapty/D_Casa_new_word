@@ -10,6 +10,11 @@ la producción. Apruébalo y punto.»); la revisión adversarial no se salta (re
 **Excepción desde el 2026-11-20: todo cambio de diseño se le muestra en capturas antes/después y espera su «sí»** («antes de cualquier cosa o
 cambio en el diseño me gustaría verlo antes»; ver LEEME_PRIMERO §2).
 
+> **23 dic 2026 — Choferes (rama local `choferes-rediseno-tanda-1`, sin desplegar):** rediseño por pestañas (tanda 1) y
+> disponibilidad mínima, listos con pruebas. Sigue: enseñar capturas al dueño → CI → staging con su cuenta de chofer → su «sí».
+> Después: mostrar el pago por viaje (espera su decisión y la regla), cerrar la entrega en pantalla propia y la ruta completa
+> en Google Maps. Ver `docs/CHOFERES.md`.
+
 ## Estado al 2026-12-22 (noche): todo lo pendiente está en producción (`ec1c970d0d4d`, PR #184)
 
 1. **Probar el WhatsApp interno:** el dueño escanea el QR con el número interno; pasos en `docs/WHATSAPP_INTERNO.md`. Faltan de él:

@@ -612,9 +612,8 @@ class TestLasPestanasDelChofer(PestanasComun, HttpCase):
         self.assertEqual(texto.count('Ya voy en camino'), 1)
         # «No puedo llevarlo»: claro, con su motivo y sin castigo en el texto.
         self.assertIn('No puedo llevarlo: dejar el pedido', texto)
-        dejar = texto.split('No puedo llevarlo: dejar el pedido')[1].split('</details>')[0]
-        self.assertIn('No pasa nada', dejar)
-        self.assertRegex(dejar, r'<textarea[^>]*name="motivo"[^>]*required="required"')
+        self.assertIn(f'href="/choferes/entrega/{entrega.codigo}/dejar"', texto)
+        self.assertIn('No pasa nada', self.url_open(f'/choferes/entrega/{entrega.codigo}/dejar').text)
         for castigo in ('castig', 'multa', 'sanci', 'penaliz', 'descont', 'culpa', 'falta grave'):
             self.assertNotIn(castigo, texto.lower(), castigo)
         self.assertIn('Después de guardar ya no ves la dirección ni el teléfono', texto)
@@ -749,13 +748,12 @@ class TestLasPestanasDelChofer(PestanasComun, HttpCase):
         texto = respuesta.text
         self.assertIn('Hola, Luis Inventado', texto)
         self.assertIn(self.luis.celular, texto)
-        for enlace in ('href="/choferes/avisos"', 'href="/choferes/avisos#instalar"', 'href="/choferes/pin"',
-                       'href="tel:'):
+        for enlace in ('href="/choferes/avisos"', 'href="/choferes/pin"', 'href="tel:'):
             self.assertIn(enlace, texto)
         self.assertIn('Llamar a la tienda', texto)
         self.assertRegex(texto, r'<form method="post" action="/choferes/salir">\s*<input type="hidden" '
                                 r'name="csrf_token"')
-        self.assertIn('Actívalos para enterarte al momento', texto)
+        self.assertIn('La tienda ve si estás disponible y cuándo abriste la app. No ve dónde estás.', texto)
         self.sin_script(respuesta)
         self.assertIn('id="instalar"', self.url_open('/choferes/avisos').text)
         self.assertRegex(self.url_open('/choferes/pin').text, r'<a class="volver" href="/choferes/cuenta">')
@@ -946,6 +944,9 @@ class TestLasPestanasEnElNavegador(PestanasComun, HttpCase):
             ? barra.getBoundingClientRect().top : nav.top;
         return {ancho: document.scrollingElement.scrollWidth, anchoVisible: window.innerWidth,
                 letra: parseFloat(getComputedStyle(pestanas[0]).fontSize),
+                titulo: Math.round(document.querySelector('h1').getBoundingClientRect().height),
+                chips: Math.max(0, ...[...document.querySelectorAll('.chip')]
+                    .map((c) => c.scrollWidth - c.clientWidth)),
                 cortadas: etiquetas.filter((e) => e.scrollWidth > e.clientWidth).map((e) => e.textContent),
                 aire: Math.min(...pestanas.map((a, i) => (a.getBoundingClientRect().width
                     - etiquetas[i].getBoundingClientRect().width) / 2)),
@@ -970,6 +971,8 @@ class TestLasPestanasEnElNavegador(PestanasComun, HttpCase):
                 chico = self._js(browser, self.CHICO)
                 self.assertLessEqual(chico['ancho'], chico['anchoVisible'], f'hay scroll de lado: {chico}')
                 self.assertEqual(chico['cortadas'], [], 'ninguna etiqueta se corta')
+                self.assertLessEqual(chico['titulo'], 36, f'el título se partió en dos renglones: {chico}')
+                self.assertLessEqual(chico['chips'], 1, f'una opción de orden no cabe: {chico}')
                 self.assertGreaterEqual(chico['aire'], 8, f'la etiqueta toca el borde de su pestaña: {chico}')
                 self.assertEqual(chico['letra'], letra)
                 self.assertGreaterEqual(chico['toque'], 44)

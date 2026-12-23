@@ -6282,6 +6282,59 @@
    ]
   },
   {
+   "id": "choferes-disponibilidad",
+   "categoria": "vender",
+   "grupo": "Envíos",
+   "titulo": "Saber qué chofer está disponible y cuál no usa la aplicación",
+   "logras": "En Envíos › Tablero de entregas, arriba, la línea «Choferes hoy» trae una ficha por chofer: «disponible» y cuántos pedidos lleva, «no está» o «sin app». Cada chofer mueve en su celular un interruptor («Disponible» / «No estoy»); en Envíos › Choferes ves lo mismo en su ficha, con la última vez que abrió la aplicación, y lo puedes cambiar por él. A quien dijo «No estoy» no le llegan avisos de pedidos nuevos. Si nadie está disponible y hay pedidos esperando, la línea empieza con «Nadie disponible» y el enlace «Asignar a mano».",
+   "nota": "«No estoy» no le cierra nada al chofer: puede entrar y tomar un pedido, y al tomarlo vuelve solo a «Disponible». «Sin app» es un chofer sin PIN: le asignas los pedidos y los marcas por él. La tienda ve cuándo abrió la aplicación, nunca dónde está. Con un solo chofer con PIN que dijo «No estoy», «Mandar al chofer» ya no se lo asigna directo: el pedido queda en la lista y Gerencia recibe el aviso.",
+   "destino": {
+    "menu": "dcasa_choferes.menu_envios_choferes"
+   },
+   "grupos": [
+    "dcasa_base.group_gerencia",
+    "base.group_system"
+   ],
+   "palabras": [
+    "chofer disponible",
+    "no estoy",
+    "choferes hoy",
+    "sin app",
+    "sin aplicación",
+    "última vez que abrió la app",
+    "nadie disponible",
+    "asignar a mano",
+    "choferes"
+   ]
+  },
+  {
+   "id": "choferes-avisos-trabados",
+   "categoria": "vender",
+   "grupo": "Envíos",
+   "titulo": "Que Gerencia se entere cuando un pedido de chofer se traba",
+   "logras": "En Envíos › Ajustes de los choferes pones, en horas, cuándo avisar a Gerencia: si nadie toma el pedido, si lo tomaron y no sale, y si va en camino y no se cierra. Cada aviso sale una sola vez por pedido, a la bandeja de Odoo y al Telegram de Gerencia; si la venta es de la Zona de Ataque, también al Telegram de la Zona. Además, si entra un pedido y ningún chofer está disponible, el aviso sale al momento. Si un chofer deja un pedido con el que ya había salido, lo regresa a la tienda: aparece en el tablero en «Devuelto: falta recibir en bodega» y vuelve a la lista de los choferes cuando tocas «Recibido en bodega».",
+   "nota": "Los ajustes son solo de Gerencia; pon 0 para apagar un aviso. Los avisos dicen el número del pedido, la zona y qué pasa: nunca el nombre, la dirección ni el teléfono del cliente. Sin Telegram vinculado queda el mensaje en la bandeja de Odoo. «Recibido en bodega» no mueve inventario ni dinero.",
+   "destino": {
+    "menu": "dcasa_choferes.menu_envios_choferes_ajustes"
+   },
+   "grupos": [
+    "dcasa_base.group_gerencia",
+    "base.group_system"
+   ],
+   "palabras": [
+    "aviso a gerencia",
+    "pedido trabado",
+    "nadie toma el pedido",
+    "no sale",
+    "no cierra",
+    "telegram de gerencia",
+    "regresa a la tienda",
+    "recibido en bodega",
+    "dejar el pedido",
+    "choferes"
+   ]
+  },
+  {
    "id": "envio-quien-recibe",
    "categoria": "vender",
    "tambien": [

@@ -298,3 +298,45 @@
         .o_dcasa_mover_motivo { color: var(--za-mal, #A61B1B); }
     }
 }
+
+// «Choferes hoy» (23 dic 2026): una línea arriba del tablero con una ficha por chofer. Plano, sin sombras.
+.o_dcasa_choferes_hoy {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 16px 0;
+
+    .o_dcasa_choferes_titulo {
+        margin-right: 4px;
+        font-family: Anton, Impact, sans-serif;
+        font-size: 1.1rem;
+        text-transform: uppercase;
+        color: var(--dcasa-navy, #0B2160);
+    }
+    .o_dcasa_chofer_ficha {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        min-height: 32px;
+        padding: 2px 12px;
+        border: 1px solid var(--o-border-color, #D6DEF3);
+        border-radius: 16px;
+        background: var(--o-view-background-color, #fff);
+        font-weight: 600;
+        font-size: .9rem;
+    }
+    .o_dcasa_chofer_punto {
+        width: 10px;
+        height: 10px;
+        border-radius: 50%;
+        background: #8A93A8;
+    }
+    .o_dcasa_chofer_disponible .o_dcasa_chofer_punto { background: #17663A; }
+    .o_dcasa_chofer_nadie {
+        border-color: #FFF3D6;
+        background: #FFF3D6;
+        color: #7A4B00;
+        a { color: inherit; text-decoration: underline; }
+    }
+}

@@ -126,6 +126,22 @@ La receta completa, la que se usó en los despliegues 31 a 47, está en un solo 
 
 ## Bitácora de sesiones
 
+### 2026-12-23: la aplicación de los choferes por pestañas y la disponibilidad mínima (rama local `choferes-rediseno-tanda-1`; NO desplegado, sin push ni PR)
+
+- **Qué entró** (aprobado por el dueño con maquetas): `/choferes` pasó de una página larga a **cinco pestañas con barra fija**
+  (Disponibles · Mías · Ruta · Historial · Cuenta), vista **por zona** y **orden por chofer**, tarjeta corta con peaje, detalle
+  con la **ruta al centro de la zona** (nunca a la casa), pedido tomado paso a paso, historial por día (ajuste de días), modo
+  oscuro gris y celulares de 320 px. Encima, la **disponibilidad mínima**: interruptor «Disponible / No estoy», última vez que
+  abrió la app, push solo a los disponibles, aviso al momento si no hay nadie, tres avisos de «trabado» por Telegram (ajustes en
+  horas), dejar con motivos de un toque, «regresa a la tienda» y la línea «Choferes hoy» del tablero. Todo en `docs/CHOFERES.md`
+  › «La aplicación por pestañas» y «Disponibilidad mínima».
+- **Sin dinero**: no se muestra ningún pago al chofer (espera la decisión del dueño). Sin script nuevo; misma CSP.
+- **Es un cambio de diseño**: se le enseñan las capturas al dueño antes de staging. **Para producción falta**: CI completo,
+  staging con su cuenta de chofer y su «sí». Al desplegar, la base se actualiza sola (campos nuevos con valor de fábrica:
+  todos «Disponible», 7 días de historial, avisos en 5/2/4 horas).
+- **Ojo al probar**: los avisos de «trabado» salen por Telegram desde el primer cron después de desplegar para lo que ya lleve
+  más de esas horas (una vez por entrega). Si no se quiere, poner los tres ajustes en 0 antes.
+
 > Más reciente arriba. Cada entrada: fecha, qué quedó en producción (con el commit), qué quedó solo en staging, qué
 > sigue. Se guardan las diez más recientes; las viejas se resumen en una línea abajo y su texto completo pasa a
 > [historico/BITACORA_ANTERIOR.md](historico/BITACORA_ANTERIOR.md).

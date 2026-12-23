@@ -297,11 +297,14 @@ class TestLotesPorHttp(LotesComun, HttpCase):
         self.cerca._tomar(self.luis)
         pagina = self.url_open(f'/choferes/entrega/{self.cerca.codigo}').text
         self.assertIn('No puedo llevarlo: dejar el pedido', pagina)
-        self.assertIn('No pasa nada', pagina, 'dejarlo se dice sin regaño')
+        # Desde el 23 dic 2026 «dejar» tiene su pantalla: cinco motivos de un toque y, con «Otro», un campo corto.
+        self.assertIn(f'href="/choferes/entrega/{self.cerca.codigo}/dejar"', pagina)
+        pagina = self.url_open(f'/choferes/entrega/{self.cerca.codigo}/dejar').text
         self.assertIn(f'action="/choferes/entrega/{self.cerca.codigo}/dejar"', pagina)
-        self.assertRegex(pagina, r'<textarea[^>]*name="motivo"[^>]*required="required"')
-        self.assertRegex(pagina, r'<textarea[^>]*name="motivo"[^>]*maxlength="200"')
-        self.assertIn('Avísanos por qué', pagina)
+        self.assertEqual(pagina.count('name="motivo_clave"'), 5)
+        self.assertRegex(pagina, r'<input[^>]*name="motivo_clave"[^>]*required="required"')
+        self.assertRegex(pagina, r'<input[^>]*name="motivo"[^>]*maxlength="200"')
+        self.assertIn('No pasa nada', pagina, 'dejarlo se dice sin regaño')
 
     def test_deja_el_pedido_con_su_motivo_y_otro_chofer_lo_ve_disponible(self):
         self.entrar('luis', CELULAR_LUIS)
@@ -334,8 +337,7 @@ class TestLotesPorHttp(LotesComun, HttpCase):
             respuesta = self.post(f'/choferes/entrega/{self.cerca.codigo}/dejar', {'motivo': motivo})
             self.assertEqual(respuesta.status_code, 200, repr(motivo))
             self.assertIn(reglas.MENSAJE_MOTIVO, respuesta.text)
-            self.assertRegex(respuesta.text,
-                             r'<details class="dejar" open="open">\s*<summary>No puedo llevarlo: dejar el pedido')
+            self.assertIn('¿Por qué lo dejas?', respuesta.text, 'se queda en la pantalla de dejar')
         self.env.invalidate_all()
         self.assertEqual((self.cerca.estado, self.cerca.chofer_id), ('tomada', self.luis))
         self.assertEqual(len(self.cerca.evento_ids), 2)

@@ -495,6 +495,10 @@ class DcasaChoferEntrega(models.Model):
         por_id = {entrega.id: entrega for entrega in self.sudo()}
         return self.sudo().browse([por_id[i].id for i in ruta.ordenar_paradas(paradas, origen)])
 
+    def _regresa_a_la_tienda(self):
+        """¿Un chofer la dejó cuando ya había salido y Bodega todavía no la recibe? (``models/disponibilidad.py``.)"""
+        return bool(self._fields.get('regresa_a_tienda_el') and self.regresa_a_tienda_el)
+
     def _ya_no_hace_falta(self):
         """¿La salida o la venta se cancelaron? (Si es así se cierra la entrega y no se toma.)"""
         self.ensure_one()
@@ -833,7 +837,7 @@ class DcasaChoferEntrega(models.Model):
                 if not solo_lo_que_se_manda:
                     Entrega._crear_de(salida)
             elif entrega.estado == 'pendiente' and (not solo_lo_que_se_manda or entrega.mandada_el) \
-                    and not entrega._reprogramada_a_futuro():
+                    and not entrega._reprogramada_a_futuro() and not entrega._regresa_a_la_tienda():
                 # (Lo reprogramado para otro día no se ofrece antes de ese día: el cliente no estará.)
                 entrega._transicion('disponible', 'pendiente', tipo='ofrece', origen='sistema')
         # Lo que ya no está listo.
