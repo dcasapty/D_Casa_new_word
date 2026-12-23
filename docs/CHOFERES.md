@@ -963,6 +963,10 @@ marcó pagado.
 el flujo de «Pagar al chofer» (la misma acción sensible `pagar_envio_al_chofer`, confirmada por quien toca el botón): mismo
 diario, al **contacto para pagarle** del chofer, **una factura de proveedor y un pago por envío**.
 
+* **Antes de pagar, una ventana dice a quién, de qué semana y cuánto** (`dcasa.chofer.semana.pago`). El botón manda lo que la
+  persona tenía en pantalla (chofer, semana y monto) y el servidor lo compara dos veces, al abrir la ventana y al pagar: si
+  algo cambió (el número de la fila es de una vista y puede pasar a ser de otro chofer, o entró otro envío), **no paga nada**
+  y dice «Esto cambió desde que abriste la pantalla…».
 * **Nunca dos veces**: cada envío tiene su candado y lo ya pagado no entra. Tocar el botón otra vez no hace nada.
 * **Sin contacto para pagarle** o sin diario: no paga nada y dice qué falta.
 * Un envío cuya factura cambió después del despacho **se salta** y se nombra en el aviso; los demás se pagan.
@@ -971,13 +975,21 @@ diario, al **contacto para pagarle** del chofer, **una factura de proveedor y un
 * **Solo una persona** de contabilidad o Gerencia. Un agente de IA nunca (se comprueba en el servidor y la herramienta de
   Brian ya lo bloquea); **no es una herramienta de Brian ni del MCP**.
 
+**Pagado a otro contacto.** Si contabilidad le pagó el envío a un contacto distinto del que el chofer tiene ligado, **no
+cuenta como «Ya pagado» del chofer**: va en la columna «Pagado a otro contacto» (`monto_pagado_otro`), la semana queda en
+«Pagado a otro contacto: revisar» (no en «Pagada») y el chofer lo lee igual en su viaje y no lo ve sumado arriba.
+
 **Un envío por pagar no se puede crear a mano**: la lista de Envíos › Envíos por pagar no deja crear y el permiso es de solo
 lectura. Lo entregado antes de encender la cuenta (23 dic 2026) se anota a mano en contabilidad, fuera del sistema (decisión
 del dueño).
 
-**Mover una entrega ya entregada** (tablero o ficha): la ventana de «Deshacer entregado» ahora dice en rojo **«Esto le quita el
+**Mover una entrega ya entregada** (tablero o ficha): la ventana de «Deshacer entregado» dice en rojo **«Esto le quita el
 viaje (y el pago) a <chofer>. Queda escrito que lo hiciste tú.»** y la fila del libro lo repite («Le quita el viaje (y el pago)
-a …», con quién lo hizo). La nota de por qué se deshace sigue siendo obligatoria (decisión del 20 dic).
+a …», con quién lo hizo). Solo cuando de verdad pierde el viaje (a «Mandado, sin tomar» o a «Cliente no estaba»): a «En camino»
+lo conserva y no se avisa. «(y el pago)» solo se dice si la tienda lleva los envíos por pagar. **Si el envío ya se le pagó, no
+se deshace** (regla del 20 dic, `_pagado_al_chofer`): primero lo resuelve contabilidad. La nota de por qué se deshace sigue
+siendo obligatoria (decisión del 20 dic). Un error al calcular el pago nunca tumba la pantalla del chofer: sale sin esa línea
+y queda en el registro (`_con_pago`).
 
 Pruebas: `dcasa_choferes_cuentas/tests/test_pago_semanal.py`. Capturas: `docs/capturas/choferes_pago_*.png`.
 

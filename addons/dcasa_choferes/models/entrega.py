@@ -30,7 +30,8 @@ from odoo.addons.dcasa_envios.motor.tarjeta import TIENDA, url_ruta
 from odoo.addons.dcasa_invoice.models.entrega_facil import texto_cantidad
 from odoo.addons.dcasa_ubicacion.controllers.publico import buscar_en_google_maps
 from odoo.addons.dcasa_ubicacion.motor import casa
-from odoo.exceptions import AccessError, UserError
+from odoo.exceptions import AccessError, ConcurrencyError, UserError
+from odoo.service.model import PG_CONCURRENCY_EXCEPTIONS_TO_RETRY
 
 from ..motor import reglas, ruta
 
@@ -257,10 +258,23 @@ class DcasaChoferEntrega(models.Model):
         return {}
 
     def _con_pago(self, datos):
-        pago = reglas.pago_limpio(self._pago_del_viaje())
+        """Suma la clave ``pago`` si hay algo que decir. Un error al calcularla nunca tumba la pantalla del chofer:
+        queda en el registro y la página sale sin esa línea."""
+        try:
+            pago = reglas.pago_limpio(self._pago_del_viaje())
+        except (ConcurrencyError, *PG_CONCURRENCY_EXCEPTIONS_TO_RETRY):
+            raise
+        except Exception:  # noqa: BLE001 - el pago es un dato de más: el pedido se muestra igual
+            _logger.exception('Choferes: no se pudo calcular el pago del viaje %s.', self.name)
+            pago = None
         if pago:
             datos['pago'] = pago
         return datos
+
+    def _envios_por_pagar_encendidos(self):
+        """¿La empresa de esta entrega lleva los envíos por pagar al chofer? (La cuenta de ``dcasa_envios`` puesta.)"""
+        self.ensure_one()
+        return bool(self.sudo().company_id.dcasa_envio_cuenta_pasivo_id)
 
     def _vista_disponible(self):
         """La vista previa que ve cualquier chofer: número, zona, kilómetros, qué lleva, la fecha prometida, si pasa por

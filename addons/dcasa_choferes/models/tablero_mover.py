@@ -323,6 +323,7 @@ class DcasaChoferMover(models.TransientModel):
             deshace = False
             pedido = chofer = False
             entregada = self.env['dcasa.chofer.entrega']
+            adonde = False
             if ventana.fila_id:
                 fila = ventana.fila_id.sudo()
                 pedido, chofer = fila.pedido, fila.chofer
@@ -332,16 +333,18 @@ class DcasaChoferMover(models.TransientModel):
                     pide, que = movida['pide'] or False, movida['texto'] or movida.get('motivo') or False
                     deshace = movida['accion'] in motor.ACCION_DESHACER
                     entregada = entrega if deshace else entregada
+                    adonde = motor.ACCION_DESHACER.get(movida['accion'])
             elif ventana.entrega_id:
                 entrega = ventana.entrega_id.sudo()
                 pedido, chofer = entrega.order_id.name or entrega.name, entrega.chofer_id.name or False
                 pide, deshace = motor.PIDE_NOTA, True
                 que = self.env._('Deshacer «Entregado» de %s', entrega.name)
-                entregada = entrega
+                entregada, adonde = entrega, ventana.deshacer_a
             quita = False
-            if entregada.estado == 'entregada' and entregada.chofer_id:
-                quita = self.env._('Esto le quita el viaje (y el pago) a %s. Queda escrito que lo hiciste tú.',
-                                   entregada.chofer_id.name)
+            # Solo cuando de verdad pierde el viaje: a «En camino» lo conserva. El pago se nombra si la tienda lleva
+            # los envíos por pagar (un envío ya pagado no llega aquí: deshacerlo está bloqueado antes).
+            if entregada.estado == 'entregada' and entregada.chofer_id and adonde and adonde != 'en_camino':
+                quita = entregada._texto_quita_el_viaje(' ' + self.env._('Queda escrito que lo hiciste tú.'))
             ventana.update({'pide': pide, 'que': que, 'deshace': deshace, 'pedido': pedido, 'chofer_ahora': chofer,
                             'aviso_quita': quita})
 

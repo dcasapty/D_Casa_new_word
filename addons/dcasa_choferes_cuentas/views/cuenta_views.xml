@@ -24,6 +24,7 @@
                 <field name="monto_pendiente" sum="Por pagarle"/>
                 <field name="monto_por_decidir" sum="En camino o por decidir"/>
                 <field name="monto_pagado" sum="Ya pagado"/>
+                <field name="monto_pagado_otro" sum="Pagado a otro contacto" optional="show"/>
                 <field name="pagado_a_id" optional="show" options="{'no_open': True}"/>
                 <field name="pagado_el" optional="show"/>
                 <field name="pagado_por_id" optional="show" options="{'no_open': True}"/>

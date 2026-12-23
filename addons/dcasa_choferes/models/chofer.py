@@ -11,14 +11,18 @@ le dicta uno temporal («Dar un PIN nuevo») y el chofer elige el suyo al entrar
 minutos; diez, un día (los mismos escalones de los socios). Suspenderlo corta su sesión en la siguiente petición.
 """
 import hashlib
+import logging
 import secrets
 
 from odoo import api, fields, models
 from odoo.addons.dcasa_socios.models import reglas as R
 from odoo.addons.dcasa_socios.models.res_partner import PIN_CRYPT
-from odoo.exceptions import AccessError, ValidationError
+from odoo.exceptions import AccessError, ConcurrencyError, ValidationError
+from odoo.service.model import PG_CONCURRENCY_EXCEPTIONS_TO_RETRY
 
 from ..motor import reglas
+
+_logger = logging.getLogger(__name__)
 
 ESTADOS_CHOFER = [('activo', 'Activo'), ('suspendido', 'Suspendido')]
 # Lo que solo escribe el sistema (el login y los botones de Gerencia, con sudo): ni a mano ni por RPC.
@@ -259,6 +263,16 @@ class DcasaChofer(models.Model):
         """Lo que el chofer lee arriba de su Historial: cuánto tiene por cobrar y cuánto ya se le pagó esta semana.
         Aquí, nada: lo llena ``dcasa_choferes_cuentas`` (y solo si Gerencia encendió que el chofer lo vea)."""
         return {}
+
+    def _pago_de_la_semana_seguro(self):
+        """Lo mismo, para la página: un error al calcularlo no tumba el Historial (queda en el registro)."""
+        try:
+            return self._pago_de_la_semana()
+        except (ConcurrencyError, *PG_CONCURRENCY_EXCEPTIONS_TO_RETRY):
+            raise
+        except Exception:  # noqa: BLE001 - el total es un dato de más: el historial se muestra igual
+            _logger.exception('Choferes: no se pudo calcular el pago de la semana de la ficha %s.', self.id)
+            return {}
 
     def action_ver_entregas(self):
         self.ensure_one()

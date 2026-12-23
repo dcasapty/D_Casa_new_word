@@ -22,7 +22,9 @@ from odoo.exceptions import AccessError, UserError
 
 from .cuenta import DEPENDE_DE, SQL_BASE
 
-ESTADOS_SEMANA = [('por_pagar', 'Por pagar'), ('por_decidir', 'Por decidir'), ('pagada', 'Pagada')]
+ESTADOS_SEMANA = [('por_pagar', 'Por pagar'), ('por_decidir', 'Por decidir'),
+                  ('pagada_otro', 'Pagado a otro contacto: revisar'), ('pagada', 'Pagada')]
+CAMBIO = 'Esto cambió desde que abriste la pantalla: actualízala y vuelve a mirar antes de pagar. No pagué nada.'
 
 
 class DcasaChoferSemana(models.Model):
@@ -46,6 +48,9 @@ class DcasaChoferSemana(models.Model):
     monto_por_decidir = fields.Monetary('Por decidir', readonly=True,
                                         help='Va en camino, «No estuvo en casa» o «Se devolvió»: no se paga aquí.')
     monto_pagado = fields.Monetary('Ya pagado', readonly=True)
+    monto_pagado_otro = fields.Monetary(
+        'Pagado a otro contacto', readonly=True,
+        help='Se pagó a un contacto distinto del que el chofer tiene ligado: no cuenta como pagado al chofer.')
     estado = fields.Selection(ESTADOS_SEMANA, 'Estado', readonly=True)
     diario = fields.Char('Se paga por', compute='_compute_diario')
     cuenta_ids = fields.One2many('dcasa.chofer.cuenta', compute='_compute_cuenta_ids', string='Envíos de la semana')
@@ -60,8 +65,10 @@ class DcasaChoferSemana(models.Model):
                        SUM(monto_pendiente) AS monto_pendiente,
                        SUM(monto_por_decidir) AS monto_por_decidir,
                        SUM(monto_pagado) AS monto_pagado,
+                       SUM(monto_pagado_otro) AS monto_pagado_otro,
                        CASE WHEN SUM(monto_pendiente) > 0 THEN 'por_pagar'
                             WHEN SUM(monto_por_decidir) > 0 THEN 'por_decidir'
+                            WHEN SUM(monto_pagado_otro) > 0 THEN 'pagada_otro'
                             ELSE 'pagada' END AS estado
                   FROM filas
                  WHERE chofer_id IS NOT NULL
@@ -110,18 +117,47 @@ class DcasaChoferSemana(models.Model):
                 'context': {'search_default_por_chofer': 0}}
 
     def action_pagar_semana(self):
-        """«Marcar pagada la semana»: paga todos los envíos por pagar de este chofer en esta semana con el flujo de
-        «Pagar al chofer». Solo una persona de contabilidad o Gerencia (se comprueba aquí, antes de leer nada)."""
+        """«Marcar pagada la semana»: abre la ventana que dice a quién, de qué semana y cuánto, y es esa ventana la que
+        paga. El número de esta fila puede pasar a ser de otro chofer u otra semana con la lista abierta (es una
+        vista): por eso el botón manda lo que la persona estaba viendo (``visto_*``) y aquí se compara."""
         self.ensure_one()
+        self._exigir_quien_paga()
+        self.check_access('read')
+        visto = self.env.context
+        if 'visto_chofer' in visto and (
+                visto.get('visto_chofer') != self.chofer_id.id
+                or str(visto.get('visto_semana') or '') != fields.Date.to_string(self.semana)
+                or self.currency_id.compare_amounts(float(visto.get('visto_monto') or 0), self.monto_pendiente)):
+            raise UserError(self.env._(CAMBIO))
+        if self.currency_id.compare_amounts(self.monto_pendiente, 0) <= 0:
+            raise UserError(self.env._('%s no tiene envíos por pagar en esa semana: no hay nada que pagar.',
+                                       self.chofer_id.name))
+        ventana = self.env['dcasa.chofer.semana.pago'].create({
+            'chofer_id': self.chofer_id.id, 'semana': self.semana, 'company_id': self.company_id.id,
+            'monto': self.monto_pendiente})
+        return {'type': 'ir.actions.act_window', 'name': self.env._('Marcar pagada la semana'),
+                'res_model': ventana._name, 'res_id': ventana.id, 'view_mode': 'form', 'target': 'new'}
+
+    @api.model
+    def _exigir_quien_paga(self):
+        """Solo una persona de contabilidad o Gerencia; un agente de IA nunca. Antes de leer nada."""
         if not puede_pagar(self.env.user):
             raise AccessError(self.env._('Pagarle la semana al chofer es de contabilidad: lo hacen Gerencia o '
                                          'contabilidad.'))
         if self.env.user._brian_es_agente():
             raise AccessError(MENSAJE_AGENTES)
+
+    def _pagar_semana(self, monto_visto):
+        """Paga todos los envíos por pagar de esta fila con el flujo de «Pagar al chofer», si lo que hay por pagar es
+        lo que la persona vio (``monto_visto``). Devuelve el aviso."""
+        self.ensure_one()
+        self._exigir_quien_paga()
         self.check_access('read')
         chofer = self.chofer_id
         filas = self.env['dcasa.chofer.cuenta'].search(
             self._dominio_de_la_semana() + [('situacion', '=', 'pendiente')], order='fecha, id')
+        if self.currency_id.compare_amounts(sum(filas.mapped('monto')), monto_visto):
+            raise UserError(self.env._(CAMBIO))
         if not filas:
             raise UserError(self.env._('%s no tiene envíos por pagar en esa semana: no hay nada que pagar.',
                                        chofer.name))
@@ -154,11 +190,42 @@ class DcasaChoferSemana(models.Model):
         total = sum(fila.monto for fila in pagados)
         mensaje = self.env._(
             'Semana del %(dia)s de %(chofer)s: %(cuantos)s envío(s) pagado(s) a %(contacto)s, B/. %(total).2f en '
-            'total.',
-            dia=self.semana.strftime('%d/%m/%Y'), chofer=chofer.name, cuantos=len(pagados),
+            'total.', dia=self.semana.strftime('%d/%m/%Y'), chofer=chofer.name, cuantos=len(pagados),
             contacto=contacto.display_name, total=total)
         if saltados:
             mensaje += ' ' + self.env._('No se pagaron: %s', ' · '.join(saltados))
         return {'type': 'ir.actions.client', 'tag': 'display_notification', 'params': {
             'type': 'warning' if saltados else 'success', 'message': mensaje, 'sticky': bool(saltados),
-            'next': {'type': 'ir.actions.client', 'tag': 'soft_reload'}}}
+            'next': {'type': 'ir.actions.act_window_close'}}}
+
+
+class DcasaChoferSemanaPago(models.TransientModel):
+    """La ventana de «Marcar pagada la semana»: dice a quién, de qué semana y cuánto, y paga solo si eso sigue igual.
+    Guarda el chofer, la semana y el monto que la persona vio (no el número de la fila, que es de una vista)."""
+    _name = 'dcasa.chofer.semana.pago'
+    _description = 'Marcar pagada la semana de un chofer'
+
+    chofer_id = fields.Many2one('dcasa.chofer', 'Chofer', required=True, readonly=True, ondelete='cascade')
+    semana = fields.Date('Semana del', required=True, readonly=True)
+    semana_fin = fields.Date('Hasta el', compute='_compute_resumen')
+    company_id = fields.Many2one('res.company', 'Empresa', required=True, readonly=True)
+    currency_id = fields.Many2one(related='company_id.currency_id')
+    monto = fields.Monetary('Se le paga', readonly=True)
+    contacto_pago_id = fields.Many2one(related='chofer_id.contacto_pago_id', string='Se le paga a')
+    diario = fields.Char('Se paga por', compute='_compute_resumen')
+
+    @api.depends('semana', 'company_id')
+    def _compute_resumen(self):
+        for ventana in self:
+            ventana.semana_fin = ventana.semana + timedelta(days=6) if ventana.semana else False
+            ventana.diario = ventana.company_id.sudo().dcasa_envio_diario_id.display_name or ''
+
+    def action_pagar(self):
+        self.ensure_one()
+        Semana = self.env['dcasa.chofer.semana']
+        Semana._exigir_quien_paga()
+        fila = Semana.search([('chofer_id', '=', self.chofer_id.id), ('semana', '=', self.semana),
+                              ('company_id', '=', self.company_id.id)], limit=1)
+        if not fila:
+            raise UserError(self.env._(CAMBIO))
+        return fila._pagar_semana(self.monto)

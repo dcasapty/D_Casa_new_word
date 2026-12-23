@@ -80,7 +80,8 @@ SQL_BASE = f"""
                    % 7)) AS semana,
                CASE WHEN situacion = 'pendiente' THEN monto ELSE 0 END AS monto_pendiente,
                CASE WHEN situacion = 'por_decidir' THEN monto ELSE 0 END AS monto_por_decidir,
-               CASE WHEN situacion = 'pagado' THEN monto ELSE 0 END AS monto_pagado
+               CASE WHEN situacion = 'pagado' AND NOT pagado_a_otro THEN monto ELSE 0 END AS monto_pagado,
+               CASE WHEN situacion = 'pagado' AND pagado_a_otro THEN monto ELSE 0 END AS monto_pagado_otro
           FROM base
     )
 """
@@ -133,7 +134,13 @@ class DcasaChoferCuenta(models.Model):
                             help='Lo que la factura de la venta llevó a los envíos por pagar, sin ITBMS.')
     monto_pendiente = fields.Monetary('Por pagarle', readonly=True)
     monto_por_decidir = fields.Monetary('En camino o por decidir', readonly=True)
-    monto_pagado = fields.Monetary('Ya pagado', readonly=True)
+    monto_pagado = fields.Monetary(
+        'Ya pagado', readonly=True,
+        help='Lo pagado al contacto del chofer (o, si no hubo chofer de la pantalla, a quien se pagó).')
+    monto_pagado_otro = fields.Monetary(
+        'Pagado a otro contacto', readonly=True,
+        help='Se pagó, pero a un contacto distinto del que el chofer tiene ligado: no cuenta como pagado al chofer. '
+             'Hay que revisarlo.')
     entregado = fields.Integer('Envíos entregados', readonly=True,
                                help='1 si el chofer marcó el viaje «Entregado»; 0 si no.')
 

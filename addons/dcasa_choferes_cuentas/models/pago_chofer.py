@@ -72,8 +72,10 @@ class DcasaChoferEntregaPago(models.Model):
                 return {'estado': reglas.PAGO_TE_PAGAN, 'monto': monto}
             if deuda.estado != 'pagado':
                 return {'estado': reglas.PAGO_POR_PAGARTE, 'monto': monto, 'frase': self.env._('Por pagarte')}
+            # La misma regla de la cuenta de Gerencia (``pagado_a_otro``): solo es «a otro» si el chofer tiene un
+            # contacto ligado y se le pagó a uno distinto.
             contacto = entrega.chofer_id.contacto_pago_id
-            if contacto and deuda.chofer_id == contacto:
+            if not contacto or deuda.chofer_id == contacto:
                 return {'estado': reglas.PAGO_PAGADO, 'monto': monto,
                         'frase': self.env._('Pagado el %s', _dia_mes(deuda.pagado_el))}
             return {'estado': reglas.PAGO_REVISION, 'monto': monto,

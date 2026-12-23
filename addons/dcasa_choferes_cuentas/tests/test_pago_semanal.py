@@ -36,6 +36,18 @@ class PagoComun(CuentasComun):
         return self.Semana.with_user(usuario or self.contadora).search(
             [('chofer_id', '=', chofer.id), ('semana', '=', self.lunes)])
 
+    def ventana_de_pago(self, chofer, usuario=None):
+        """«Marcar pagada la semana» como la toca la persona: el botón manda lo que ve y abre la ventana."""
+        usuario = usuario or self.contadora
+        fila = self.semana_de(chofer, usuario)
+        accion = fila.with_context(visto_chofer=fila.chofer_id.id, visto_semana=str(fila.semana),
+                                   visto_monto=fila.monto_pendiente).action_pagar_semana()
+        self.assertEqual((accion['res_model'], accion['target']), ('dcasa.chofer.semana.pago', 'new'))
+        return self.env['dcasa.chofer.semana.pago'].with_user(usuario).browse(accion['res_id'])
+
+    def pagar_semana(self, chofer):
+        return self.ventana_de_pago(chofer).action_pagar()
+
     def facturas_de_proveedor(self):
         return self.env['account.move'].search_count([('move_type', '=', 'in_invoice')])
 
@@ -78,6 +90,15 @@ class TestElChoferVeSuPago(PagoComun):
         ventana.chofer_id = self.otro_contacto
         ventana.action_pagar()
         self.assertEqual(entrega._vista_historial()['pago']['estado'], 'revision')
+        # Arriba de su Historial tampoco cuenta como pagado, y la semana de Gerencia lo dice aparte.
+        suyo = self.luis._pago_de_la_semana()
+        self.assertEqual((suyo['pagado'], suyo['por_cobrar']), ('B/. 0.00', 'B/. 0.00'))
+        fila = self.semana_de(self.luis)
+        self.assertEqual((fila.monto_pagado, fila.monto_pagado_otro, fila.estado), (0, FLETE, 'pagada_otro'))
+        cuenta = self.Cuenta.browse(deuda.id)
+        self.assertEqual((cuenta.monto_pagado, cuenta.monto_pagado_otro, cuenta.pagado_a_otro), (0, FLETE, True))
+        self.assertEqual(cuenta.monto_pendiente + cuenta.monto_por_decidir + cuenta.monto_pagado
+                         + cuenta.monto_pagado_otro, cuenta.monto)
 
     def test_viaje_fallido_lo_decide_la_tienda_salvo_el_ajuste(self):
         _pedido, _deuda, entrega = self.envio(self.luis, resultado='no_estuvo', nota='No abrió nadie')
@@ -144,7 +165,11 @@ class TestCierreSemanal(PagoComun):
         _p3, de_mario, _e3 = self.envio(self.mario)
         _p4, en_camino, _e4 = self.envio(self.luis, resultado=None)
         antes = self.facturas_de_proveedor()
-        aviso = self.semana_de(self.luis).action_pagar_semana()
+        ventana = self.ventana_de_pago(self.luis)
+        self.assertEqual((ventana.chofer_id, ventana.semana, ventana.monto, ventana.contacto_pago_id),
+                         (self.luis, self.lunes, 2 * FLETE, self.contacto_luis))
+        self.assertEqual(self.facturas_de_proveedor(), antes, 'abrir la ventana no paga nada')
+        aviso = ventana.action_pagar()
         self.assertEqual(aviso['params']['type'], 'success')
         self.assertIn('2 envío(s)', aviso['params']['message'])
         self.env.invalidate_all()
@@ -160,25 +185,46 @@ class TestCierreSemanal(PagoComun):
 
     def test_nunca_dos_veces(self):
         self.envio(self.luis)
-        fila = self.semana_de(self.luis)
-        fila.action_pagar_semana()
+        ventana = self.ventana_de_pago(self.luis)
+        otra = self.ventana_de_pago(self.luis)   # dos personas con la ventana abierta a la vez
+        ventana.action_pagar()
         antes = self.facturas_de_proveedor()
+        with self.assertRaisesRegex(UserError, 'Esto cambió'):
+            otra.action_pagar()
         with self.assertRaises(UserError):
             self.semana_de(self.luis).action_pagar_semana()
         self.assertEqual(self.facturas_de_proveedor(), antes)
+
+    def test_si_cambio_lo_que_la_persona_vio_no_paga_y_lo_dice(self):
+        _p, deuda, _e = self.envio(self.luis)
+        fila = self.semana_de(self.luis)
+        # La fila que la persona tenía en pantalla ya no dice lo mismo (otro chofer, otra semana u otro monto).
+        for visto in ({'visto_chofer': self.mario.id, 'visto_semana': str(fila.semana), 'visto_monto': FLETE},
+                      {'visto_chofer': self.luis.id, 'visto_semana': '2020-01-06', 'visto_monto': FLETE},
+                      {'visto_chofer': self.luis.id, 'visto_semana': str(fila.semana), 'visto_monto': FLETE + 1}):
+            with self.subTest(visto=visto), self.assertRaisesRegex(UserError, 'Esto cambió'):
+                fila.with_context(**visto).action_pagar_semana()
+        # Con la ventana abierta entra otro envío por pagar: el monto ya no es el que vio.
+        ventana = self.ventana_de_pago(self.luis)
+        _p2, otra_deuda, _e2 = self.envio(self.luis)
+        antes = self.facturas_de_proveedor()
+        with self.assertRaisesRegex(UserError, 'Esto cambió'):
+            ventana.action_pagar()
+        self.assertEqual((deuda.estado, otra_deuda.estado, self.facturas_de_proveedor()),
+                         ('por_pagar', 'por_pagar', antes))
 
     def test_sin_contacto_para_pagarle_no_paga_nada_y_lo_dice(self):
         _p, deuda, _e = self.envio(self.mario)
         antes = self.facturas_de_proveedor()
         with self.assertRaisesRegex(UserError, 'Contacto para pagarle'):
-            self.semana_de(self.mario).action_pagar_semana()
+            self.pagar_semana(self.mario)
         self.assertEqual((deuda.estado, self.facturas_de_proveedor()), ('por_pagar', antes))
 
     def test_sin_diario_no_paga_nada(self):
         _p, deuda, _e = self.envio(self.luis)
         self.env.company.sudo().dcasa_envio_diario_id = False
         with self.assertRaisesRegex(UserError, 'diario'):
-            self.semana_de(self.luis).action_pagar_semana()
+            self.pagar_semana(self.luis)
         self.assertEqual(deuda.estado, 'por_pagar')
 
     def test_solo_paga_contabilidad_o_gerencia_y_nunca_un_agente(self):
@@ -187,9 +233,15 @@ class TestCierreSemanal(PagoComun):
         for usuario in (self.vend, self.zona, self.sin_rol, self.bodeguero):
             with self.subTest(usuario=usuario.login), self.assertRaises(AccessError):
                 self.Semana.with_user(usuario).browse(fila.id).action_pagar_semana()
-        with patch.object(type(self.env['res.users']), '_brian_es_agente', lambda self: True), \
-                self.assertRaisesRegex(AccessError, 'agente de IA'):
-            fila.action_pagar_semana()
+        ventana = self.ventana_de_pago(self.luis)
+        for usuario in (self.vend, self.zona, self.sin_rol, self.bodeguero):
+            with self.subTest(ventana=usuario.login), self.assertRaises(AccessError):
+                ventana.with_user(usuario).action_pagar()
+        with patch.object(type(self.env['res.users']), '_brian_es_agente', lambda self: True):
+            with self.assertRaisesRegex(AccessError, 'agente de IA'):
+                fila.action_pagar_semana()
+            with self.assertRaisesRegex(AccessError, 'agente de IA'):
+                ventana.action_pagar()
         self.assertEqual(deuda.estado, 'por_pagar')
         herramientas = self.env['brian.herramientas']._todas()
         self.assertFalse([nombre for nombre in herramientas if 'semana' in nombre],
@@ -237,7 +289,10 @@ class TestCierreSemanal(PagoComun):
             with self.subTest(tipo=tipo):
                 self.assertIn('<' + tipo, self.Semana.with_user(self.contadora).get_view(view_type=tipo)['arch'])
         buscar = self.Semana.with_user(self.contadora).get_view(view_type='search')['arch']
-        for filtro in ('por_pagar', 'pagadas', 'semana', 'por_semana', 'por_chofer'):
+        self.assertIn('visto_monto', self.Semana.with_user(self.contadora).get_view(view_type='list')['arch'])
+        self.assertIn('<form', self.env['dcasa.chofer.semana.pago'].with_user(self.contadora).get_view(
+            view_type='form')['arch'])
+        for filtro in ('por_pagar', 'pagadas', 'pagadas_otro', 'semana', 'por_semana', 'por_chofer'):
             self.assertIn(f'name="{filtro}"', buscar)
 
     def test_el_chofer_y_las_vendedoras_no_llegan_al_cierre(self):
@@ -261,10 +316,17 @@ class TestLosDosLadosVenLoMismo(PagoComun, HttpCase):
         _p1, pagada, e1 = self.envio(self.luis)
         _p2, _pendiente, e2 = self.envio(self.luis)
         _p3, _otra, e3 = self.envio(self.luis)
+        _p4, a_otro, e4 = self.envio(self.luis)
         self.envio(self.mario)   # lo de otro chofer no entra en la cuenta de Luis
         self.ventana(pagada).action_pagar()
+        ventana = self.ventana(a_otro)
+        ventana.chofer_id = self.otro_contacto
+        ventana.action_pagar()
         fila = self.semana_de(self.luis)
-        self.assertEqual((fila.monto_pendiente, fila.monto_pagado), (2 * FLETE, FLETE))
+        self.assertEqual((fila.monto_pendiente, fila.monto_pagado, fila.monto_pagado_otro),
+                         (2 * FLETE, FLETE, FLETE))
+        # Lo pagado a otro contacto: Gerencia lo ve aparte y el chofer lee «Pagado a otro contacto», en ningún total.
+        self.assertEqual(e4._vista_historial()['pago']['estado'], 'revision')
         # Lo que el chofer lee arriba de su Historial.
         suyo = self.luis._pago_de_la_semana()
         self.assertEqual(suyo['por_cobrar'], f'B/. {fila.monto_pendiente:,.2f}')
@@ -286,6 +348,7 @@ class TestLosDosLadosVenLoMismo(PagoComun, HttpCase):
         self.assertIn(f'<b>B/. {FLETE:,.2f}</b> ya pagado', pagina)
         self.assertEqual(pagina.count('Por pagarte'), 2)
         self.assertEqual(pagina.count('Pagado el '), 1)
+        self.assertEqual(pagina.count('Pagado a otro contacto'), 1)
         for nunca in (self.contacto_luis.name, _p1.name, 'CLIENTE DE PRUEBA', 'Mario'):
             self.assertNotIn(nunca, pagina)
         self.entrar(self.mario)

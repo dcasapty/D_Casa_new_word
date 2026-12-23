@@ -3,6 +3,7 @@ quién puede, el libro que no se reescribe, lo que se pone al día (tablero, esc
 etiqueta de venta), la ventana de 7 días y lo que lo impide (el envío ya pagado al chofer). Todo con datos
 inventados."""
 from datetime import datetime, timedelta
+from unittest.mock import patch
 
 from odoo import fields
 from odoo.addons.dcasa_conversaciones.models import etapa_venta_reglas as EV
@@ -93,17 +94,49 @@ class TestDeshacerEntregado(DeshacerComun):
         y queda escrito quién lo hizo."""
         entrega = self.entregada()
         ventana = self.ventana('sin_tomar')
+        # Sin los envíos por pagar encendidos no se habla de ningún pago.
+        self.assertEqual(ventana.aviso_quita,
+                         'Esto le quita el viaje a Luis Inventado. Queda escrito que lo hiciste tú.')
+        self.assertEqual(self.ventana('reprogramar').aviso_quita, ventana.aviso_quita)
+        # A «En camino» sigue con el mismo chofer: no pierde el viaje, no se avisa.
+        self.assertFalse(self.ventana('en_camino').aviso_quita)
+        self.assertFalse(self.ventana_de_la_ficha(entrega, deshacer_a='en_camino').aviso_quita)
+        cuenta = self.env['account.account'].create({
+            'code': 'ZZ2198', 'name': 'Envíos por pagar (prueba)', 'account_type': 'liability_current'})
+        self.env.company.sudo().dcasa_envio_cuenta_pasivo_id = cuenta
+        ventana = self.ventana('sin_tomar')
         self.assertEqual(ventana.aviso_quita,
                          'Esto le quita el viaje (y el pago) a Luis Inventado. Queda escrito que lo hiciste tú.')
         self.assertIn('aviso_quita', self.env['dcasa.chofer.mover'].with_user(self.ger).get_view(
             view_type='form')['arch'])
-        self.assertEqual(self.ventana_de_la_ficha(entrega).aviso_quita, ventana.aviso_quita)
+        self.assertEqual(self.ventana_de_la_ficha(entrega, deshacer_a='sin_tomar').aviso_quita, ventana.aviso_quita)
         ventana.nota = MOTIVO
         ventana.action_mover()
         ultima = entrega.evento_ids.sorted('id')[-1]
         self.assertEqual((ultima.tipo, ultima.origen, ultima.usuario_id), ('deshace', 'gerencia', self.ger))
         self.assertIn('Le quita el viaje (y el pago) a Luis Inventado.', ultima.nota)
         self.assertIn(self.ger.name, ultima.nota)
+
+    def test_a_en_camino_el_libro_no_dice_que_le_quita_el_viaje(self):
+        entrega = self.entregada()
+        self.deshacer_en_el_tablero('en_camino')
+        self.assertNotIn('Le quita', entrega.evento_ids.sorted('id')[-1].nota)
+
+    def test_un_error_al_calcular_el_pago_no_tumba_lo_que_ve_el_chofer(self):
+        entrega = self.entregada()
+
+        def falla(_self):
+            raise ValueError('pago roto')
+        Entrega, Chofer = type(self.env['dcasa.chofer.entrega']), type(self.env['dcasa.chofer'])
+        with patch.object(Entrega, '_pago_del_viaje', falla), self.assertLogs(
+                'odoo.addons.dcasa_choferes.models.entrega', level='ERROR'):
+            vista = entrega._vista_historial()
+            self.assertNotIn('pago', vista)
+            self.assertEqual(vista['numero'], entrega.name)
+            self.assertNotIn('pago', entrega._vista_disponible())
+        with patch.object(Chofer, '_pago_de_la_semana', falla), self.assertLogs(
+                'odoo.addons.dcasa_choferes.models.chofer', level='ERROR'):
+            self.assertEqual(self.luis._pago_de_la_semana_seguro(), {})
 
     def test_mover_lo_que_no_esta_entregado_no_avisa_de_ningun_pago(self):
         entrega = self.mandada()

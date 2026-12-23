@@ -88,6 +88,15 @@ class DcasaChoferEntregaDeshacer(models.Model):
             'pago primero.', venta=self.order_id.name, envio=pagado.name,
             cuando=self.env._(', el %s', cuando) if cuando else '')
 
+    def _texto_quita_el_viaje(self, cola='', corto=False):
+        """«Esto le quita el viaje (y el pago) a Luis.» «(y el pago)» solo si la tienda lleva los envíos por pagar."""
+        self.ensure_one()
+        entrega = self.sudo()
+        que = self.env._('el viaje (y el pago)') if entrega._envios_por_pagar_encendidos() else self.env._('el viaje')
+        if corto:
+            return self.env._('Le quita %(que)s a %(chofer)s.', que=que, chofer=entrega.chofer_id.name)
+        return self.env._('Esto le quita %(que)s a %(chofer)s.', que=que, chofer=entrega.chofer_id.name) + cola
+
     def _se_cerraria_sola(self):
         """¿Al volver a «Mandado, sin tomar» la sincronía la cerraría como «Bodega la despachó sin chofer»? (Salida
         validada, «Listo en bodega» apagado y ningún chofer la llevó antes.)"""
@@ -135,7 +144,7 @@ class DcasaChoferEntregaDeshacer(models.Model):
         antes = {'tomada_el': entrega.tomada_el, 'en_camino_el': entrega.en_camino_el}
         nombre = motor.NOMBRES_ETAPA[destino]
         # Queda escrito a quién se le quitó el viaje (y, con él, lo que se le paga) y quién lo hizo.
-        quita = self.env._(' Le quita el viaje (y el pago) a %s.', chofer.name) if chofer else ''
+        quita = ' ' + entrega._texto_quita_el_viaje(corto=True) if chofer and a != 'tomada' else ''
         texto = self.env._('Se deshizo «Entregado» (lo hizo %(quien)s): vuelve a «%(adonde)s».%(quita)s Motivo: '
                            '%(nota)s', quien=usuario.name, adonde=nombre, quita=quita, nota=nota)
         with self.env.cr.savepoint():

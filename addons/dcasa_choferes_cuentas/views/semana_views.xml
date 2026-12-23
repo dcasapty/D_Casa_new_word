@@ -17,15 +17,17 @@
                 <field name="monto_pendiente" sum="Por pagarle"/>
                 <field name="monto_por_decidir" sum="Por decidir" optional="show"/>
                 <field name="monto_pagado" sum="Ya pagado"/>
+                <field name="monto_pagado_otro" sum="Pagado a otro contacto" optional="show"/>
                 <field name="monto" sum="Total" optional="hide"/>
                 <field name="estado" widget="badge" decoration-warning="estado == 'por_pagar'"
-                       decoration-info="estado == 'por_decidir'" decoration-success="estado == 'pagada'"/>
+                       decoration-info="estado == 'por_decidir'" decoration-success="estado == 'pagada'"
+                       decoration-danger="estado == 'pagada_otro'"/>
                 <field name="contacto_pago_id" optional="hide" options="{'no_open': True}"/>
                 <field name="currency_id" column_invisible="True"/>
                 <button name="action_ver_envios" type="object" string="Ver envíos" class="btn-link"/>
                 <button name="action_pagar_semana" type="object" string="Marcar pagada la semana" class="btn-primary"
                         invisible="estado != 'por_pagar'"
-                        confirm="Se registra el pago de todos los envíos por pagar de este chofer en esta semana, a su contacto para pagarle y con el diario de los ajustes. ¿Lo pagamos?"/>
+                        context="{'visto_chofer': chofer_id, 'visto_semana': semana, 'visto_monto': monto_pendiente}"/>
             </list>
         </field>
     </record>
@@ -38,7 +40,7 @@
                 <header>
                     <button name="action_pagar_semana" type="object" string="Marcar pagada la semana"
                             class="btn-primary" invisible="estado != 'por_pagar'"
-                            confirm="Se registra el pago de todos los envíos por pagar de este chofer en esta semana, a su contacto para pagarle y con el diario de los ajustes. ¿Lo pagamos?"/>
+                            context="{'visto_chofer': chofer_id, 'visto_semana': semana, 'visto_monto': monto_pendiente}"/>
                 </header>
                 <sheet>
                     <div class="oe_title">
@@ -63,6 +65,7 @@
                             <field name="monto_pendiente"/>
                             <field name="monto_por_decidir" invisible="not monto_por_decidir"/>
                             <field name="monto_pagado"/>
+                            <field name="monto_pagado_otro" invisible="not monto_pagado_otro"/>
                             <field name="contacto_pago_id"/>
                             <field name="diario"/>
                             <field name="currency_id" invisible="True"/>
@@ -88,6 +91,37 @@
                         (va en camino, «No estuvo en casa» o «Se devolvió») no se paga aquí.
                     </p>
                 </sheet>
+            </form>
+        </field>
+    </record>
+
+    <!-- La ventana que confirma el pago de la semana: a quién, de qué semana y cuánto. -->
+    <record id="vista_chofer_semana_pago_form" model="ir.ui.view">
+        <field name="name">dcasa.chofer.semana.pago.form</field>
+        <field name="model">dcasa.chofer.semana.pago</field>
+        <field name="arch" type="xml">
+            <form string="Marcar pagada la semana">
+                <group>
+                    <field name="chofer_id" options="{'no_open': True}"/>
+                    <field name="semana"/>
+                    <field name="semana_fin"/>
+                    <field name="monto"/>
+                    <field name="contacto_pago_id" options="{'no_open': True}"/>
+                    <field name="diario"/>
+                    <field name="currency_id" invisible="True"/>
+                    <field name="company_id" invisible="True"/>
+                </group>
+                <div class="alert alert-warning" role="alert" invisible="contacto_pago_id">
+                    Este chofer no tiene «Contacto para pagarle»: ponlo en su ficha (Envíos › Choferes) antes de pagar.
+                </div>
+                <p class="text-muted">
+                    Se registra el pago de cada envío por pagar de esa semana: su factura y su pago, como «Pagar al
+                    chofer». Si algo cambió mientras mirabas, no se paga nada y te lo dice.
+                </p>
+                <footer>
+                    <button name="action_pagar" type="object" string="Pagar" class="btn-primary"/>
+                    <button string="Cancelar" class="btn-secondary" special="cancel"/>
+                </footer>
             </form>
         </field>
     </record>
@@ -126,6 +160,7 @@
                 <filter name="por_pagar" string="Por pagar" domain="[('estado', '=', 'por_pagar')]"/>
                 <filter name="por_decidir" string="Por decidir" domain="[('monto_por_decidir', '>', 0)]"/>
                 <filter name="pagadas" string="Pagadas" domain="[('estado', '=', 'pagada')]"/>
+                <filter name="pagadas_otro" string="Pagado a otro contacto" domain="[('monto_pagado_otro', '>', 0)]"/>
                 <separator/>
                 <filter name="semana" string="Semana" date="semana"/>
                 <separator/>
