@@ -291,6 +291,10 @@ class TestRutasDelChofer(ChoferesComun, HttpCase):
         pedido = self.url_open(f'/choferes/entrega/{codigo}')
         texto = pedido.text
         self.assertIn('Listo, es tuya', texto)
+        # «Ya voy en camino» se ve: no hereda la letra blanca del enlace «Salir» de la franja azul (23 dic 2026).
+        self.assertIn('Ya voy en camino', texto)
+        self.assertRegex(texto, r'<form[^>]*class="ya-voy"[^>]*/en-camino')
+        self.assertNotRegex(texto, r'<form[^>]*class="salir"[^>]*/en-camino')
         self.assertIn('Calle de prueba 1', texto)
         self.assertIn('Casa verde de portón negro', texto)
         self.assertIn('Rosa, su mamá', texto)

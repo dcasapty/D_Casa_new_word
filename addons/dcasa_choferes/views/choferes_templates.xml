@@ -41,6 +41,7 @@
              line-height: 1.2; color: var(--navy); }
         .hola { margin: 6px 0 0; font-size: .95rem; }
         .salir { margin: 0; }
+        .ya-voy { margin: 16px 0 0; }
         .salir button { min-height: 44px; padding: 0 4px; border: 0; background: none; color: #fff; cursor: pointer;
                         font: 600 .95rem Inter, sans-serif; text-decoration: underline; }
         main.caja { padding-top: 16px; padding-bottom: 32px; }
@@ -345,7 +346,7 @@
                      t-att-src="'/choferes/entrega/' + pedido['codigo'] + '/fachada'"/>
             </article>
 
-            <form t-if="not pedido.get('en_camino')" method="post" class="salir"
+            <form t-if="not pedido.get('en_camino')" method="post" class="ya-voy"
                   t-att-action="'/choferes/entrega/' + pedido['codigo'] + '/en-camino'">
                 <input type="hidden" name="csrf_token" t-att-value="csrf_token"/>
                 <button class="boton" type="submit">Ya voy en camino</button>
