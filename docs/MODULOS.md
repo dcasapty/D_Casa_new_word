@@ -13,7 +13,7 @@ Reglas que valen para todos (de [`CLAUDE.md`](../CLAUDE.md)):
 
 ## Cuáles se instalan
 
-`addons/` tiene **41 módulos** (2026-12-12). El contenedor instala (y actualiza en cada versión nueva) los **40** de la
+`addons/` tiene **42 módulos** (2026-12-23). El contenedor instala (y actualiza en cada versión nueva) los **41** de la
 lista `ODOO_MODULES` de [`docker/entrypoint.sh`](../docker/entrypoint.sh) (línea 181): **todos menos `dcasa_fe_pa`**, que
 no está en la lista a propósito y por eso **no se instala en producción** (lo cuida `scripts/tests/test_modulos_de_arranque.py`).
 `make init` (el [`Makefile`](../Makefile)) instala una lista más corta: le faltan, a propósito, `dcasa_seguridad`, `dcasa_sesiones` y

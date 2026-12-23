@@ -3,16 +3,15 @@
 > **¿Te pasaron este link para instalar el sistema en otro negocio?** Sigue [docs/REPLICAR.md](docs/REPLICAR.md) de
 > principio a fin. Antes de tocar nada, lee [`CLAUDE.md`](CLAUDE.md) (las reglas del repositorio).
 >
-> **El repositorio es privado desde el 2026-11-29.** Para clonarlo hace falta acceso (la gerencia invita a quien instala); los pasos
-> con submódulo y `--depth 1` están en [docs/REPLICAR.md §3](docs/REPLICAR.md). Con el plan gratis de GitHub, un repositorio privado
-> ignora los secretos de los *environments*: corregir algo en producción pide plan de pago o hacerlo público un momento.
+> **El repositorio es público** (comprobado el 2026-12-23): aquí nunca van datos de personas, llaves ni montos de clientes. Los
+> pasos para copiarlo están en [docs/REPLICAR.md §3](docs/REPLICAR.md).
 
 ## Qué es
 
 Una sola plataforma para una tienda de muebles en Panamá: facturación, inventario, ventas, compras, CRM, contabilidad,
 nómina, **sitio web con tienda**, **programa de puntos y referidos (Socios)** y programa de vendedores, más dos
 asistentes de IA: **Brian** (para el equipo, dentro del panel) y **Juan** (para los clientes: el WhatsApp de la tienda
-por la API oficial de Meta y Telegram; Messenger e Instagram, listos para conectar), y **Sofía**, la asistente del CRM
+por la API oficial de Meta, Messenger, Instagram y Telegram), y **Sofía**, la asistente del CRM
 (propone y una persona aprueba). En producción en `https://dcasapty.com`. Está hecho sobre el código abierto de **Odoo 19 Community** y corre en **Cloudflare** (Workers,
 Containers, Durable Objects, R2 y KV).
 
@@ -36,8 +35,8 @@ flowchart LR
   TG["Telegram"] -->|"Brian"| EDGE
   TG -->|"Juan"| JUAN
   WA["WhatsApp<br/>(API oficial de Meta)"] --> JUAN["Worker dcasa-juan<br/>juan/ · Durable Objects"]
-  META["Meta<br/>Messenger / Instagram"] -.->|"sin conectar"| JUAN
-  PUENTE["Worker dcasa-puente-wa<br/>puente-wa/ (nunca desplegado)"] -.->|service binding| JUAN
+  META["Meta<br/>Messenger / Instagram"] --> JUAN
+  PUENTE["Worker dcasa-puente-wa<br/>puente-wa/ (WhatsApp de seguimiento)"] -->|service binding| JUAN
   JUAN -->|"service binding (JuanEntrada)"| EDGE
   ODOO -->|"HTTPS /odoo/*"| JUAN
   JUAN --> AI["Workers AI y<br/>proveedores de IA"]
@@ -54,7 +53,7 @@ flowchart LR
 | **Contenedor de Odoo** (`docker/`) | Odoo 19, los módulos de `addons/` y PostgreSQL 16. Restaura la base desde R2 al arrancar y actualiza los módulos si cambió el código. Una sola instancia. |
 | **R2** | Un bucket por entorno: WAL y respaldos cifrados, volcado diario, fotos y PDF. |
 | **Worker `dcasa-juan`** (`juan/`) | Juan, el asistente de los clientes: contesta el WhatsApp de la tienda por la API oficial de Meta (desde el 2026-11-02) y Telegram. Un Durable Object por conversación (memoria de trabajo en SQLite); lo permanente se guarda en Odoo. |
-| **Worker `dcasa-puente-wa`** (`puente-wa/`) | WhatsApp por QR (Baileys) para Juan. Construido y probado, **nunca desplegado**: queda como alternativa ([docs/JUAN_CANALES.md](docs/JUAN_CANALES.md)). |
+| **Worker `dcasa-puente-wa`** (`puente-wa/`) | El WhatsApp de seguimiento, por QR (Baileys), que usa la Zona de Ataque. En producción desde el 2026-12-07 ([docs/JUAN_PUENTE.md](docs/JUAN_PUENTE.md)). |
 | **GitHub Actions** (`.github/`) | Pruebas en cada cambio; despliegue a staging y a producción solo a mano. |
 
 Detalle de cada recurso, tablas, variables y secretos: [docs/ARQUITECTURA.md](docs/ARQUITECTURA.md).
@@ -64,10 +63,10 @@ Detalle de cada recurso, tablas, variables y secretos: [docs/ARQUITECTURA.md](do
 | Carpeta | Qué hay |
 |---|---|
 | `vendor/odoo` | Odoo 19.0 (submódulo git fijado a un commit). **No se modifica nunca.** |
-| `addons/` | Los 29 módulos propios (prefijo `dcasa_` y `website_dcasa`; el contenedor instala 28: todos menos `dcasa_fe_pa`). Uno por uno: [docs/MODULOS.md](docs/MODULOS.md). |
+| `addons/` | Los 42 módulos propios (prefijo `dcasa_` y `website_dcasa`; el contenedor instala 41: todos menos `dcasa_fe_pa`). Uno por uno: [docs/MODULOS.md](docs/MODULOS.md). |
 | `edge/` | Worker de Cloudflare `dcasa` (TypeScript). Lógica probada en `src/routing.ts` y `src/handler.ts`. Contrato con la imagen: [`edge/CONTRATO_CONTENEDOR.md`](edge/CONTRATO_CONTENEDOR.md). |
 | `juan/` | Worker de Juan (TypeScript, Durable Objects). [docs/JUAN.md](docs/JUAN.md) (Parte 2: el Worker por dentro). |
-| `puente-wa/` | Puente de WhatsApp por QR (Worker + Durable Object + Container), no desplegado. [docs/JUAN_PUENTE.md](docs/JUAN_PUENTE.md). |
+| `puente-wa/` | Puente de WhatsApp por QR (Worker + Durable Object + Container). [docs/JUAN_PUENTE.md](docs/JUAN_PUENTE.md). |
 | `docker/` | Imagen de producción (`Dockerfile`), arranque (`entrypoint.sh`) y PostgreSQL con pgBackRest (`pg.sh`). |
 | `scripts/` | `test.sh` (instala en base limpia y corre las pruebas), respaldo, simulacro de restauración, importar el catálogo, procesar `up media/`, integración de Juan. |
 | `.github/` | Flujos de CI y despliegue, sus scripts y las versiones estables. |
@@ -125,6 +124,7 @@ Antes de desplegar, leer [docs/CONTEXTO_AGENTICO.md](docs/CONTEXTO_AGENTICO.md).
 | Incidentes y trampas ya conocidas | [docs/CONTEXTO_AGENTICO.md](docs/CONTEXTO_AGENTICO.md) |
 | Seguridad de acceso (doble factor, puerta del equipo) | [docs/SEGURIDAD_ACCESO.md](docs/SEGURIDAD_ACCESO.md) |
 | Socios, Mi cuenta y vendedores | [docs/SOCIOS.md](docs/SOCIOS.md) · [docs/VENDEDORES.md](docs/VENDEDORES.md) |
+| Los enlaces de pago, y cómo llevarlos a otra tienda | [docs/ENLACES_DE_PAGO.md](docs/ENLACES_DE_PAGO.md) |
 | Juan, Sofía y Brian | [docs/JUAN.md](docs/JUAN.md) · [docs/JUAN_ODOO.md](docs/JUAN_ODOO.md) · [docs/JUAN_CANALES.md](docs/JUAN_CANALES.md) · [docs/SOFIA.md](docs/SOFIA.md) · [docs/BRIAN.md](docs/BRIAN.md) |
 | Todo lo demás | [docs/README.md](docs/README.md) (índice) |
 

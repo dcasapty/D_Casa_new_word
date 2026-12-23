@@ -1,9 +1,7 @@
 # Previsualiza tu cuarto (`dcasa_cuarto`)
 
-> Estado (2026-12-09): **construido y probado, APAGADO y SIN desplegar.** La dueña pidió no abrirlo al público hasta
-> probarlo bien («me parece bien crear esta nueva sección y no tirarlo a producción hasta que lo testeemos bien»).
-> Falta lo que solo ella puede dar: la llave de Meta, las claves de Turnstile, 10 fotos de cuartos con permiso y su «sí» a
-> las capturas. Ver «Lista para lanzar» abajo.
+> **Estado: el código está en producción desde el 2026-12-10** (`a31effb`, PR #155). Quedó en modo «público» y se recomendó
+> «Solo administradores» hasta probarlo con fotos reales. El modo de hoy se mira en sus ajustes. Ver «Lista para lanzar» abajo.
 
 ## Qué es
 

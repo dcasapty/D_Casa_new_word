@@ -70,7 +70,7 @@ flowchart LR
   ODOO -->|"fotos y PDF"| R2
   TGU -->|"/brian/telegram/*"| EDGE
   TGU -->|"/webhooks/telegram"| JUAN
-  MU -.->|"/webhooks/meta (sin conectar)"| JUAN
+  MU -->|"/webhooks/meta"| JUAN
   WAU -->|"/webhooks/whatsapp-cloud<br/>API oficial de Meta"| JUAN
   PUENTE -.->|"service binding JUAN"| JUAN
   JUAN -.->|"binding PUENTE"| PUENTE

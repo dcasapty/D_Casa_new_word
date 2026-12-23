@@ -198,7 +198,7 @@ La receta completa, la que se usó en los despliegues 31 a 47, está en un solo 
 - Sigue: que el dueño vea las capturas `docs/capturas/envio_*.png`, unirla al despliegue conjunto y que diga la tarifa de Uno
   Express (hoy «Tarifa por confirmar» y la persona pone el precio a mano).
 
-### 2026-12-22: el enlace de pago vence y no cobra lo agotado (rama `claude/project-thread-2fa9s4`; NO desplegado, sin PR)
+### 2026-12-22: el enlace de pago vence y no cobra lo agotado (en producción desde el 2026-12-22 noche, `ec1c970d0d4d`, PR #184)
 
 - **Por qué:** una clienta cotizó la King Beige 6877 cuando había, le sacaron el enlace de pago, la última se vendió en
   tienda a las 4:41 p. m. del 21 y pagó a la medianoche. Una cotización no aparta, todos los productos llevan
@@ -210,7 +210,7 @@ La receta completa, la que se usó en los despliegues 31 a 47, está en un solo 
   `/transaction`). Con «No cobrar en línea lo que se agotó» (encendido) una cotización con enlace no abre el pago si
   falta existencia libre, y avisa a la vendedora (o Gerencia) con nota, actividad y Telegram en su propia conexión.
   Una venta sin enlace no cambia nada.
-- **Falta:** CI completo, capturas al dueño (cambia la página que ve el cliente: necesita su sí) y su «sí» para el PR.
+- **Cómo quedó todo junto:** [ENLACES_DE_PAGO.md](ENLACES_DE_PAGO.md).
   La tienda web (carrito) sigue dejando comprar sin existencias: decisión aparte del dueño.
 
 ### 2026-12-21: semana de la Zona cerrada; la rama queda para el despliegue de la noche (NO desplegada por esta sesión)
@@ -221,10 +221,10 @@ La receta completa, la que se usó en los despliegues 31 a 47, está en un solo 
 - **Tropiezo:** el primer Desplegar (50706879443) falló con `IMAGE_REGISTRY_DOESNT_CONTAIN_IMAGE` porque se pasó como
   `app_version` el sha del squash de `main`; la imagen se etiqueta con el sha PROBADO de la rama. No tocó producción.
   Además el título del squash no llevaba `[skip ci]` y corrieron dos CI repetidas sobre `main` (se cancelaron).
-- **Datos:** cuentas de Hillary unidas (`hillary-hark` → `avalondavies307`), se le debe $108.65.
+- **Datos:** cuentas de Hillary unidas (`hillary-hark` → su cuenta de persona), se le debe $108.65.
 - **En la rama, sin desplegar** (el dueño: «súbelo, pero no lo lleves a producción… otro agente va a hacer ese
-  despliegue»): la cola de la Zona sin tope de 3000 (incidente Mary Perdomo) y el enlace de pago para vendedoras,
-  apagado. Todo en [RELEVO_2026-12-21.md](RELEVO_2026-12-21.md).
+  despliegue»): la cola de la Zona sin tope de 3000 (incidente de una clienta) y el enlace de pago para vendedoras,
+  apagado. Todo en [RELEVO_2026-12-21.md](historico/RELEVO_2026-12-21.md).
 - **Sigue:** CI de la rama, desplegar de noche con el trabajo contable de choferes; decisiones abiertas en el relevo §7.
 
 ### 2026-12-20: Gerencia mueve tarjetas del tablero de entregas (rama `choferes-tablero-gerencia`; NO desplegado)
@@ -421,7 +421,7 @@ La receta completa, la que se usó en los despliegues 31 a 47, está en un solo 
 ### 2026-12-13 (madrugada): la ronda 2 ya está en producción — relevo
 - **En producción: `2aba0cc569cb`** (PR #160, squash `095ed255`; Desplegar 49080649417 lanzado a las 07:13 UTC = 2:13 a. m. de Panamá, sano a las
   07:28; Juan 49081979604). Imagen `sha256:1db19476…` del CI 49068914495 (todo verde y staging sano; «Tests de Odoo» tardó 1 h 58 min). El
-  puente de WhatsApp **no** se desplegó (número bloqueado). Detalle de lo que trae: [RELEVO_RONDA_2.md](RELEVO_RONDA_2.md) §2.
+  puente de WhatsApp **no** se desplegó (número bloqueado). Detalle de lo que trae: [RELEVO_RONDA_2.md](historico/RELEVO_RONDA_2.md) §2.
 - **Cómo se llegó:** la sesión original se quedó sin crédito y dejó el relevo. El relevo canceló la corrida 49054708715 creyendo que «Tests
   de Odoo» estaba colgado, y no lo estaba: el registro de un trabajo en curso llega a saltos (CONTEXTO_AGENTICO › Flakes). A la sesión
   original le había pasado igual con la 49043340888. La corrida siguiente (49060108620) falló en 3 pruebas de olas de contactos que solo

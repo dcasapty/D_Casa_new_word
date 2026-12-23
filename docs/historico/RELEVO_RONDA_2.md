@@ -1,5 +1,7 @@
 # Relevo: subir la ronda 2 a producción (noche del sábado 12 al domingo 13 de diciembre de 2026)
 
+> **Archivado el 2026-12-23.** La ronda 2 está en producción desde el 2026-12-13 (PR #160, `2aba0cc569cb`). Se quitaron nombres y celulares de personas: el repositorio es público.
+
 > **Cerrado (13 dic 2026, 07:28 UTC):** la ronda 2 está en producción, versión `2aba0cc569cb` (PR #160). El commit probado
 > terminó siendo `2aba0cc5` (no `b982da0d`): hizo falta un arreglo de UTC contra Panamá. Historia en la bitácora de
 > LEEME_PRIMERO del 2026-12-13. Lo que sigue (§6) pasó a PRIORIDADES.md.
@@ -159,8 +161,7 @@ avísale en una línea con qué falló y qué ves.
    plantilla aprobada.
 3. **Pendientes del dueño** (no los hagas tú): precios de `muse-ember-1.1` en Ajustes de Juan (Meta apaga el modelo
    anterior el 16/12 a las 11 a. m.) y proveedor de respaldo; credenciales de Google Cloud; ID de GA4; sus pasos en
-   Chrome para crear las plantillas y revisar la verificación del negocio en Meta; los PIN de los choferes Alejandro
-   Flores (6774-8629) y Carlos Pinzón (6716-8839), cuyas fichas ya existen.
+   Chrome para crear las plantillas y revisar la verificación del negocio en Meta; los PIN de los dos choferes que ya tienen ficha.
 4. **Pendientes de programación:** plataforma de choferes Parte 2 (link «Contacto para pagarle»); lo que dejó Grok
    (compra web sin pago hacia la Zona, marcar «ya pagó», aviso de ubicación de entrega faltante, prueba de Yappy/tarjeta,
    mismo conteo en Bodega y «Pendientes de hoy»); consultas de más en las filas sin mensajes (rendimiento); BIMI para el
