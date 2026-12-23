@@ -87,6 +87,33 @@
         }
     }
 
+    // Las fichas de «lo que toca hacer»: más chicas que las pestañas y sin relleno, para que no compitan con ellas. La
+    // escogida lleva el tinte azul muy claro (de noche, su gris) y el borde de acento.
+    .o_mp_fichas { display: flex; flex-wrap: wrap; gap: 8px; margin: -10px 0 24px; }
+    .o_mp_ficha {
+        display: inline-flex;
+        flex: none;
+        align-items: center;
+        gap: 7px;
+        min-height: 36px;
+        padding: 0 14px;
+        border: 1px solid var(--za-linea-fuerte, #CDD4E2);
+        border-radius: 999px;
+        background: var(--za-superficie, #FFFFFF);
+        color: var(--za-tinta-2, #44506A);
+        font-size: 14px;
+        font-weight: 500;
+        white-space: nowrap;
+        &:hover { border-color: var(--za-azul, #1340B1); }
+        &.o_activa {
+            border-color: var(--za-azul, #1340B1);
+            background: var(--za-azul-suave, #F2F6FE);
+            color: var(--za-azul, #1340B1);
+            font-weight: 600;
+        }
+    }
+    .o_mp_ficha_cuantos { font-weight: 700; }
+
     .o_mp_seccion {
         margin-bottom: 28px;
         h2 { margin-bottom: 12px; font-size: 17px; font-weight: 700; color: var(--za-tinta, #0E1A33); }
@@ -208,6 +235,16 @@
         .o_mp_persona { order: 4; width: 100%; max-width: none; }
         &.o_mp_buscador_abierto .o_mp_buscar { display: flex; }
         .o_mp_pestanas { gap: 8px; margin-bottom: 20px; button { padding: 0 16px; } }
+        // En el celular las fichas van en un solo renglón que se corre con el dedo (la página no se mueve de lado).
+        .o_mp_fichas {
+            flex-wrap: nowrap;
+            margin: -6px -16px 18px;
+            padding: 3px 16px;
+            overflow-x: auto;
+            scrollbar-width: none;
+            &::-webkit-scrollbar { display: none; }
+        }
+        .o_mp_ficha { min-height: 44px; padding: 0 16px; }
         .o_mp_cuadros { grid-template-columns: minmax(0, 1fr); gap: 12px; }
         .o_mp_mas { width: 100%; }
     }

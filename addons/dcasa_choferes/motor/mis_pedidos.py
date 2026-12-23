@@ -62,6 +62,29 @@ def activo(clave):
     return en_manos_de(clave) != FIN
 
 
+def filtro(clave):
+    """``(id, nombre)`` de la ficha de arriba donde cae ese paso. Lo que le toca a la persona se agrupa por SU BOTÓN
+    («Mandar a Caja» junta al que falta el pago y al que ya mandó su comprobante); un problema y lo que está en manos
+    de otros, por lo que dice el cuadro. El id de un botón lleva ``hacer_`` delante: «Mandar a Caja» (la acción
+    ``caja``) no es «Caja revisa el pago» (el paso ``caja``)."""
+    _orden, quien, problema, texto, boton, accion = PASOS[clave]
+    if quien == PERSONA and not problema:
+        return f'hacer_{accion}', boton
+    return clave, texto
+
+
+def filtros(claves):
+    """Las fichas con su contador, ``[{'id', 'nombre', 'cuantos'}]``, de los pasos de los pedidos activos (uno por
+    pedido): en el orden de la página (lo urgente primero) y solo las que tienen algún pedido."""
+    cuenta, primero = {}, {}
+    for clave in claves:
+        ficha = filtro(clave)
+        cuenta[ficha] = cuenta.get(ficha, 0) + 1
+        primero[ficha] = min(primero.get(ficha, orden(clave)), orden(clave))
+    return [{'id': ficha[0], 'nombre': ficha[1], 'cuantos': cuenta[ficha]}
+            for ficha in sorted(cuenta, key=primero.get)]
+
+
 def mas_urgente(pasos):
     """De los pasos de las salidas (y del pago) de un pedido, el que manda: ``[(clave, datos)]`` → uno. Lo ya terminado
     solo cuenta si no queda nada vivo."""
