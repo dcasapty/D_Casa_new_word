@@ -6235,8 +6235,8 @@
    "categoria": "vender",
    "grupo": "Envíos",
    "titulo": "Que los choferes reciban avisos de pedidos nuevos en su celular",
-   "logras": "Cada vez que un pedido queda listo para salir, a los choferes que activaron los avisos les llega un aviso al celular: «Hay un pedido nuevo en tal zona», sin nombre, dirección, teléfono ni dinero. Al tocarlo se abre «Mis entregas». Cada chofer lo activa una sola vez en su celular, en /choferes, con el enlace «Avisos de pedidos nuevos» del pie de la pantalla; ahí mismo se explica cómo instalar la app en Android y en iPhone, sin tienda de aplicaciones. En Envíos › Choferes, en la ficha de cada chofer, ves en cuántos celulares tiene los avisos.",
-   "nota": "Solo Gerencia. Los avisos se encienden cuando quien administra el sistema pone las claves de avisos en el entorno (docs/CHOFERES.md); mientras no estén puestas, la pantalla del chofer dice que no están encendidos y su lista se actualiza sola cada minuto. En iPhone hace falta instalar la app y tener iOS 16.4 o más nuevo. Un celular que deja de recibir avisos se olvida solo y el chofer lo vuelve a activar desde la misma pantalla. A un chofer suspendido no le llega nada. Bodega puede seguir despachando sin chofer: el aviso solo avisa.",
+   "logras": "Cada vez que un pedido queda listo para salir, a los choferes que activaron los avisos les llega un aviso al celular: «Hay un pedido nuevo en tal zona», sin nombre, dirección, teléfono ni dinero. Al tocarlo se abre «Mis entregas» en la pestaña «Disponibles». Cada chofer lo activa una sola vez en su celular, en /choferes, en la pestaña «Cuenta», con «Avisos de pedidos nuevos»; ahí mismo se explica cómo instalar la app en Android y en iPhone, sin tienda de aplicaciones. En Envíos › Choferes, en la ficha de cada chofer, ves en cuántos celulares tiene los avisos.",
+   "nota": "Solo Gerencia. Los avisos se encienden cuando quien administra el sistema pone las claves de avisos en el entorno (docs/CHOFERES.md); mientras no estén puestas, la pantalla del chofer dice que no están encendidos y «Disponibles» se actualiza sola cada minuto. En iPhone hace falta instalar la app y tener iOS 16.4 o más nuevo. Un celular que deja de recibir avisos se olvida solo y el chofer lo vuelve a activar desde la misma pantalla. A un chofer suspendido no le llega nada. Bodega puede seguir despachando sin chofer: el aviso solo avisa.",
    "destino": {
     "menu": "dcasa_choferes.menu_envios_choferes"
    },
@@ -6251,6 +6251,33 @@
     "instalar la app de choferes",
     "app para choferes",
     "pedido nuevo",
+    "choferes"
+   ]
+  },
+  {
+   "id": "choferes-app-por-pestanas",
+   "categoria": "vender",
+   "grupo": "Envíos",
+   "titulo": "Cómo ve el chofer su aplicación: pestañas, zonas e historial",
+   "logras": "En su celular, en /choferes, el chofer tiene una barra abajo con cinco pestañas: «Disponibles» (lo que puede tomar: en lista o agrupado por zona, y en el orden que él escoja: el sugerido por la tienda, más cerca, más lejos o más antiguo), «Mías» (lo que lleva, con Waze, Llamar y «Ya voy» a un toque), «Ruta», «Historial» (lo que cerró, por día y con su hora) y «Cuenta» (avisos, PIN y salir). Antes de tomar un pedido ve la zona, los kilómetros, qué lleva, si pasa por peaje y la ruta de la tienda al centro del barrio. En Envíos › Ajustes de los choferes escoges cuántos días de historial ve («Días de historial que ve el chofer») y el orden sugerido («Orden de la lista del chofer»).",
+   "nota": "Los ajustes son solo de Gerencia. Antes de tomar el pedido el chofer no ve el nombre, la dirección ni el teléfono del cliente; la ruta que ve llega al centro del barrio, no a la casa. Nunca ve dinero, facturas, ventas ni saldos. Cambiar los días de historial solo cambia lo que él ve en su celular: en el sistema no se borra nada.",
+   "destino": {
+    "menu": "dcasa_choferes.menu_envios_choferes_ajustes"
+   },
+   "grupos": [
+    "dcasa_base.group_gerencia",
+    "base.group_system"
+   ],
+   "palabras": [
+    "aplicación de choferes",
+    "app de choferes",
+    "pestañas del chofer",
+    "historial del chofer",
+    "días de historial",
+    "vista por zona",
+    "orden que escoge el chofer",
+    "pasa por peaje",
+    "ruta hasta la zona",
     "choferes"
    ]
   },

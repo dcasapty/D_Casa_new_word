@@ -57,6 +57,17 @@
                         Gerencia y la Zona pueden asignarle un pedido aunque ya esté en el tope.
                     </p>
                     <p>
+                        En su celular, el chofer tiene una pestaña «Historial» con los viajes que ya cerró (sin dirección ni
+                        teléfono), por día y con su hora. Aquí pones cuántos días atrás ve.
+                    </p>
+                    <group>
+                        <field name="dias_historial"/>
+                    </group>
+                    <p class="text-muted">
+                        De fábrica son 7 días. Solo cambia lo que el chofer ve en su pantalla: en el sistema no se borra nada y
+                        todo sigue en Envíos › Entregas de los choferes.
+                    </p>
+                    <p>
                         Cuando el pedido pasa a «En camino» (el chofer lo toma, o Gerencia o la Zona se lo asignan), el cliente que
                         tiene correo en su ficha recibe un correo corto que dice que su pedido va en camino. Sale una sola vez por
                         entrega y no lleva el nombre ni el teléfono del chofer ni dinero.

@@ -72,7 +72,7 @@ class TestMisEntregasEnElNavegador(ChoferesComun, HttpCase):
         return self.opener.cookies.get('session_id')
 
     @contextlib.contextmanager
-    def _chrome(self, ruta, ancho=390, alto=844, tactil=True, con_sesion=True):
+    def _chrome(self, ruta, ancho=390, alto=844, tactil=True, con_sesion=True, oscuro=False):
         cookie = self._sesion() if con_sesion else None
         self.opener.cookies.clear()
         self.browser_size = f'{ancho}x{alto}'
@@ -88,6 +88,9 @@ class TestMisEntregasEnElNavegador(ChoferesComun, HttpCase):
                     'enabled': True, 'maxTouchPoints': 5})
                 browser._websocket_request('Emulation.setDeviceMetricsOverride', params={
                     'mobile': True, 'width': ancho, 'height': alto, 'deviceScaleFactor': 2})
+            if oscuro:      # como un celular en modo oscuro
+                browser._websocket_request('Emulation.setEmulatedMedia', params={
+                    'features': [{'name': 'prefers-color-scheme', 'value': 'dark'}]})
             if cookie:
                 browser.set_cookie('session_id', cookie, '/', '127.0.0.1')
             browser.navigate_to(f'{self.base_url()}{ruta}', wait_stop=True)
@@ -128,7 +131,7 @@ class TestMisEntregasEnElNavegador(ChoferesComun, HttpCase):
         with self._chrome('/choferes/entregas') as browser:
             medidas = self._js(browser, MEDIR)
             self._caber_en_el_celular(medidas)
-            self.assertIn('Pedidos disponibles', medidas['texto'])
+            self.assertIn('Disponibles', medidas['texto'])
             self.assertIn(entrega.name, medidas['texto'])
             self.assertIn('Barrio Inventado, La Chorrera', medidas['texto'])
             self._marca(browser)
@@ -171,10 +174,10 @@ class TestMisEntregasEnElNavegador(ChoferesComun, HttpCase):
         with self._chrome(f'/choferes/entrega/{entrega.codigo}') as browser:
             antes = self._js(browser, MEDIR)
             self._caber_en_el_celular(antes)
-            self.assertIn('Dejar este pedido', antes['texto'])
+            self.assertIn('No puedo llevarlo: dejar el pedido', antes['texto'])
             motivo = self._js(browser, """(() => {
                 const d = [...document.querySelectorAll('details')]
-                    .find((x) => x.textContent.includes('Dejar este pedido'));
+                    .find((x) => x.textContent.includes('dejar el pedido'));
                 const abierto = d.open;
                 d.querySelector('summary').click();
                 const t = d.querySelector('textarea[name=motivo]');
@@ -223,7 +226,7 @@ class TestMisEntregasEnElNavegador(ChoferesComun, HttpCase):
                             .map((i) => i.getAttribute('capture')),
                         requeridas: [...document.querySelectorAll('textarea')].map((t) => t.required)};
             })()""")
-            # Los tres «cómo salió» y, al final, «Dejar este pedido» (el motivo es obligatorio).
+            # Los tres «cómo salió» y, al final, «No puedo llevarlo: dejar el pedido» (el motivo es obligatorio).
             self.assertEqual(abiertos['antes'], [False, False, False, False])
             self.assertEqual(abiertos['despues'], [True, True, True, True], 'tocar el título abre cada uno')
             self.assertEqual(abiertos['capture'], ['environment'] * 3, 'la cámara de atrás')

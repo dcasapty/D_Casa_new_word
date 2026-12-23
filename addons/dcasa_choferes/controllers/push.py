@@ -9,8 +9,8 @@
 * ``GET /choferes/manifest.webmanifest``: lo que hace instalable la pantalla en Android y en iPhone (sin Play Store ni
   App Store). Los íconos son los de ``static/src/img`` (azul de la marca, plano).
 
-Sin las claves VAPID en el entorno todo esto queda apagado: la pantalla lo dice y no registra nada; la lista del chofer
-sigue refrescándose sola cada minuto.
+Sin las claves VAPID en el entorno todo esto queda apagado: la pantalla lo dice y no registra nada; «Disponibles» sigue
+refrescándose sola cada minuto.
 """
 import json
 import logging
@@ -23,7 +23,8 @@ from odoo.exceptions import UserError
 from odoo.http import request
 from odoo.tools import file_open
 
-from .main import RAIZ, _limite, chofer_en_sesion
+from ..motor import reglas
+from .main import RAIZ, _cuentas, _limite, chofer_en_sesion
 
 _logger = logging.getLogger(__name__)
 
@@ -87,6 +88,7 @@ class AvisosDelChofer(http.Controller):
         nonce = secrets.token_urlsafe(16)
         html = request.env['ir.qweb']._render('dcasa_choferes.chofer_avisos', {
             'chofer': chofer, 'nonce': nonce, 'csrf_token': request.csrf_token(), 'refrescar': 0, 'aviso': None,
+            'pestana': 'cuenta', 'cuentas': _cuentas(chofer), 'globo': reglas.globo,
             'clave': vapid.publica if vapid else '', 'celulares': chofer.sudo().avisos_celulares})
         # La misma política de las demás pantallas, más lo único que esta necesita: su script (del mismo sitio), su
         # service worker, su manifiesto y hablar con el servidor.

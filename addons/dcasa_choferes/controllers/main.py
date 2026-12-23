@@ -3,12 +3,15 @@
 * ``GET /choferes``: entrar con el celular y el PIN. ``POST /choferes/entrar``: lo comprueba (con el mismo texto y el
   mismo tiempo para «no existe», «PIN malo» y «cuenta bloqueada»: no es un buscador de quién es chofer). ``POST
   /choferes/salir``. ``GET|POST /choferes/pin``: elegir el PIN (obligatorio con uno temporal).
-* ``GET /choferes/entregas``: los pedidos disponibles (zona, km y qué lleva, sin dinero), los que lleva y lo que cerró
-  hace poco. ``GET /choferes/entrega/<código>``: un pedido (disponible: la vista previa con «Tomar»; tomado por él: la
-  dirección, el teléfono y las rutas, y los tres botones de «cómo salió»). ``POST …/tomar``, ``POST …/marcar`` y ``POST
-  …/dejar`` (devolverlo a «disponible», con un motivo corto). ``GET …/fachada``: la foto de la casa, solo de un
-  pedido que
-  él lleva.
+* **Cinco pestañas** (una barra fija abajo; rediseño del 23 dic 2026): ``GET /choferes/disponibles`` (los pedidos
+  listos: zona, km y qué lleva, sin dinero; en lista o por zona y en el orden que escoja el chofer), ``/choferes/mias``
+  (los que lleva), ``/choferes/ruta``, ``/choferes/historial`` (lo que cerró, por día) y ``/choferes/cuenta`` (avisos,
+  PIN, salir). ``GET /choferes/entregas`` es la dirección de siempre: lleva a «Mías» si lleva algo y, si no, a
+  «Disponibles».
+* ``GET /choferes/entrega/<código>``: un pedido (disponible: el detalle con «Tomar»; tomado por él: la dirección, el
+  teléfono y las rutas, y los tres botones de «cómo salió»). ``POST …/tomar``, ``POST …/en-camino``, ``POST …/marcar``
+  y ``POST …/dejar`` (devolverlo a «disponible», con un motivo corto). ``GET …/fachada``: la foto de la casa, solo de
+  un pedido que él lleva.
 * **Viajes por lote**: ``POST /choferes/tomar-varios`` toma juntos los pedidos marcados (cada uno con su propio
 estado y su
   propio libro) y ``GET /choferes/ruta`` muestra lo que lleva en el orden sugerido de paradas (``motor/ruta.py``),
@@ -29,9 +32,13 @@ de la entrega.
 import logging
 import secrets
 import threading
-from datetime import timedelta
+from datetime import datetime, time, timedelta
+from urllib.parse import quote
+
+import pytz
 
 from odoo import fields, http
+from odoo.addons.dcasa_base import DCASA_TZ
 from odoo.addons.dcasa_base.red import llave_ip
 from odoo.addons.dcasa_envios.controllers.choferes import excede
 from odoo.addons.dcasa_socios.models import reglas as R
@@ -52,9 +59,10 @@ MAX_ENTRAR_POR_MINUTO = 10
 ESPERA_S = 60
 MAX_CUERPO = 4096                                         # un formulario sin foto
 MAX_CUERPO_FOTO = casa.MAX_FOTO_BYTES + 256 * 1024      # la foto más lo demás del formulario
+MAX_CUERPO_LOTE = 16 * 1024                               # «Tomar los marcados»: hasta 100 casillas con su número
 MAX_DISPONIBLES = 100
-MAX_CERRADAS = 20
-REFRESCO_S = 60                                           # la lista se pide sola cada minuto
+MAX_CERRADAS = 100                                        # las filas del historial, las más nuevas primero
+REFRESCO_S = 60                                           # «Disponibles» se pide sola cada minuto
 _FOTOS_A_LA_VEZ = threading.BoundedSemaphore(2)
 NO_COINCIDEN = ('Ese celular y ese PIN no coinciden. Después de varios intentos fallidos hay que esperar un rato para '
                 'volver a probar. Si olvidaste tu PIN, pídele uno nuevo a la tienda.')
@@ -62,7 +70,7 @@ YA_NO_ESTA = 'Ya la tomó otro chofer o ya no hace falta. Mira la lista: puede h
 CUENTA_INACTIVA = 'Tu cuenta no está activa. Habla con la tienda.'
 PIN_TEMPORAL = 'Elige un PIN nuevo: el que te dieron en la tienda era temporal.'
 NO_ESTA_LISTO = 'Esto todavía no está listo. Habla con la tienda.'
-SIN_MARCAR = 'Marca al menos un pedido para tomarlo. Si quieres uno solo, ábrelo con «Ver este pedido».'
+SIN_MARCAR = 'Marca al menos un pedido para tomarlo. Si quieres uno solo, ábrelo con «Ver detalle».'
 CABECERAS = {
     'Cache-Control': 'no-store',
     'X-Robots-Tag': 'noindex, nofollow',
@@ -93,13 +101,48 @@ def _aviso(texto, tipo='info'):
     request.session[SESSION_AVISO] = {'texto': texto, 'tipo': tipo}
 
 
+def _ahora_local():
+    """Ahora, en la hora de Panamá."""
+    return datetime.now(pytz.timezone(DCASA_TZ))
+
+
+def _a_local(momento):
+    """Un instante de la base (UTC, sin zona) en la hora de Panamá; ``None`` si no hay."""
+    return pytz.utc.localize(momento).astimezone(pytz.timezone(DCASA_TZ)) if momento else None
+
+
+def _inicio_del_dia(dia):
+    """La medianoche de Panamá con que empieza ese día."""
+    return pytz.timezone(DCASA_TZ).localize(datetime.combine(dia, time.min))
+
+
+def _a_utc(momento):
+    """Un instante con zona, como lo guarda la base (UTC, sin zona)."""
+    return momento.astimezone(pytz.utc).replace(tzinfo=None)
+
+
+def _cuentas(chofer, disp=None, mias=None):
+    """Los numeritos de la barra de pestañas: cuántos pedidos hay disponibles y cuántos lleva el chofer. Quien ya
+    tiene uno de los dos lo pasa (no se cuenta dos veces)."""
+    Entrega = request.env['dcasa.chofer.entrega'].sudo()
+    if disp is None:
+        disp = Entrega.search_count([('estado', '=', 'disponible')], limit=MAX_DISPONIBLES)
+    return {'disp': disp, 'mias': Entrega._lleva_ahora(chofer) if mias is None else mias}
+
+
 def _pagina(plantilla, valores=None, status=200, refrescar=False):
-    """Una página con su CSP (el nonce es de esta respuesta) y sin guardarse en ningún lado."""
+    """Una página con su CSP (el nonce es de esta respuesta) y sin guardarse en ningún lado. Con ``pestana`` lleva la
+    barra de pestañas de abajo, con sus numeritos (``cuentas``; si no llegan, se cuentan aquí)."""
     nonce = secrets.token_urlsafe(16)
     valores = dict(valores or {}, nonce=nonce, csrf_token=request.csrf_token(),
                    refrescar=REFRESCO_S if refrescar else 0)
     valores.setdefault('aviso', request.session.pop(SESSION_AVISO, None))
     valores.setdefault('chofer', None)
+    valores.setdefault('pestana', '')
+    if valores['chofer'] and valores['pestana'] and 'cuentas' not in valores:
+        valores['cuentas'] = _cuentas(valores['chofer'])
+    valores.setdefault('cuentas', {})
+    valores['globo'] = reglas.globo
     html = request.env['ir.qweb']._render(plantilla, valores)
     csp = (f"default-src 'none'; style-src 'nonce-{nonce}'; img-src 'self' data:; font-src 'self'; "
            "form-action 'self'; base-uri 'none'; frame-ancestors 'none'")
@@ -117,7 +160,10 @@ def _limite():
 
 
 def _tope(chofer=None):
-    respuesta = _pagina('dcasa_choferes.chofer_tope', {'chofer': chofer or None}, status=429)
+    # Sin contar nada en la base: quien pasó el tope de peticiones no debe costar consultas. Las pestañas salen sin
+    # numeritos.
+    respuesta = _pagina('dcasa_choferes.chofer_tope', {
+        'chofer': chofer or None, 'pestana': 'tope' if chofer else '', 'cuentas': {}}, status=429)
     respuesta.headers['Retry-After'] = str(ESPERA_S)
     return respuesta
 
@@ -129,7 +175,7 @@ def _cuantos_lleva(chofer):
 
 def _no_hay(chofer):
     """Lo mismo para un pedido que no existe y uno que es de otro: nadie descubre números."""
-    return _pagina('dcasa_choferes.chofer_no_hay', {'chofer': chofer}, status=404)
+    return _pagina('dcasa_choferes.chofer_no_hay', {'chofer': chofer, 'pestana': 'no'}, status=404)
 
 
 class MisEntregas(http.Controller):
@@ -223,7 +269,9 @@ class MisEntregas(http.Controller):
             return _a(RAIZ)
         if _limite():
             return _tope(chofer)
-        datos = {'chofer': chofer, 'temporal': chofer.pin_temporal}
+        # Con el PIN temporal no hay pestañas: primero elige el suyo.
+        datos = {'chofer': chofer, 'temporal': chofer.pin_temporal,
+                 'pestana': '' if chofer.pin_temporal else 'cuenta'}
         if request.httprequest.method != 'POST':
             return _pagina('dcasa_choferes.chofer_pin', datos)
         pin, pin2 = (pin or '').strip(), (pin2 or '').strip()
@@ -248,11 +296,25 @@ class MisEntregas(http.Controller):
         return _a(RAIZ + '/entregas')
 
     # ------------------------------------------------------------------------
-    # La lista y un pedido
+    # Las pestañas: Disponibles, Mías, Ruta, Historial y Cuenta
     # ------------------------------------------------------------------------
 
     @http.route(RAIZ + '/entregas', type='http', auth='public', methods=['GET'])
     def lista(self, **_parametros):
+        """La dirección de siempre (la de los avisos, la app instalada y los favoritos): lleva a «Mías» si el chofer
+        lleva algo y, si no, a «Disponibles»."""
+        chofer, salida = self._con_sesion()
+        if salida:
+            return salida
+        if _limite():
+            return _tope(chofer)
+        return _a(RAIZ + ('/mias' if _cuantos_lleva(chofer) else '/disponibles'))
+
+    @http.route(RAIZ + '/disponibles', type='http', auth='public', methods=['GET'])
+    def disponibles(self, vista=None, orden=None, marcar=None, **_parametros):
+        """Los pedidos listos para tomar (zona, km y qué lleva, sin dinero), en lista o por zona y en el orden que
+        escoja el chofer (``?vista=`` y ``?orden=``; lo que escoge queda en su ficha). ``?marcar=<zona>`` deja marcados
+        los de esa zona («Marcar los N»): solo marca casillas, no toma nada."""
         chofer, salida = self._con_sesion()
         if salida:
             return salida
@@ -260,23 +322,98 @@ class MisEntregas(http.Controller):
             return _tope(chofer)
         Entrega = request.env['dcasa.chofer.entrega'].sudo()
         Entrega._sincronizar_si_hace_falta()
-        # El orden lo decide el ajuste «Orden de la lista» (de fábrica: lo más cerca de la tienda primero y la misma
-        # zona junta, con la misma zona y los mismos km que ya ve el chofer).
-        orden = request.env['dcasa.chofer.ajustes']._orden_lista_vigente()
-        disponibles = sorted(Entrega.search([('estado', '=', 'disponible')], order='id', limit=MAX_DISPONIBLES),
-                             key=lambda e: e._clave_de_orden(orden))
-        mias = sorted(Entrega.search([('chofer_id', '=', chofer.id), ('estado', '=', 'tomada')], order='id'),
-                      key=lambda e: e._clave_de_orden(orden))
-        desde = fields.Datetime.now() - timedelta(days=reglas.DIAS_HISTORIAL)
-        cerradas = Entrega.search([('chofer_id', '=', chofer.id), ('estado', 'in', reglas.CERRADOS_POR_EL_CHOFER),
-                                   ('cerrada_el', '>=', desde)], order='cerrada_el desc, id desc', limit=MAX_CERRADAS)
-        return _pagina('dcasa_choferes.chofer_lista', {
-            'chofer': chofer,
-            'disponibles': [e._vista_disponible() for e in disponibles if e.chofer_id != chofer],
-            'mias': [e._vista_tomada() for e in mias],
-            'cerradas': [e._vista_historial() for e in cerradas],
-            'cupo': self._cupo(len(mias)),
+        vista, eleccion = chofer._preferencias(vista, orden)
+        # «tienda» es el ajuste «Orden de la lista» de Gerencia (el de entrada); lo demás lo escogió el chofer. La
+        # llave usa solo la zona, los km y la llegada que ya ve.
+        de_gerencia = request.env['dcasa.chofer.ajustes']._orden_lista_vigente() \
+            if eleccion == reglas.ORDEN_DE_LA_TIENDA else None
+        llave = reglas.orden_para_el_chofer(eleccion, de_gerencia)
+        entregas = sorted(Entrega.search([('estado', '=', 'disponible')], order='id', limit=MAX_DISPONIBLES),
+                          key=lambda e: e._clave_de_orden(llave))
+        pedidos = [e._vista_disponible() for e in entregas if e.chofer_id != chofer]
+        lleva = _cuantos_lleva(chofer)
+        cupo = self._cupo(lleva)
+        elegir = not cupo['lleno'] and len(pedidos) > 1
+        grupos = reglas.agrupar_por_zona(pedidos) if vista == reglas.VISTA_ZONA else []
+        for grupo in grupos:
+            grupo['marcar'] = f"{RAIZ}/disponibles?marcar={quote(grupo['llave'], safe='')}" if grupo['llave'] else ''
+        return _pagina('dcasa_choferes.chofer_disponibles', {
+            'chofer': chofer, 'pestana': 'disp', 'cuentas': {'disp': len(pedidos), 'mias': lleva},
+            'disponibles': pedidos, 'grupos': grupos, 'cupo': cupo, 'elegir': elegir,
+            'marcados': reglas.codigos_de_la_zona(pedidos, marcar) if elegir else set(),
+            'vista': vista, 'orden': eleccion, 'vistas': reglas.VISTAS_DEL_CHOFER,
+            'ordenes': reglas.ORDENES_DEL_CHOFER, 'resumen': reglas.resumen_de_productos,
+            'a_las': reglas.hora_txt(_ahora_local()),
         }, refrescar=True)
+
+    @http.route(RAIZ + '/mias', type='http', auth='public', methods=['GET'])
+    def mias(self, **_parametros):
+        """Lo que lleva el chofer: primero lo que ya va en camino y después lo que todavía no sale, con lo más usado
+        (Waze, llamar, «Ya voy») a un toque."""
+        chofer, salida = self._con_sesion()
+        if salida:
+            return salida
+        if _limite():
+            return _tope(chofer)
+        Entrega = request.env['dcasa.chofer.entrega'].sudo()
+        orden = request.env['dcasa.chofer.ajustes']._orden_lista_vigente()
+        entregas = sorted(Entrega.search([('chofer_id', '=', chofer.id), ('estado', '=', 'tomada')], order='id'),
+                          key=lambda e: e._clave_de_orden(orden))
+        pedidos = [e._vista_tomada() for e in entregas]
+        return _pagina('dcasa_choferes.chofer_mias', {
+            'chofer': chofer, 'pestana': 'mias', 'cuentas': _cuentas(chofer, mias=len(pedidos)),
+            'en_camino': [p for p in pedidos if p.get('en_camino')],
+            'por_salir': [p for p in pedidos if not p.get('en_camino')],
+            'cupo': self._cupo(len(pedidos)), 'resumen': reglas.resumen_de_productos,
+        })
+
+    @http.route(RAIZ + '/historial', type='http', auth='public', methods=['GET'])
+    def historial(self, **_parametros):
+        """Lo que el chofer ya cerró, por día y con su hora (sin dirección ni teléfono), y cuántos entregó hoy y en
+        la semana. Los días que se ven son los de Envíos › Ajustes de los choferes."""
+        chofer, salida = self._con_sesion()
+        if salida:
+            return salida
+        if _limite():
+            return _tope(chofer)
+        Entrega = request.env['dcasa.chofer.entrega'].sudo()
+        dias = request.env['dcasa.chofer.ajustes']._dias_historial_vigentes()
+        ahora = fields.Datetime.now()
+        cerradas = Entrega.search([
+            ('chofer_id', '=', chofer.id), ('estado', 'in', reglas.CERRADOS_POR_EL_CHOFER),
+            ('cerrada_el', '>=', ahora - timedelta(days=dias))], order='cerrada_el desc, id desc', limit=MAX_CERRADAS)
+        hoy = _ahora_local().date()
+        por_dia = {}
+        for entrega in cerradas:
+            pedido = entrega._vista_historial()
+            cuando = _a_local(fields.Datetime.to_datetime(pedido.get('cuando') or None))
+            dia = por_dia.setdefault(cuando.date() if cuando else None, {
+                'titulo': reglas.dia_txt(cuando.date(), hoy) if cuando else 'Sin fecha', 'filas': [], 'entregados': 0})
+            dia['filas'].append({'p': pedido, 'hora': reglas.hora_txt(cuando) if cuando else ''})
+            dia['entregados'] += pedido.get('estado') == 'entregada'
+        entregadas = [('chofer_id', '=', chofer.id), ('estado', '=', 'entregada')]
+        return _pagina('dcasa_choferes.chofer_historial', {
+            'chofer': chofer, 'pestana': 'hist', 'dias': list(por_dia.values()), 'dias_que_ve': dias,
+            'tope_filas': MAX_CERRADAS if len(cerradas) >= MAX_CERRADAS else 0,
+            'hoy': Entrega.search_count(entregadas + [('cerrada_el', '>=', _a_utc(_inicio_del_dia(hoy)))]),
+            'semana': Entrega.search_count(entregadas + [
+                ('cerrada_el', '>=', _a_utc(_inicio_del_dia(hoy - timedelta(days=hoy.weekday()))))]),
+            'cuantos': reglas.cuantos_txt,
+        })
+
+    @http.route(RAIZ + '/cuenta', type='http', auth='public', methods=['GET'])
+    def cuenta(self, **_parametros):
+        """Lo de la cuenta del chofer en un solo lugar: sus avisos, instalar la app, cambiar el PIN, llamar a la tienda
+        y salir."""
+        chofer, salida = self._con_sesion()
+        if salida:
+            return salida
+        if _limite():
+            return _tope(chofer)
+        tienda = (request.env.company.sudo().phone or '').strip()
+        return _pagina('dcasa_choferes.chofer_cuenta', {
+            'chofer': chofer, 'pestana': 'cuenta', 'celulares': chofer.sudo().avisos_celulares,
+            'tienda': tienda, 'tienda_tel': casa.tel(tienda)})
 
     def _cupo(self, lleva):
         """Lo que se le dice al chofer del tope de pedidos a la vez: ``tope`` (0 = sin tope), cuántos lleva y si ya
@@ -297,7 +434,12 @@ class MisEntregas(http.Controller):
         Entrega = request.env['dcasa.chofer.entrega'].sudo()
         mias = Entrega.search([('chofer_id', '=', chofer.id), ('estado', '=', 'tomada')], order='id')
         return _pagina('dcasa_choferes.chofer_ruta', {
-            'chofer': chofer, 'paradas': [e._vista_tomada() for e in mias._ruta_sugerida()]})
+            'chofer': chofer, 'pestana': 'ruta', 'cuentas': _cuentas(chofer, mias=len(mias)),
+            'paradas': [e._vista_tomada() for e in mias._ruta_sugerida()], 'resumen': reglas.resumen_de_productos})
+
+    # ------------------------------------------------------------------------
+    # Un pedido
+    # ------------------------------------------------------------------------
 
     @http.route(RAIZ + '/entrega/<string:codigo>', type='http', auth='public', methods=['GET'])
     def entrega(self, codigo, **_parametros):
@@ -311,12 +453,15 @@ class MisEntregas(http.Controller):
             return _no_hay(chofer)
         if entrega.chofer_id == chofer and entrega.estado == 'tomada':
             return _pagina('dcasa_choferes.chofer_pedido', {
-                'chofer': chofer, 'pedido': entrega._vista_tomada(), 'resultados': reglas.RESULTADOS})
+                'chofer': chofer, 'pestana': 'mias', 'pedido': entrega._vista_tomada(),
+                'resultados': reglas.RESULTADOS})
         if entrega.chofer_id == chofer:
-            return _pagina('dcasa_choferes.chofer_cerrada', {'chofer': chofer, 'pedido': entrega._vista_historial()})
+            return _pagina('dcasa_choferes.chofer_cerrada', {
+                'chofer': chofer, 'pestana': 'hist', 'pedido': entrega._vista_historial()})
         lleva = _cuantos_lleva(chofer)
         return _pagina('dcasa_choferes.chofer_previa', {
-            'chofer': chofer, 'pedido': entrega._vista_disponible(), 'cupo': self._cupo(lleva)})
+            'chofer': chofer, 'pestana': 'disp', 'pedido': entrega._vista_disponible(), 'cupo': self._cupo(lleva),
+            'lleva': reglas.cuantos_txt(lleva, 'pedido', 'pedidos') if lleva else ''})
 
     @http.route(RAIZ + '/entrega/<string:codigo>/tomar', type='http', auth='public', methods=['POST'],
                 max_content_length=MAX_CUERPO)
@@ -331,49 +476,63 @@ class MisEntregas(http.Controller):
             # La tomó otro chofer, ya no hace falta o el código no existe: la misma respuesta (nadie descubre códigos) y
             # la que más ayuda en la calle: «ya la tomó otro».
             _aviso(YA_NO_ESTA, 'error')
-            return _a(RAIZ + '/entregas')
+            return _a(RAIZ + '/disponibles')
         if entrega.chofer_id == chofer:
             return _a(f'{RAIZ}/entrega/{codigo}')      # ya la tenía: un segundo toque no repite nada
         try:
             entrega._tomar(chofer)
         except (EntregaNoDisponible, TopeDePedidos, AccessError) as error:
             _aviso(error.args[0], 'error')
-            return _a(RAIZ + '/entregas')
+            return _a(RAIZ + '/disponibles')
         _aviso('Listo, es tuya. Abajo ves adónde llevarla.', 'ok')
         return _a(f'{RAIZ}/entrega/{codigo}')
 
-    @http.route(RAIZ + '/tomar-varios', type='http', auth='public', methods=['POST'], max_content_length=MAX_CUERPO)
+    @http.route(RAIZ + '/tomar-varios', type='http', auth='public', methods=['POST'],
+                max_content_length=MAX_CUERPO_LOTE)
     def tomar_varios(self, **_parametros):
         """Toma juntos los pedidos marcados en la lista (un viaje por lote). Cada uno es una entrega aparte, con su
-        estado y su libro. Si el tope no deja tomarlos todos, no toma ninguno y dice cuántos caben."""
+        estado y su libro, y pasa por la misma regla de siempre. Si el tope no deja tomarlos todos, no toma ninguno y
+        dice cuántos caben. Si alguno de los marcados ya no estaba, dice cuál (con el número que el chofer vio en su
+        lista, ``numero_<código>``: no se busca en la base un pedido que no puede ver)."""
         chofer, salida = self._con_sesion()
         if salida:
             return salida
         if _limite():
             return _tope(chofer)
-        codigos = list(dict.fromkeys(c for c in request.httprequest.form.getlist('codigo') if isinstance(c, str)))
+        formulario = request.httprequest.form
+        codigos = list(dict.fromkeys(c for c in formulario.getlist('codigo') if isinstance(c, str)))
         if not codigos:
             _aviso(SIN_MARCAR, 'error')
-            return _a(RAIZ + '/entregas')
+            return _a(RAIZ + '/disponibles')
         Entrega = request.env['dcasa.chofer.entrega'].sudo()
-        entregas = Entrega
+        entregas, idos = Entrega, []
         for codigo in codigos[:MAX_DISPONIBLES]:
             entrega = self._pedido(codigo, chofer)
             if entrega and entrega.estado == 'disponible':
                 entregas |= entrega
+            elif not entrega:
+                # Ajeno o inventado: lo mismo. Solo se repite el número que el propio chofer mandó (si tiene forma de
+                # número de entrega); sin él, no se nombra.
+                idos.append(reglas.numero_visto(formulario.get('numero_' + codigo)))
         if not entregas:
             _aviso(YA_NO_ESTA, 'error')
-            return _a(RAIZ + '/entregas')
+            return _a(RAIZ + '/disponibles')
         try:
             tomadas, perdidas = entregas._tomar_varias(chofer)
         except (EntregaNoDisponible, TopeDePedidos, AccessError) as error:
             _aviso(error.args[0], 'error')
-            return _a(RAIZ + '/entregas')
+            return _a(RAIZ + '/disponibles')
         texto = 'Listo, es tuyo. Abajo ves adónde llevarlo.' if len(tomadas) == 1 else \
             f'Listo, tomaste {len(tomadas)} pedidos. Abajo está tu ruta, en el orden que te sugerimos.'
         if perdidas:
-            texto += (' De los que marcaste, uno ya lo había tomado otro chofer.' if len(perdidas) == 1 else
-                      f' De los que marcaste, {len(perdidas)} ya los había tomado otro chofer.')
+            texto += (' De los que marcaste, uno ya lo había tomado otro chofer' if len(perdidas) == 1 else
+                      f' De los que marcaste, {len(perdidas)} ya los había tomado otro chofer')
+            texto += f": {reglas.lista_de_numeros(perdidas.mapped('name'))}."
+        nombrados = [numero for numero in idos if numero]
+        if nombrados:
+            texto += (f' {reglas.lista_de_numeros(nombrados)} ya no estaba: lo tomó otro chofer o ya no hace falta.'
+                      if len(nombrados) == 1 else
+                      f' {reglas.lista_de_numeros(nombrados)} ya no estaban: los tomó otro chofer o ya no hacen falta.')
         _aviso(texto, 'ok')
         return _a(RAIZ + '/ruta' if len(tomadas) > 1 else f'{RAIZ}/entrega/{tomadas.codigo}')
 
@@ -461,7 +620,8 @@ class MisEntregas(http.Controller):
 
     def _pedido_con_error(self, entrega, chofer, error, resultado='', nota=''):
         return _pagina('dcasa_choferes.chofer_pedido', {
-            'chofer': chofer, 'pedido': entrega._vista_tomada(), 'resultados': reglas.RESULTADOS, 'error': error,
+            'chofer': chofer, 'pestana': 'mias', 'pedido': entrega._vista_tomada(),
+            'resultados': reglas.RESULTADOS, 'error': error,
             'abierto': resultado if resultado in reglas.RESULTADOS or resultado == 'dejar' else '',
             'nota': reglas.nota_limpia(nota)})
 

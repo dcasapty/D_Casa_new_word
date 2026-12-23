@@ -45,8 +45,66 @@ toman uno y marcan cómo salió. Sin facturas, sin chats, sin ventas y sin diner
    - Entregado: nota y foto opcionales.
    - No estuvo en casa / Se devolvió: la **nota es obligatoria** (mínimo 3 letras: Gerencia y Bodega necesitan saber por qué).
    La foto pasa por el mismo limpiador del QR (`casa.procesar_foto`): sin EXIF ni GPS.
-7. Lo que cerró queda en «Lo que cerraste hace poco» (3 días) **sin dirección ni teléfono**: al cerrar, al soltarlo o al
-   reasignarlo, el chofer deja de ver esos datos.
+7. Lo que cerró queda en su pestaña **«Historial»** (7 días de fábrica; antes «Lo que cerraste hace poco», 3 días) **sin
+   dirección ni teléfono**: al cerrar, al soltarlo o al reasignarlo, el chofer deja de ver esos datos.
+
+### La aplicación por pestañas (rediseño, tanda 1, 23 dic 2026)
+
+El dueño pidió rehacer la pantalla del chofer («no sé dónde estoy», «scrolleo demasiado», «ver este pedido muestra lo mismo»). La
+página única se partió en **cinco pestañas con una barra fija abajo**, cada una con su título grande y la pestaña de ahora marcada:
+
+| Pestaña | Dirección | Qué trae |
+|---|---|---|
+| **Disponibles** | `/choferes/disponibles` | Lo que se puede tomar. En **lista** o **por zona**, y en el orden que escoja el chofer. Se actualiza sola cada minuto |
+| **Mías** | `/choferes/mias` | Lo que lleva: «En camino» y «Por salir», con Waze, Llamar y «Ya voy» / «Cerrar» a un toque |
+| **Ruta** | `/choferes/ruta` | Las paradas en el orden sugerido (como antes) |
+| **Historial** | `/choferes/historial` | Lo que cerró, por día y con su hora, y cuántos entregó hoy y en la semana |
+| **Cuenta** | `/choferes/cuenta` | Avisos, instalar la app, cambiar el PIN, llamar a la tienda y salir |
+
+- **`/choferes/entregas` sigue funcionando** (es la dirección de la app instalada, de los favoritos y de las redirecciones): ya no
+  pinta nada, lleva a «Mías» si el chofer lleva algo y, si no, a «Disponibles». **El aviso push** ahora abre
+  `/choferes/disponibles` (`static/src/sw.js`; sin sesión, el servidor lleva a entrar). Un service worker viejo sigue abriendo
+  `/choferes`, que también sirve.
+- **Los numeritos** de «Disponibles» y «Mías» en la barra cuentan lo disponible y lo que lleva (dos conteos por página; de 100 en
+  adelante dice «99+»). Las páginas de «no está» y de «muchos intentos» también llevan la barra (la segunda, sin contar nada).
+- **Lista o por zona, y el orden.** Son enlaces (`?vista=lista|zona`, `?orden=tienda|cerca|lejos|antiguo`), sin script. Lo que
+  escoge queda en **su ficha** (`dcasa.chofer.vista_lista` y `orden_propio`), así que vale la próxima vez y en sus otros celulares.
+  «Sugerido» (`tienda`) es el ajuste «Orden de la lista del chofer» de Gerencia y es el de entrada; «Más cerca», «Más lejos» y «Más
+  antiguo» usan las mismas llaves de siempre (`motor/reglas.py::clave_de_orden`). «Por zona» agrupa sin cambiar el orden: cada zona
+  sale donde aparece su primer pedido, con su título (barrio · distrito · km · cuántos · peaje) y **«Marcar los N»**
+  (`?marcar=<zona>`: solo deja las casillas marcadas; no toma nada).
+- **La tarjeta corta** (antes de tomar): zona, km desde la tienda, qué lleva en una o dos líneas, piezas, «llegó hace…», el
+  número, la fecha prometida si la hay y **«Pasa por peaje»** si el catálogo de lugares de envío lo dice (`dcasa.envio.lugar.peaje`).
+- **Marcar varios.** Cada tarjeta o fila trae su casilla y, al marcar alguna, sale la franja azul con «Marcados: N» y el botón
+  amarillo **«Tomar los marcados»**. La cuenta es un contador de CSS y la franja se muestra con `:has()`: **no hay script**. Cada
+  toma pasa por la regla de siempre. Si alguno de los marcados ya no estaba, la pantalla **dice cuál**: junto a cada casilla viaja
+  el número que el chofer ve (`numero_<código>`) y el servidor repite ese número (solo si tiene forma de `ENT-…`), **sin buscar en
+  la base un pedido que el chofer no puede ver**: así un código ajeno y uno inventado siguen dando la misma respuesta. Los que otro
+  chofer gana en el mismo instante sí se nombran con su número de verdad (eran disponibles para él).
+- **El detalle antes de tomar** ya no repite la tarjeta: todos los productos, **la ruta de la tienda al centro de la zona**
+  (Google Maps; el punto es el del catálogo de lugares, `lat`/`lon`, **nunca el de la casa**, y solo si el lugar es un barrio o un
+  corregimiento: un edificio o un «lugar conocido» son un punto demasiado preciso, `motor/reglas.py::punto_de_zona`), si pasa por
+  peaje y la lista **«Al tomarlo vas a ver»** (nombre, dirección, teléfono, ruta puerta a puerta y foto). Las dos claves nuevas de
+  la lista blanca son `peaje` y `ruta_zona` (de la zona, no del cliente).
+- **Un pedido tomado**: paso a paso arriba (**Tomado → Salir → Entregar**), la ficha «Adónde» con **Waze / Google Maps / Llamar /
+  Ya llegué** pegados a ella, y **un solo botón amarillo en la franja azul**: «Ya voy en camino» y, cuando ya salió, «Cerrar la
+  entrega» (baja a «¿Cómo salió?», que sigue siendo los tres desplegables de siempre). **«No puedo llevarlo: dejar el pedido»** va
+  aparte, al final, con su motivo y sin tono de castigo («No pasa nada: el pedido vuelve a la lista…»).
+- **Historial**: por día («Hoy · miércoles 23», «Ayer…»), con la hora de Panamá y cómo salió; arriba, «Entregados hoy» y «Entregados
+  esta semana» (desde el lunes). Los días que se ven son un **ajuste de Gerencia** (Envíos › Ajustes de los choferes, «Días de
+  historial que ve el chofer»: 7 de fábrica, de 1 a 31) y a lo más 100 filas. Solo cambia lo que ve el chofer: no se borra nada.
+- **Estados vacíos con salida**: «No hay pedidos disponibles ahora: te avisamos por notificación…» con «Ver los que llevas» y
+  «Revisar mis avisos»; lo mismo en Mías, Ruta e Historial.
+- **Modo claro y oscuro** según el celular (`prefers-color-scheme`): el oscuro es **gris** (no azul marino) y la franja azul con el
+  botón amarillo es igual en los dos. El amarillo sigue solo sobre el azul. La barra respeta el borde de abajo del teléfono
+  (`viewport-fit=cover` y `env(safe-area-inset-bottom)`); en celulares de 320 px las etiquetas caben con aire y, en pantallas
+  bajitas (menos de 620 px de alto), la franja azul se queda en lo justo; con el teclado abierto se esconden la franja y la barra.
+- **Sin dinero.** No se muestra ningún pago al chofer (eso va en otra tanda, con la decisión del dueño). Las plantillas dejan
+  anotado dónde iría (pie de la tarjeta, después de «Qué lleva» y una tercera cifra en el Historial), sin cifra ni símbolo.
+- **Lo que no cambió**: sesión, CSRF, topes, CSP sin `script-src`, `Permissions-Policy: geolocation=()` (no se pide la ubicación
+  del chofer), el mismo 404 para un pedido ajeno y uno inventado, y la lista blanca.
+- **No entró en esta tanda** (anotado): el pago por viaje; cerrar la entrega en pantalla propia; «Abrir toda la ruta en Google
+  Maps» con varias paradas; que la lista no se recargue entera cada minuto (pide script); que el aviso abra el pedido concreto.
 
 ### Viajes por lote y «Mi ruta» (tanda 2, 2026-12-11)
 
@@ -143,7 +201,7 @@ los íconos de `static/src/img/`.
 
 - **La app instalable (PWA).** `/choferes` se instala en Android (Chrome: «Instalar aplicación») y en iPhone (Safari: Compartir ›
   «Agregar a pantalla de inicio») y queda con su ícono (azul de la marca, plano; `scripts/generar_iconos_choferes.py` los vuelve a
-  hacer). Los pasos están en la propia pantalla **Avisos de pedidos nuevos** (`/choferes/avisos`, enlace al pie de cada pantalla del
+  hacer). Los pasos están en la propia pantalla **Avisos de pedidos nuevos** (`/choferes/avisos`, desde la pestaña «Cuenta» del
   chofer). Manifiesto: `/choferes/manifest.webmanifest` (`start_url` y `scope` `/choferes`).
 - **Quién recibe.** Cada **celular** se registra ligado **a la ficha del chofer** (`dcasa.chofer.push`), no a un usuario de Odoo (el
   Web Push de Odoo, `mail.push.device`, exige uno y el chofer no lo es). El registro (`POST /choferes/avisos/suscribir`) solo lo abre quien
@@ -166,7 +224,7 @@ los íconos de `static/src/img/`.
   y el libro dice lo mismo. Un celular que falla no frena a los demás. Respuestas del servicio de aviso: 404 o 410 → el celular se
   **olvida**; 400/401/403 → se cuenta un rechazo y a los 3 seguidos se olvida; el resto (429, 5xx, red caída) no castiga.
 - **Apagado sin claves.** Sin las tres variables de entorno de abajo (o si no son un par) **no se encola ni se manda nada**, la pantalla
-  de Avisos dice que «todavía no están encendidos» y la lista del chofer sigue **refrescándose sola cada minuto**. Nada se rompe.
+  de Avisos dice que «todavía no están encendidos» y «Disponibles» sigue **refrescándose sola cada minuto**. Nada se rompe.
 - **Sin dependencias nuevas.** El cifrado del mensaje y la firma VAPID son los de Odoo (`mail/tools/web_push.py` y `mail/tools/jwt.py`),
   que usan `cryptography` (ya está en la imagen: `requirements.txt` de Odoo). No se agregó `pywebpush` ni nada a
   `docker/requirements-dcasa.txt` ni al `Dockerfile`. Se manda con `Urgency: high` (para que Android no lo retrase) y `TTL` de 10 minutos.
@@ -688,7 +746,7 @@ y su propio **saldo**; tampoco los pedidos de otro chofer. Se garantiza en capas
   de choferes). **Candado**: 5 fallos seguidos, 15 minutos; 10, un día; Gerencia desbloquea.
 - **PIN temporal**: lo dicta Gerencia; con él el chofer no ve nada hasta elegir el suyo. Cambiar el PIN **cierra las demás
   sesiones** (la huella cambia). **Suspender** corta la sesión en la siguiente petición y suelta lo que llevaba.
-- **CSRF** en todos los formularios; **sin `<script>`**; CSP con nonce (`default-src 'none'`); `Cache-Control: no-store`,
+- **CSRF** en todos los formularios (también «Ya voy» desde la tarjeta, «Tomar los marcados» y «Salir» en Cuenta); **sin `<script>`** (la vista, el orden y «Marcar los N» son enlaces; la cuenta de marcados es CSS); CSP con nonce (`default-src 'none'`); `Cache-Control: no-store`,
   `noindex`, `Referrer-Policy: no-referrer`; sin estilos en línea. Topes por IP (la red /64 en IPv6): 10 entradas por minuto y 120
   peticiones por minuto; la foto, de a dos a la vez.
 - **Borde** (`edge/`): `/choferes` en `NEVER_CACHE_PREFIXES`; `/choferes/entrar` y `/choferes/pin` con el freno «acceso»; el código del
@@ -725,7 +783,7 @@ lee un administrador (`groups='base.group_system'`). Los métodos públicos nuev
   entrega trae también «Mandar al chofer» (si espera), «Reprogramar» y «Recibido en bodega», y muestra el día acordado.
 - **Envíos › Ajustes de los choferes** (Gerencia y administradores): una sola ficha con **qué pedidos ven los choferes** (solo los que
   manda la Zona o Gerencia, de fábrica, o todos los listos y pagados), si con un solo chofer se le asigna directo, el **orden de la
-  lista** del chofer («Por zona; dentro de cada zona, el más antiguo primero», de fábrica), los minutos del aviso «pedido sin tomar» (20 de fábrica; 0 apaga), el tope de pedidos a la vez (0 = sin tope, de fábrica) y si se avisa por correo al cliente cuando su pedido va en camino (encendido de fábrica). Sin botones: es un formulario común y el
+  lista** del chofer («Por zona; dentro de cada zona, el más antiguo primero», de fábrica), los minutos del aviso «pedido sin tomar» (20 de fábrica; 0 apaga), el tope de pedidos a la vez (0 = sin tope, de fábrica), los **días de historial que ve el chofer** (7 de fábrica) y si se avisa por correo al cliente cuando su pedido va en camino (encendido de fábrica). Sin botones: es un formulario común y el
   permiso lo da el ACL; cada cambio queda en el rastro.
 - La Guía (`guia.json`) trae «Dar de alta a un chofer y darle su PIN», «Ver, asignar o soltar los pedidos que llevan los choferes»,
   «Mandar un pedido al chofer y avisarle por WhatsApp», «Elegir qué pedidos ven los choferes y en qué orden»,
@@ -900,7 +958,12 @@ nombre completo; (4) el número de días de la página del QR es el que ya dice 
 
 ## Pruebas
 
-`addons/dcasa_choferes/tests/` (todo con datos inventados): reglas y lista blanca (`test_reglas`), ficha, PIN y candado (`test_ficha`),
+`addons/dcasa_choferes/tests/` (todo con datos inventados): el rediseño por pestañas (`test_rediseno`: las reglas nuevas y la
+lista blanca, cada pestaña con su título y sin script, la dirección de siempre, los numeritos, la tarjeta con el peaje, la vista
+por zona y el orden por chofer, «Marcar los N», que «Tomar los marcados» dice cuál ya no estaba sin buscar pedidos ajenos, la ruta
+al centro de la zona y nunca a la casa, el paso a paso, Mías, el historial por día y su ajuste, Cuenta, los estados vacíos, que
+ninguna pantalla trae dinero, que la lista hace las mismas consultas con dos pedidos que con diez y, en Chrome, la barra fija, el
+celular de 320 px y el modo oscuro gris), reglas y lista blanca (`test_reglas`), ficha, PIN y candado (`test_ficha`),
 cuándo queda disponible, el candado de dos choferes, cómo sale un viaje, «se devolvió», asignar, el libro y las reglas de registro
 (`test_entrega`), el aviso «pedido sin tomar» y sus ajustes (`test_aviso_sin_tomar`), la ruta sugerida, el tope y el motivo de dejar un pedido como reglas puras (`test_ruta`), tomar varios juntos, dejar un pedido, el tope y sus
 ajustes en el modelo (`test_lotes`) y por HTTP (`test_lotes_rutas`), las rutas por HTTP con dos choferes, CSRF, topes y sesión (`test_rutas`), el celular a 390 px con Chrome

@@ -360,7 +360,7 @@ class TestLaListaDelChoferConElModo(ChoferesComun, HttpCase):
     def test_en_modo_zona_el_pedido_no_sale_en_la_lista_hasta_que_lo_mandan(self):
         pagina = self.lista()
         self.assertNotIn('ENT-', pagina)
-        self.assertIn('Por ahora no hay pedidos listos para salir', pagina)
+        self.assertIn('No hay pedidos disponibles ahora', pagina)
         self.env['dcasa.chofer.entrega'].with_user(self.zona)._mandar_orden(self.pedido_envio)
         self.env.flush_all()
         pagina = self.lista()
