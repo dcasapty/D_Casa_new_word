@@ -30,7 +30,8 @@ from odoo.addons.dcasa_envios.motor.tarjeta import TIENDA, url_ruta
 from odoo.addons.dcasa_invoice.models.entrega_facil import texto_cantidad
 from odoo.addons.dcasa_ubicacion.controllers.publico import buscar_en_google_maps
 from odoo.addons.dcasa_ubicacion.motor import casa
-from odoo.exceptions import AccessError, UserError
+from odoo.exceptions import AccessError, ConcurrencyError, UserError
+from odoo.service.model import PG_CONCURRENCY_EXCEPTIONS_TO_RETRY
 
 from ..motor import reglas, ruta
 
@@ -251,6 +252,30 @@ class DcasaChoferEntrega(models.Model):
     # Lo que ve el chofer (la lista blanca de ``motor/reglas.py``)
     # ------------------------------------------------------------------------
 
+    def _pago_del_viaje(self):
+        """Lo que se le paga al chofer por este viaje, para su pantalla (``reglas.pago_limpio``). Aquí, nada: lo llena
+        ``dcasa_choferes_cuentas`` con el envío que cobró la venta, y solo si Gerencia encendió que el chofer lo vea."""
+        return {}
+
+    def _con_pago(self, datos):
+        """Suma la clave ``pago`` si hay algo que decir. Un error al calcularla nunca tumba la pantalla del chofer:
+        queda en el registro y la página sale sin esa línea."""
+        try:
+            pago = reglas.pago_limpio(self._pago_del_viaje())
+        except (ConcurrencyError, *PG_CONCURRENCY_EXCEPTIONS_TO_RETRY):
+            raise
+        except Exception:  # noqa: BLE001 - el pago es un dato de más: el pedido se muestra igual
+            _logger.exception('Choferes: no se pudo calcular el pago del viaje %s.', self.name)
+            pago = None
+        if pago:
+            datos['pago'] = pago
+        return datos
+
+    def _envios_por_pagar_encendidos(self):
+        """¿La empresa de esta entrega lleva los envíos por pagar al chofer? (La cuenta de ``dcasa_envios`` puesta.)"""
+        self.ensure_one()
+        return bool(self.sudo().company_id.dcasa_envio_cuenta_pasivo_id)
+
     def _vista_disponible(self):
         """La vista previa que ve cualquier chofer: número, zona, kilómetros, qué lleva, la fecha prometida, si pasa por
         peaje y la ruta hasta el centro de la zona. Nunca dirección, teléfono, nombre, precios ni la venta."""
@@ -263,7 +288,7 @@ class DcasaChoferEntrega(models.Model):
             # la tienda al centro del barrio.
             'peaje': bool(self._destino().dcasa_ubic_lugar_id.peaje), 'ruta_zona': self._ruta_zona_url(),
         }
-        return reglas.recortar(datos, reglas.CLAVES_DISPONIBLE)
+        return reglas.recortar(self._con_pago(datos), reglas.CLAVES_DISPONIBLE)
 
     def _vista_tomada(self):
         """Lo que ve el chofer que la tomó: lo anterior más a dónde llevarla y a quién avisarle. Reutiliza la página del
@@ -335,7 +360,7 @@ class DcasaChoferEntrega(models.Model):
         datos = {'codigo': self.codigo, 'numero': self.name, 'zona': self._zona_txt(), 'estado': self.estado,
                  'estado_texto': reglas.NOMBRES.get(self.estado, ''),
                  'cuando': fields.Datetime.to_string(cuando) if cuando else ''}
-        return reglas.recortar(datos, reglas.CLAVES_HISTORIAL)
+        return reglas.recortar(self._con_pago(datos), reglas.CLAVES_HISTORIAL)
 
     def _fachada_jpeg(self):
         """Los bytes de la foto de la casa (solo la ve quien la tomó: el controlador lo comprueba)."""

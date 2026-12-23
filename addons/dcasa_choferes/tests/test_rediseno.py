@@ -54,9 +54,12 @@ class TestReglasDelRediseno(BaseCase):
         self.assertIn('tomada_hace', reglas.CLAVES_TOMADA)
         self.assertNotIn('tomada_hace', reglas.CLAVES_DISPONIBLE)
         permitidas = set(reglas.CLAVES_DISPONIBLE) | set(reglas.CLAVES_TOMADA) | set(reglas.CLAVES_HISTORIAL)
-        for prohibida in ('precio', 'total', 'monto', 'saldo', 'factura', 'venta', 'pedido', 'pago', 'paga', 'tarifa',
+        # ``pago`` entró el 23 dic 2026 (decisión del dueño: el chofer ve lo que se le paga por el viaje). Es la única
+        # clave de dinero, con forma fija (``reglas.pago_limpio``), y solo la llena ``dcasa_choferes_cuentas``.
+        for prohibida in ('precio', 'total', 'monto', 'saldo', 'factura', 'venta', 'pedido', 'paga', 'tarifa',
                           'envio', 'order_id', 'vendedora', 'lat', 'lon', 'punto'):
             self.assertNotIn(prohibida, permitidas)
+        self.assertIn('pago', reglas.CLAVES_DISPONIBLE)
         # Antes de tomar sigue sin haber nada del cliente (ni su ruta puerta a puerta).
         for privada in ('cliente', 'direccion', 'direccion_mapa', 'telefono', 'referencia', 'recibe', 'nota_venta',
                         'waze', 'google', 'sin_punto', 'foto_casa', 'respaldo', 'avisar_llegue'):
@@ -553,7 +556,8 @@ class TestLasPestanasDelChofer(PestanasComun, HttpCase):
         self.sin_script(respuesta)
         # Lo que sale del modelo es exactamente la lista blanca, y la ruta es la de la ZONA.
         vista = entrega._vista_disponible()
-        self.assertEqual(set(vista), set(reglas.CLAVES_DISPONIBLE))
+        # (``pago`` solo sale si Gerencia encendió «El chofer ve lo que se le paga»: de fábrica, no.)
+        self.assertEqual(set(vista), set(reglas.CLAVES_DISPONIBLE) - {'pago'})
         self.assertTrue(vista['peaje'])
         self.assertNotIn('8.9011', vista['ruta_zona'])
         self.assertIn('destination=8.95120%2C-79.66140', vista['ruta_zona'])

@@ -1,2 +1,4 @@
 id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
 access_chofer_cuenta_contabilidad,dcasa.chofer.cuenta contabilidad,model_dcasa_chofer_cuenta,account.group_account_user,1,0,0,0
+access_chofer_semana_contabilidad,dcasa.chofer.semana contabilidad,model_dcasa_chofer_semana,account.group_account_user,1,0,0,0
+access_chofer_semana_pago_contabilidad,dcasa.chofer.semana.pago contabilidad,model_dcasa_chofer_semana_pago,account.group_account_user,1,1,1,0
