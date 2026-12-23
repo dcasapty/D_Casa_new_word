@@ -3,13 +3,14 @@
  * Se sirve en /choferes/sw.js (controllers/push.py) para que su alcance sea /choferes. Hace solo dos cosas:
  *   1. «push»: muestra el aviso que mandó el servidor («Hay un pedido nuevo en <zona>…»). SIEMPRE muestra algo, aunque el
  *      mensaje llegue vacío o dañado: Safari retira el permiso a quien recibe un aviso y no lo muestra.
- *   2. «notificationclick»: al tocar el aviso abre /choferes (la lista), nunca otra dirección: lo que llegue en el mensaje
- *      no decide a dónde se va.
+ *   2. «notificationclick»: al tocar el aviso abre /choferes/disponibles (la pestaña de los pedidos por tomar; sin
+ *      sesión, el servidor lleva a entrar), nunca otra dirección: lo que llegue en el mensaje no decide a dónde se va.
  * No guarda nada en caché y no contesta peticiones: la lista de pedidos tiene que ser siempre la de ahora.
  */
 'use strict';
 
-const RUTA = '/choferes';
+const RUTA = '/choferes';                    // el alcance: toda ventana de la app
+const DESTINO = '/choferes/disponibles';     // adónde lleva el aviso: los pedidos por tomar
 const ICONO = '/dcasa_choferes/static/src/img/chofer-192.png';
 const INSIGNIA = '/dcasa_choferes/static/src/img/chofer-badge-96.png';
 const TITULO_DE_RESPALDO = "D'CASA · Pedido nuevo";
@@ -42,7 +43,7 @@ self.addEventListener('push', (evento) => {
     badge: INSIGNIA,
     lang: 'es',
     vibrate: [200, 100, 200],
-    data: { url: RUTA },
+    data: { url: DESTINO },
   };
   const etiqueta = texto(datos.tag, '', 64);
   if (etiqueta) {
@@ -65,13 +66,13 @@ self.addEventListener('notificationclick', (evento) => {
       if (enlace.origin === self.location.origin && (enlace.pathname === RUTA || enlace.pathname.startsWith(RUTA + '/'))) {
         const enfocada = await ventana.focus();
         try {
-          await (enfocada || ventana).navigate(RUTA);     // la lista de ahora, no la que había quedado abierta
+          await (enfocada || ventana).navigate(DESTINO);  // los disponibles de ahora, no lo que había quedado abierto
         } catch (error) {
           // si no se puede navegar, basta con haberla traído al frente
         }
         return enfocada;
       }
     }
-    return self.clients.openWindow(RUTA);
+    return self.clients.openWindow(DESTINO);
   })());
 });

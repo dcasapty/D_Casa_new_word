@@ -2070,6 +2070,10 @@ LISTA_BLANCA = {
     ('dcasa_choferes', 'dcasa.chofer', 'write'):
         OVERRIDE + ' Normaliza el celular y el nombre y NIEGA escribir a mano el PIN, el candado y el estado (solo el '
                    'sistema, con sudo); el ACL solo deja escribir a Gerencia y administradores; sin sudo().',
+    ('dcasa_choferes', 'dcasa.chofer', 'choferes_hoy'):
+        'La línea «Choferes hoy» del tablero: exige ver los envíos (ve_envios: Gerencia, la Zona, administradores y '
+        'jefatura de Inventario; a los demás les devuelve vacío) y solo LEE, en sudo, el nombre de cada chofer, si '
+        'está disponible, cuántos pedidos lleva y hace cuánto abrió la aplicación; sin celular, PIN ni clientes.',
     ('dcasa_choferes', 'dcasa.chofer', 'action_reiniciar_pin'): CHOFERES_GERENCIA,
     ('dcasa_choferes', 'dcasa.chofer', 'action_desbloquear'): CHOFERES_GERENCIA,
     ('dcasa_choferes', 'dcasa.chofer', 'action_suspender'):

@@ -169,6 +169,14 @@
         </field>
     </record>
 
+    <!-- «Asignar a mano» de la línea «Choferes hoy» del tablero: lo que espera chofer, donde está «Asignar a un chofer». -->
+    <record id="accion_entregas_esperando" model="ir.actions.act_window">
+        <field name="name">Pedidos que esperan chofer</field>
+        <field name="res_model">dcasa.chofer.entrega</field>
+        <field name="view_mode">list,form</field>
+        <field name="context">{'search_default_disponibles': 1}</field>
+    </record>
+
     <record id="accion_chofer_entregas" model="ir.actions.act_window">
         <field name="name">Entregas de los choferes</field>
         <field name="res_model">dcasa.chofer.entrega</field>

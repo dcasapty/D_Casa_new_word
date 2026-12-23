@@ -19,6 +19,10 @@ cambio en el diseño me gustaría verlo antes»; ver LEEME_PRIMERO §2).
    se inventó. Hace falta decidir quién, cómo se revierte el dinero (asiento contrario, nunca borrar) y qué pasa con la
    venta, la factura, la entrega, la comisión y los puntos.
 4. Sin actualización de la base: no hay campos ni modelos nuevos (solo pantalla y una lectura).
+> **23 dic 2026 — Choferes (rama local `choferes-rediseno-tanda-1`, sin desplegar):** rediseño por pestañas (tanda 1) y
+> disponibilidad mínima, listos con pruebas. Sigue: enseñar capturas al dueño → CI → staging con su cuenta de chofer → su «sí».
+> Después: mostrar el pago por viaje (espera su decisión y la regla), cerrar la entrega en pantalla propia y la ruta completa
+> en Google Maps. Ver `docs/CHOFERES.md`.
 
 ## Estado al 2026-12-22 (noche): todo lo pendiente está en producción (`ec1c970d0d4d`, PR #184)
 

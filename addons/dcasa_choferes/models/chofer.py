@@ -18,6 +18,8 @@ from odoo.addons.dcasa_socios.models import reglas as R
 from odoo.addons.dcasa_socios.models.res_partner import PIN_CRYPT
 from odoo.exceptions import AccessError, ValidationError
 
+from ..motor import reglas
+
 ESTADOS_CHOFER = [('activo', 'Activo'), ('suspendido', 'Suspendido')]
 # Lo que solo escribe el sistema (el login y los botones de Gerencia, con sudo): ni a mano ni por RPC.
 SOLO_EL_SISTEMA = frozenset({'pin_hash', 'pin_cambiado_en', 'pin_temporal', 'intentos_fallidos', 'bloqueado_hasta',
@@ -54,6 +56,10 @@ class DcasaChofer(models.Model):
     tiene_pin = fields.Boolean('Ya tiene PIN', compute='_compute_tiene_pin')
     entrega_ids = fields.One2many('dcasa.chofer.entrega', 'chofer_id', string='Entregas')
     tomadas = fields.Integer('Pedidos que lleva ahora', compute='_compute_tomadas')
+    # Cómo prefiere ver «Disponibles» en su celular (lo escoge él en su pantalla; vacío = lo de entrada: en lista y
+    # con el orden que puso Gerencia). No es un permiso ni cambia QUÉ ve: solo cómo se acomoda.
+    vista_lista = fields.Char('Vista que prefiere', readonly=True, copy=False)
+    orden_propio = fields.Char('Orden que prefiere', readonly=True, copy=False)
 
     _celular_unico = models.Constraint('UNIQUE(celular)', 'Ese celular ya es de otro chofer: un celular, un chofer.')
 
@@ -101,6 +107,20 @@ class DcasaChofer(models.Model):
             raise AccessError(self.env._('El PIN, el candado y el estado de un chofer no se escriben a mano: '
                                          'usa los botones de su ficha.'))
         return super().write(vals)
+
+    def _preferencias(self, vista=None, orden=None):
+        """``(vista, orden)`` con que este chofer ve «Disponibles». Si llega una elección nueva que sirve (la tocó en
+        su pantalla), se guarda en su ficha para la próxima vez y en sus otros celulares; lo que no sirve se ignora."""
+        self.ensure_one()
+        chofer = self.sudo()
+        cambios = {}
+        if vista in dict(reglas.VISTAS_DEL_CHOFER) and vista != reglas.vista_del_chofer(chofer.vista_lista):
+            cambios['vista_lista'] = vista
+        if orden in dict(reglas.ORDENES_DEL_CHOFER) and orden != reglas.eleccion_de_orden(chofer.orden_propio):
+            cambios['orden_propio'] = orden
+        if cambios:
+            chofer.with_context(tracking_disable=True).write(cambios)
+        return reglas.vista_del_chofer(chofer.vista_lista), reglas.eleccion_de_orden(chofer.orden_propio)
 
     # ------------------------------------------------------------------------
     # Entrar

@@ -11,7 +11,10 @@ from ..motor import reglas
 from .common import CELULAR_LUIS, CELULAR_MARIO, PIN
 from .test_lotes import LotesComun
 
-LISTA = '/choferes/entregas'
+LISTA = '/choferes/entregas'            # la de siempre: lleva a «Mías» si lleva algo y, si no, a «Disponibles»
+DISPONIBLES = '/choferes/disponibles'
+MIAS = '/choferes/mias'
+CUENTA = '/choferes/cuenta'
 RUTA = '/choferes/ruta'
 NUMEROS = r'class="num">(ENT-\d+)<'
 
@@ -39,7 +42,7 @@ class TestLotesPorHttp(LotesComun, HttpCase):
 
     def post(self, ruta_post, datos=None, token=None):
         """Un POST con su token. ``datos`` puede traer ``codigo`` repetido (una lista), como la casilla del form."""
-        datos = dict(datos or {}, csrf_token=token or self.csrf_de(self.url_open(LISTA).text))
+        datos = dict(datos or {}, csrf_token=token or self.csrf_de(self.url_open(CUENTA).text))
         return self.url_open(ruta_post, data=datos, allow_redirects=False)
 
     def ver(self, ruta_get):
@@ -81,10 +84,10 @@ class TestLotesPorHttp(LotesComun, HttpCase):
         self.entrar()
         for entrega in self.todas[1:]:
             entrega._tomar(self.mario)
-        texto = self.url_open(LISTA).text
+        texto = self.url_open(DISPONIBLES).text
         self.assertNotIn('Tomar los marcados', texto)
         self.assertNotIn('name="codigo"', texto)
-        self.assertEqual(texto.count('Ver este pedido'), 1)
+        self.assertEqual(texto.count('Ver detalle'), 1)
 
     # -- tomar varios juntos ------------------------------------------------------------------------------------------
 
@@ -136,18 +139,21 @@ class TestLotesPorHttp(LotesComun, HttpCase):
 
     def test_con_dos_o_mas_pedidos_la_lista_ofrece_la_ruta(self):
         self.entrar()
+        self.assertNotIn('Ver mi ruta', self.url_open(MIAS).text, 'sin pedidos tomados no hay ruta que ver')
         self.post('/choferes/tomar-varios', {'codigo': [self.cerca.codigo]})
-        self.assertNotIn('Ver mi ruta', self.url_open(LISTA).text)
+        # Desde el rediseño del 23 dic 2026 la ruta se ofrece también con un solo pedido (antes, desde dos).
+        self.assertIn('Ver mi ruta (1 parada)', self.url_open(LISTA).text)
         self.post('/choferes/tomar-varios', {'codigo': [self.lejos.codigo]})
         texto = self.url_open(LISTA).text
         self.assertIn('Ver mi ruta (2 paradas)', texto)
         self.assertIn('href="/choferes/ruta"', texto)
-        self.assertEqual(texto.count('name="codigo"'), 3, 'lo que lleva no tiene casilla; los 3 disponibles sí')
+        self.assertNotIn('name="codigo"', texto, 'lo que lleva no tiene casilla')
+        self.assertEqual(self.url_open(DISPONIBLES).text.count('name="codigo"'), 3, 'los 3 disponibles sí')
 
     def test_sin_marcar_nada_avisa_y_no_cambia_nada(self):
         self.entrar()
         respuesta = self.post('/choferes/tomar-varios')
-        self.assertEqual((respuesta.status_code, respuesta.headers['Location']), (303, LISTA))
+        self.assertEqual((respuesta.status_code, respuesta.headers['Location']), (303, DISPONIBLES))
         self.assertIn('Marca al menos un pedido', self.flash())
         self.env.invalidate_all()
         self.assertEqual(set(self.todas.mapped('estado')), {'disponible'})
@@ -166,7 +172,7 @@ class TestLotesPorHttp(LotesComun, HttpCase):
         self.entrar()
         self.cerca_2._tomar(self.mario)
         respuesta = self.post('/choferes/tomar-varios', {'codigo': [self.cerca_2.codigo, 'inventado-1234']})
-        self.assertEqual(respuesta.headers['Location'], LISTA)
+        self.assertEqual(respuesta.headers['Location'], DISPONIBLES)
         self.assertIn('Ya la tomó otro chofer o ya no hace falta', self.flash())
 
     def test_si_otro_chofer_gana_uno_a_la_vez_los_demas_se_toman_y_se_avisa(self):
@@ -221,24 +227,28 @@ class TestLotesPorHttp(LotesComun, HttpCase):
     def test_sin_tope_la_pantalla_no_habla_del_tope(self):
         self.entrar()
         self.cerca._tomar(self.luis)
-        texto = self.url_open(LISTA).text
-        self.assertNotIn('a la vez', texto)
-        self.assertNotIn('pedidos a la vez', texto)
+        for pagina in (DISPONIBLES, MIAS):
+            texto = self.url_open(pagina).text
+            self.assertNotIn('a la vez', texto, pagina)
+            self.assertNotIn('pedidos a la vez', texto, pagina)
 
     def test_al_llegar_al_tope_la_lista_lo_dice_y_no_ofrece_tomar_mas(self):
         self.poner_tope(2)
         self.entrar()
         self.cerca._tomar(self.luis)
-        texto = self.url_open(LISTA).text
+        self.assertIn('Llevas 1 de 2 pedidos a la vez.', self.url_open(MIAS).text)
+        texto = self.url_open(DISPONIBLES).text
         self.assertIn('Llevas 1 de 2 pedidos a la vez.', texto)
         self.assertIn('Tomar los marcados', texto)
         self.cerca_2._tomar(self.luis)
-        texto = self.url_open(LISTA).text
-        self.assertIn('Llevas 2 de 2 pedidos a la vez. Es lo más que puedes llevar: entrega o deja uno para tomar '
-                      'otro.', ' '.join(texto.split()))
+        for pagina in (DISPONIBLES, MIAS):
+            texto = self.url_open(pagina).text
+            self.assertIn('Llevas 2 de 2 pedidos a la vez. Es lo más que puedes llevar: entrega o deja uno para tomar '
+                          'otro.', ' '.join(texto.split()), pagina)
+        texto = self.url_open(DISPONIBLES).text
         self.assertNotIn('Tomar los marcados', texto)
         self.assertNotIn('name="codigo"', texto)
-        self.assertIn('Ver este pedido', texto, 'los ve, pero no los toma')
+        self.assertIn('Ver detalle', texto, 'los ve, pero no los toma')
 
     def test_la_vista_previa_al_llegar_al_tope_trae_el_mensaje_y_no_el_boton(self):
         self.poner_tope(1)
@@ -255,7 +265,7 @@ class TestLotesPorHttp(LotesComun, HttpCase):
         self.entrar()
         self.cerca._tomar(self.luis)
         respuesta = self.post(f'/choferes/entrega/{self.lejos.codigo}/tomar')
-        self.assertEqual((respuesta.status_code, respuesta.headers['Location']), (303, LISTA))
+        self.assertEqual((respuesta.status_code, respuesta.headers['Location']), (303, DISPONIBLES))
         self.assertIn('Ya llevas 1 pedido y lo más que se puede llevar a la vez son 1', self.flash())
         self.env.invalidate_all()
         self.assertEqual((self.lejos.estado, len(self.lejos.evento_ids)), ('disponible', 1))
@@ -265,7 +275,7 @@ class TestLotesPorHttp(LotesComun, HttpCase):
         self.entrar()
         respuesta = self.post('/choferes/tomar-varios', {'codigo': [
             self.cerca.codigo, self.cerca_2.codigo, self.lejos.codigo]})
-        self.assertEqual(respuesta.headers['Location'], LISTA)
+        self.assertEqual(respuesta.headers['Location'], DISPONIBLES)
         self.assertIn('Marcaste 3 pedidos, pero solo puedes tomar 2 pedidos más', self.flash())
         self.env.invalidate_all()
         self.assertEqual(set((self.cerca | self.cerca_2 | self.lejos).mapped('estado')), {'disponible'})
@@ -277,7 +287,8 @@ class TestLotesPorHttp(LotesComun, HttpCase):
         self.entrar()
         self.cerca._tomar(self.luis)
         self.post('/choferes/tomar-varios', {'codigo': [self.lejos.codigo, self.cerca_2.codigo]})
-        self.sin_dinero_ni_venta(self.url_open(LISTA).text)
+        for pagina in (LISTA, DISPONIBLES):
+            self.sin_dinero_ni_venta(self.url_open(pagina).text)
 
     # -- dejar un pedido ------------------------------------------------------------------------------------------
 
@@ -285,11 +296,15 @@ class TestLotesPorHttp(LotesComun, HttpCase):
         self.entrar()
         self.cerca._tomar(self.luis)
         pagina = self.url_open(f'/choferes/entrega/{self.cerca.codigo}').text
-        self.assertIn('Dejar este pedido', pagina)
+        self.assertIn('No puedo llevarlo: dejar el pedido', pagina)
+        # Desde el 23 dic 2026 «dejar» tiene su pantalla: cinco motivos de un toque y, con «Otro», un campo corto.
+        self.assertIn(f'href="/choferes/entrega/{self.cerca.codigo}/dejar"', pagina)
+        pagina = self.url_open(f'/choferes/entrega/{self.cerca.codigo}/dejar').text
         self.assertIn(f'action="/choferes/entrega/{self.cerca.codigo}/dejar"', pagina)
-        self.assertRegex(pagina, r'<textarea[^>]*name="motivo"[^>]*required="required"')
-        self.assertRegex(pagina, r'<textarea[^>]*name="motivo"[^>]*maxlength="200"')
-        self.assertIn('Avísanos por qué', pagina)
+        self.assertEqual(pagina.count('name="motivo_clave"'), 5)
+        self.assertRegex(pagina, r'<input[^>]*name="motivo_clave"[^>]*required="required"')
+        self.assertRegex(pagina, r'<input[^>]*name="motivo"[^>]*maxlength="200"')
+        self.assertIn('No pasa nada', pagina, 'dejarlo se dice sin regaño')
 
     def test_deja_el_pedido_con_su_motivo_y_otro_chofer_lo_ve_disponible(self):
         self.entrar('luis', CELULAR_LUIS)
@@ -313,7 +328,7 @@ class TestLotesPorHttp(LotesComun, HttpCase):
         lista = self.url_open(LISTA).text
         self.assertIn(self.cerca.name, lista)
         self.assertNotIn('Se me dañó', lista)
-        self.assertNotIn('Luis', lista.split('Pedidos disponibles')[1])
+        self.assertNotIn('Luis', lista)
 
     def test_sin_motivo_vuelve_a_la_pagina_con_el_error_y_no_deja_nada(self):
         self.entrar()
@@ -322,7 +337,7 @@ class TestLotesPorHttp(LotesComun, HttpCase):
             respuesta = self.post(f'/choferes/entrega/{self.cerca.codigo}/dejar', {'motivo': motivo})
             self.assertEqual(respuesta.status_code, 200, repr(motivo))
             self.assertIn(reglas.MENSAJE_MOTIVO, respuesta.text)
-            self.assertRegex(respuesta.text, r'<details open="open">\s*<summary>Dejar este pedido')
+            self.assertIn('¿Por qué lo dejas?', respuesta.text, 'se queda en la pantalla de dejar')
         self.env.invalidate_all()
         self.assertEqual((self.cerca.estado, self.cerca.chofer_id), ('tomada', self.luis))
         self.assertEqual(len(self.cerca.evento_ids), 2)
@@ -346,10 +361,10 @@ class TestLotesPorHttp(LotesComun, HttpCase):
         self.cerca._tomar(self.mario)
         self.como('luis')
         propio = self.url_open(f'/choferes/entrega/{self.cerca.codigo}/dejar', data={
-            'csrf_token': self.csrf_de(self.url_open(LISTA).text), 'motivo': 'Se me dañó el carro'},
+            'csrf_token': self.csrf_de(self.url_open(CUENTA).text), 'motivo': 'Se me dañó el carro'},
             allow_redirects=False)
         inventado = self.url_open('/choferes/entrega/inventado-12345/dejar', data={
-            'csrf_token': self.csrf_de(self.url_open(LISTA).text), 'motivo': 'Se me dañó el carro'},
+            'csrf_token': self.csrf_de(self.url_open(CUENTA).text), 'motivo': 'Se me dañó el carro'},
             allow_redirects=False)
         self.assertEqual((propio.status_code, inventado.status_code), (404, 404), 'la misma respuesta para los dos')
         self.env.invalidate_all()

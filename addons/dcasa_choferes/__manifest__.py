@@ -32,7 +32,9 @@ Plataforma de choferes, fase 1 (pedido de la dueña, 2026-12-10). Ver docs/CHOFE
     # 19.0.1.7.0 (2026-12-22): la línea del pedido arriba del chat (Pago → Bodega → Chofer) y los botones sin caso.
     # 19.0.1.6.0 (2026-12-22): «Mis pedidos», la página propia de la persona de la Zona (reemplaza a la
     # pestaña «Entregas»).
-    'version': '19.0.1.7.0',
+    # 19.0.1.8.0 (2026-12-23): la aplicación del chofer por pestañas (Disponibles · Mías · Ruta · Historial · Cuenta),
+    # vista por zona y orden por chofer, el detalle con la ruta hasta la zona y el peaje, y los días de historial.
+    'version': '19.0.1.8.0',
     'category': 'Inventory/Delivery',
     'author': "D'CASA Panamá",
     'website': 'https://dcasapty.com',

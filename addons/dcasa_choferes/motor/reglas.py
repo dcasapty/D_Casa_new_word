@@ -60,6 +60,46 @@ TRANSICIONES_A_MANO = frozenset({
 TIPO_DESHACE = 'deshace'
 TRANSICIONES_DESHACER = frozenset({('entregada', 'tomada'), ('entregada', 'disponible'), ('entregada', 'no_estuvo')})
 
+# «Regresa a la tienda» (23 dic 2026): el chofer deja un pedido con el que YA había salido. No vuelve a la lista:
+# queda esperando hasta que Bodega lo recibe. SOLO con ``tipo='regresa'``.
+TIPO_REGRESA = 'regresa'
+TRANSICIONES_REGRESAR = frozenset({('tomada', 'pendiente')})
+
+# --- Avisos a Gerencia cuando algo se traba (en horas; 0 = apagado). Los de fábrica los dio el dueño (23 dic 2026):
+# nadie lo toma en 5 h, lo tomó y no sale en 2 h, va en camino y no cierra en 4 h. Son ajustes de Gerencia.
+HORAS_SIN_TOMAR = 5
+HORAS_SIN_SALIR = 2
+HORAS_SIN_CERRAR = 4
+MAX_HORAS_AVISO = 72
+
+
+def horas_de_aviso(horas):
+    """Las horas que valen para un aviso: un entero de 1 a ``MAX_HORAS_AVISO``; 0 o cualquier cosa rara = apagado
+    (nunca avisa por error)."""
+    if isinstance(horas, int) and not isinstance(horas, bool) and 0 < horas <= MAX_HORAS_AVISO:
+        return horas
+    return 0
+
+
+# --- Dejar un pedido: cinco motivos de un toque (23 dic 2026) ---------------------------------------------------------
+MOTIVOS_DE_DEJAR = [
+    ('no_puedo', 'No puedo ir'),
+    ('carro', 'Carro dañado'),
+    ('no_cabe', 'No cabe'),
+    ('otro_dia', 'El cliente pidió otro día'),
+    ('otro', 'Otro'),
+]
+
+
+def motivo_de_dejar(clave, texto=''):
+    """El motivo que queda en el libro: el nombre del motivo escogido o, con «Otro» (o sin escoger), lo que escribió
+    el chofer. Una clave que no existe cuenta como «sin escoger»."""
+    nombres = dict(MOTIVOS_DE_DEJAR)
+    if clave in nombres and clave != 'otro':
+        return nombres[clave]
+    return motivo_limpio(texto)
+
+
 # --- Cómo salió el viaje ---------------------------------------------------------------------------------------------
 RESULTADOS = {
     'entregada': {'texto': 'Entregado', 'nota_obligatoria': False,
@@ -72,8 +112,20 @@ RESULTADOS = {
 MIN_NOTA = 3
 MAX_NOTA = 500
 MENSAJE_NOTA = 'Cuéntanos en una frase qué pasó (por ejemplo: «no contestaron el teléfono»).'
-# Lo que el chofer cerró se le ve (sin dirección ni teléfono) unos días, para que lo recuerde.
-DIAS_HISTORIAL = 3
+# Lo que el chofer cerró se le ve (sin dirección ni teléfono) unos días, en su pestaña «Historial». De fábrica una
+# semana (antes 3 días); Gerencia lo cambia en Envíos › Ajustes de los choferes (de 1 a ``MAX_DIAS_HISTORIAL``). Solo
+# cambia cuánto ve el chofer en su celular: en el sistema no se borra nada.
+DIAS_HISTORIAL = 7
+MAX_DIAS_HISTORIAL = 31
+
+
+def dias_historial_vigentes(dias):
+    """Los días de historial que valen: los del ajuste o, si no sirve (texto, cero, negativo, de más), los de
+    fábrica."""
+    if isinstance(dias, int) and not isinstance(dias, bool) and 1 <= dias <= MAX_DIAS_HISTORIAL:
+        return dias
+    return DIAS_HISTORIAL
+
 
 # --- El aviso a Bodega «pedido sin tomar» ----------------------------------------------------------------------------
 # Cuántos minutos puede estar un pedido disponible sin que nadie lo tome antes de avisar a Bodega (una sola vez por
@@ -141,12 +193,68 @@ def orden_lista_vigente(orden):
     return orden if orden in ORDENES_VALIDOS else ORDEN_LISTA_DE_FABRICA
 
 
+# --- La vista y el orden que escoge cada chofer (rediseño del 23 dic 2026) -------------------------------------------
+# El chofer escoge en su pantalla cómo ver «Disponibles»: en lista o agrupado por zona, y en qué orden. Lo que NO
+# escoge sigue siendo de Gerencia: «tienda» es el orden del ajuste «Orden de la lista del chofer», y es el de entrada.
+# Las palabras son las de la dirección (``?orden=cerca``): cortas y sin decir cómo se llama el orden por dentro.
+VISTA_LISTA = 'lista'
+VISTA_ZONA = 'zona'
+VISTAS_DEL_CHOFER = [(VISTA_LISTA, 'Lista'), (VISTA_ZONA, 'Por zona')]
+ORDEN_DE_LA_TIENDA = 'tienda'
+ORDENES_DEL_CHOFER = [
+    (ORDEN_DE_LA_TIENDA, 'Sugerido'),
+    ('cerca', 'Más cerca'),
+    ('lejos', 'Más lejos'),
+    ('antiguo', 'Más antiguo'),
+]
+_ORDEN_DEL_CHOFER_A_LA_LLAVE = {'cerca': ORDEN_CERCANIA, 'lejos': ORDEN_LEJOS, 'antiguo': ORDEN_ANTIGUO}
+
+
+def vista_del_chofer(vista):
+    """La vista que vale: «lista» o «zona»; cualquier otra cosa cuenta como «lista»."""
+    return vista if vista in (VISTA_LISTA, VISTA_ZONA) else VISTA_LISTA
+
+
+def eleccion_de_orden(orden):
+    """Lo que el chofer escogió («tienda», «cerca», «lejos» o «antiguo»); cualquier otra cosa cuenta como «tienda»
+    (el orden que puso Gerencia)."""
+    return orden if orden in _ORDEN_DEL_CHOFER_A_LA_LLAVE else ORDEN_DE_LA_TIENDA
+
+
+def orden_para_el_chofer(eleccion, de_gerencia):
+    """La llave de orden (una de ``ORDENES_VALIDOS``) para la lista de ESTE chofer: la que escogió o, si no escogió
+    (o escogió algo que no existe), la del ajuste de Gerencia."""
+    return _ORDEN_DEL_CHOFER_A_LA_LLAVE.get(eleccion) or orden_lista_vigente(de_gerencia)
+
+
+# --- La ruta hasta la zona (antes de tomar) -------------------------------------------------------------------------
+# Antes de tomar un pedido el chofer puede abrir la ruta de la tienda al CENTRO de la zona: el punto del catálogo de
+# lugares de envío, nunca el de la casa. Solo vale para lugares que son una zona de verdad (un barrio o un
+# corregimiento): un edificio o un «lugar conocido» son un punto demasiado preciso para enseñarlo antes de tomar.
+TIPOS_DE_ZONA = ('barrio', 'corregimiento')
+
+
+def punto_de_zona(lat, lon, tipo):
+    """«8.90110,-79.80110»: el centro de la zona para armar la ruta, o ``''`` si no se puede enseñar (el lugar no es
+    un barrio ni un corregimiento, no trae punto, o trae algo que no es un punto de la Tierra)."""
+    if tipo not in TIPOS_DE_ZONA:
+        return ''
+    for valor in (lat, lon):
+        if isinstance(valor, bool) or not isinstance(valor, (int, float)) or not math.isfinite(valor):
+            return ''
+    if (not lat and not lon) or abs(lat) > 90 or abs(lon) > 180:
+        return ''
+    return f'{lat:.5f},{lon:.5f}'
+
+
 # --- Lo que ve el chofer ---------------------------------------------------------------------------------------------
-CLAVES_DISPONIBLE = ('codigo', 'numero', 'zona', 'km', 'productos', 'fecha', 'llego', 'piezas')
+# ``peaje`` (si el camino a la zona pasa por peaje, según el catálogo de lugares) y ``ruta_zona`` (el enlace de Google
+# Maps de la tienda al centro de la zona) entraron el 23 dic 2026: son de la ZONA, no del cliente. Nada de dinero.
+CLAVES_DISPONIBLE = ('codigo', 'numero', 'zona', 'km', 'productos', 'fecha', 'llego', 'piezas', 'peaje', 'ruta_zona')
 CLAVES_TOMADA = CLAVES_DISPONIBLE + (
     'cliente', 'direccion', 'referencia', 'recibe', 'nota_venta', 'telefono', 'telefono_tel', 'avisar_llegue',
     'respaldo', 'respaldo_tel', 'respaldo_whatsapp', 'waze', 'google', 'tiene_punto', 'confiable', 'origen_punto',
-    'foto_casa', 'sin_punto', 'tomada_el', 'direccion_mapa', 'en_camino')
+    'foto_casa', 'sin_punto', 'tomada_el', 'direccion_mapa', 'en_camino', 'tomada_hace')
 CLAVES_HISTORIAL = ('codigo', 'numero', 'zona', 'estado', 'estado_texto', 'cuando')
 
 
@@ -158,7 +266,8 @@ def recortar(datos, claves):
 def puede_pasar(de, a, tipo=None):
     if (de, a) in TRANSICIONES:
         return True
-    return ((tipo == TIPO_REPROGRAMA and (de, a) in TRANSICIONES_REPROGRAMAR)
+    return ((tipo == TIPO_REGRESA and (de, a) in TRANSICIONES_REGRESAR)
+            or (tipo == TIPO_REPROGRAMA and (de, a) in TRANSICIONES_REPROGRAMAR)
             or (tipo == TIPO_REABRE and (de, a) in TRANSICIONES_REABRIR)
             or (tipo == TIPO_ENTREGA_MANO and (de, a) in TRANSICIONES_A_MANO)
             or (tipo == TIPO_DESHACE and (de, a) in TRANSICIONES_DESHACER))
@@ -302,22 +411,92 @@ def clave_de_orden(orden, km, zona, llegada, desempate=0):
     return clave_de_cercania(km, zona, desempate)
 
 
-def llego_hace(segundos):
-    """«llegó hace 5 min», «llegó hace 2 h», «llegó hace 3 días» (vacío si no se sabe). Menos de un minuto: «llegó
-    ahora»."""
+def hace_txt(segundos):
+    """«ahora», «hace 5 min», «hace 2 h», «hace 3 días» (vacío si no se sabe)."""
     if isinstance(segundos, bool) or not isinstance(segundos, (int, float)) or not math.isfinite(segundos):
         return ''
     segundos = max(0, int(segundos))
     minutos = segundos // 60
     if minutos < 1:
-        return 'llegó ahora'
+        return 'ahora'
     if minutos < 60:
-        return f'llegó hace {minutos} min'
+        return f'hace {minutos} min'
     horas = minutos // 60
     if horas < 24:
-        return f'llegó hace {horas} h'
+        return f'hace {horas} h'
     dias = horas // 24
-    return f'llegó hace {dias} día' if dias == 1 else f'llegó hace {dias} días'
+    return f'hace {dias} día' if dias == 1 else f'hace {dias} días'
+
+
+def partes_de_zona(zona):
+    """``(barrio, resto)`` de «Barrio Colón, La Chorrera» → («Barrio Colón», «La Chorrera»); sin coma, todo es el
+    barrio; sin zona, («», «»)."""
+    if not isinstance(zona, str) or not zona.strip():
+        return '', ''
+    barrio, _coma, resto = zona.strip().partition(', ')
+    return barrio.strip(), resto.strip()
+
+
+def agrupar_por_zona(pedidos):
+    """Los pedidos de la lista (los diccionarios que ya ve el chofer), en grupos por zona y **sin cambiar el orden**:
+    cada zona aparece donde sale su primer pedido. Devuelve ``[{'llave', 'titulo', 'sub', 'km', 'peaje', 'pedidos'}]``;
+    ``llave`` es la zona sin acentos ni mayúsculas (vacía si no hay zona: «Zona por confirmar»). No agrega ningún
+    dato: la zona, los km y el peaje son los del primer pedido del grupo, que ya los trae."""
+    grupos = {}
+    for pedido in pedidos or ():
+        zona = pedido.get('zona') or ''
+        llave = _zona_normal(zona)
+        grupo = grupos.get(llave)
+        if grupo is None:
+            barrio, resto = partes_de_zona(zona)
+            grupo = grupos[llave] = {
+                'llave': llave, 'titulo': barrio or 'Zona por confirmar', 'sub': resto,
+                'km': pedido.get('km') or '', 'peaje': bool(pedido.get('peaje')), 'pedidos': []}
+        grupo['pedidos'].append(pedido)
+    return list(grupos.values())
+
+
+def codigos_de_la_zona(pedidos, llave):
+    """Los códigos de los pedidos de esa zona (``llave`` como la da :func:`agrupar_por_zona`): los que quedan
+    marcados al tocar «Marcar los N». Una llave vacía o que no es de ninguna zona no marca nada."""
+    llave = _zona_normal(llave) if isinstance(llave, str) else ''
+    if not llave:
+        return set()
+    return {p['codigo'] for p in pedidos or () if _zona_normal(p.get('zona') or '') == llave}
+
+
+def resumen_de_productos(productos, maximo=3):
+    """«1 × Cama Queen · 1 × Colchón Queen» y, si hay más de ``maximo``, «… y 2 más»: lo que lleva, en corto."""
+    lineas = [f"{p.get('cantidad', '')} × {p.get('nombre', '')}" for p in productos or () if isinstance(p, dict)]
+    texto = ' · '.join(lineas[:maximo])
+    if len(lineas) > maximo:
+        texto += f' y {len(lineas) - maximo} más'
+    return texto
+
+
+NUMERO_DE_ENTREGA = re.compile(r'^ENT-\d{1,9}$')
+
+
+def numero_visto(texto):
+    """El número de entrega como lo vio el chofer en su lista («ENT-00042»), o ``''`` si lo que llega no tiene esa
+    forma. Sirve para nombrarle un pedido que marcó y ya no estaba SIN buscarlo en la base: así un código ajeno y uno
+    inventado siguen dando la misma respuesta."""
+    return texto if isinstance(texto, str) and NUMERO_DE_ENTREGA.match(texto) else ''
+
+
+def lista_de_numeros(numeros):
+    """«ENT-00041», «ENT-00041 y ENT-00042», «ENT-00040, ENT-00041 y ENT-00042»."""
+    numeros = [n for n in numeros or () if n]
+    if len(numeros) <= 1:
+        return ''.join(numeros)
+    return ', '.join(numeros[:-1]) + ' y ' + numeros[-1]
+
+
+def llego_hace(segundos):
+    """«llegó hace 5 min», «llegó hace 2 h», «llegó hace 3 días» (vacío si no se sabe). Menos de un minuto: «llegó
+    ahora»."""
+    hace = hace_txt(segundos)
+    return f'llegó {hace}' if hace else ''
 
 
 def piezas_txt(cantidades):
@@ -349,6 +528,45 @@ def texto_aviso_chofer(nombre, numeros, zona):
         cuerpo = f'hay un pedido nuevo en el sistema: {numeros[0] if numeros else ""}'.rstrip(': ')
     zona = (zona or '').strip() if isinstance(zona, str) else ''
     return f'{saludo}, {cuerpo}' + (f', zona {zona}.' if zona else '.')
+
+
+# --- El historial del chofer, por día ---------------------------------------------------------------
+DIAS_DE_LA_SEMANA = ('lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo')
+
+
+def hora_txt(momento):
+    """«3:40 p. m.» de un ``datetime`` ya en la hora de Panamá (vacío si no es una fecha)."""
+    try:
+        hora, minuto = momento.hour, momento.minute
+    except AttributeError:
+        return ''
+    return f"{hora % 12 or 12}:{minuto:02d} {'a. m.' if hora < 12 else 'p. m.'}"
+
+
+def dia_txt(dia, hoy):
+    """«Hoy · miércoles 23», «Ayer · martes 22» o «lunes 21» (``dia`` y ``hoy`` son fechas de Panamá)."""
+    try:
+        nombre = f'{DIAS_DE_LA_SEMANA[dia.weekday()]} {dia.day}'
+        atras = (hoy - dia).days
+    except (AttributeError, TypeError):
+        return ''
+    if atras == 0:
+        return f'Hoy · {nombre}'
+    if atras == 1:
+        return f'Ayer · {nombre}'
+    return nombre
+
+
+def globo(cuantos):
+    """El numerito de una pestaña: el número o, de 100 en adelante, «99+» (para que nunca se salga de su pestaña)."""
+    if isinstance(cuantos, bool) or not isinstance(cuantos, int) or cuantos < 0:
+        return ''
+    return '99+' if cuantos > 99 else str(cuantos)
+
+
+def cuantos_txt(cuantos, uno, varios):
+    """«1 pedido» / «3 pedidos»."""
+    return f'{cuantos} {uno if cuantos == 1 else varios}'
 
 
 # --- Textos ---------------------------------------------------------------------------------------
