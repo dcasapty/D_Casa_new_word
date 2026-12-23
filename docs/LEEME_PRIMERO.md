@@ -130,6 +130,19 @@ La receta completa, la que se usó en los despliegues 31 a 47, está en un solo 
 > sigue. Se guardan las diez más recientes; las viejas se resumen en una línea abajo y su texto completo pasa a
 > [historico/BITACORA_ANTERIOR.md](historico/BITACORA_ANTERIOR.md).
 
+### 2026-12-23: arrastrar pagos en «Pagos por validar» (rama `claude/pagos-arrastrar-columnas`; NO desplegado, sin PR)
+
+- **Pedido del dueño:** «así como yo puedo mover en el panel de envíos el estado de un pedido, me gustaría poder también
+  arrastrar así el estado de un pago validado en el panel de validar pagos».
+- **Auditoría:** un comprobante tiene «Por validar», «Validado», «Rechazado» y «Ya pagado»; todas las transiciones salen de
+  «Por validar». Validar registra un pago (y, si hace falta, confirma la venta y publica la factura). **No existe ninguna
+  reversa** de un validado ni de un rechazado.
+- **Qué cambió:** en la tarjeta del Inicio, interruptor **Lista · Columnas** (solo en la computadora). Arrastrar a
+  «Validados» es «Sí entró» y a «Rechazados» es «No entró», con la misma confirmación y los mismos métodos del servidor
+  (ninguno nuevo que escriba). `_para_inicio` trae además lo resuelto de hoy, sin fotos. Lo resuelto no se arrastra.
+  Detalle en [WHATSAPP_INTERNO.md](WHATSAPP_INTERNO.md).
+- **Qué sigue:** capturas al dueño; preguntar a él y a la contadora si quieren poder devolver un validado y cómo.
+
 ### 2026-12-22 (noche, 23:41 UTC): PAQUETE DE AVALON + ENLACE HÍBRIDO + WHATSAPP INTERNO EN PRODUCCIÓN `ec1c970d0d4d` (PR #184, squash `03b3f324`, Desplegar 51197347788, Juan 51200316707)
 
 - **Qué subió:** las ramas `enlace-hibrido`, `ultima-tanda`, `envio-avalon` y el WhatsApp interno por el QR, juntas. CI 51170183242
