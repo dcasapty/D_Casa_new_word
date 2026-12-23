@@ -13,7 +13,14 @@ from odoo.tests import HttpCase, tagged
 
 from .common import CELULAR_LUIS, CELULAR_MARIO, OTRO_PIN, PIN, ChoferesComun
 
+# Desde el rediseño del 23 dic 2026 la página única se partió en pestañas. ``LISTA`` es la dirección de siempre (la de
+# los avisos y la app instalada): ya no pinta nada, lleva a «Mías» si el chofer lleva algo y, si no, a «Disponibles».
 LISTA = '/choferes/entregas'
+DISPONIBLES = '/choferes/disponibles'
+MIAS = '/choferes/mias'
+HISTORIAL = '/choferes/historial'
+CUENTA = '/choferes/cuenta'
+PESTANAS = (DISPONIBLES, MIAS, '/choferes/ruta', HISTORIAL, CUENTA)
 TEXTO_NO_COINCIDEN = 'Ese celular y ese PIN no coinciden'
 
 
@@ -52,7 +59,7 @@ class TestRutasDelChofer(ChoferesComun, HttpCase):
         self.opener.cookies.update(self.cookies[nombre])
 
     def token(self):
-        return self.csrf_de(self.url_open(LISTA).text)
+        return self.csrf_de(self.url_open(CUENTA).text)       # «Cuenta» siempre trae un formulario (el de «Salir»)
 
     def post(self, ruta_post, datos=None, files=None, token=None):
         datos = dict(datos or {}, csrf_token=token or self.token())
@@ -90,7 +97,7 @@ class TestRutasDelChofer(ChoferesComun, HttpCase):
 
     def test_sin_sesion_nada_se_abre(self):
         codigo = self.disponible().codigo
-        for ruta_get in (LISTA, '/choferes/pin', f'/choferes/entrega/{codigo}'):
+        for ruta_get in (LISTA, *PESTANAS, '/choferes/pin', f'/choferes/entrega/{codigo}'):
             with self.subTest(ruta_get):
                 respuesta = self.ver(ruta_get)
                 self.assertEqual((respuesta.status_code, respuesta.headers['Location']), (303, '/choferes'))
@@ -110,7 +117,8 @@ class TestRutasDelChofer(ChoferesComun, HttpCase):
                 self.assertEqual((respuesta.status_code, respuesta.headers['Location']), (303, LISTA))
         pagina = self.url_open(LISTA)
         self.assertEqual(pagina.status_code, 200)
-        self.assertIn('Hola, Luis Inventado', pagina.text)
+        self.assertTrue(pagina.url.endswith(DISPONIBLES), 'sin pedidos tomados, entra a «Disponibles»')
+        self.assertIn('Hola, Luis Inventado', self.url_open(CUENTA).text)
         salida = self.post('/choferes/salir')
         self.assertEqual((salida.status_code, salida.headers['Location']), (303, '/choferes'))
         self.assertEqual(self.ver(LISTA).headers['Location'], '/choferes', 'salió: ya no entra')
@@ -195,7 +203,7 @@ class TestRutasDelChofer(ChoferesComun, HttpCase):
         self.assertEqual(self.entrar(pin=PIN).status_code, 200, 'el de antes ya no entra')
         respuesta = self.entrar(pin=temporal)
         self.assertEqual((respuesta.status_code, respuesta.headers['Location']), (303, '/choferes/pin'))
-        for ruta_get in (LISTA, f'/choferes/entrega/{self.disponible().codigo}'):
+        for ruta_get in (LISTA, *PESTANAS, f'/choferes/entrega/{self.disponible().codigo}'):
             self.assertEqual(self.ver(ruta_get).headers['Location'], '/choferes/pin', 'no ve nada sin elegir el PIN')
         pagina = self.url_open('/choferes/pin').text
         self.assertIn('Elige tu PIN', pagina)
@@ -211,7 +219,7 @@ class TestRutasDelChofer(ChoferesComun, HttpCase):
         respuesta = self.url_open('/choferes/pin', data={'csrf_token': token, 'pin': OTRO_PIN, 'pin2': OTRO_PIN},
                                   allow_redirects=False)
         self.assertEqual((respuesta.status_code, respuesta.headers['Location']), (303, LISTA))
-        self.assertEqual(self.ver(LISTA).status_code, 200, 'la sesión de ahora sigue valiendo')
+        self.assertEqual(self.ver(DISPONIBLES).status_code, 200, 'la sesión de ahora sigue valiendo')
         self.env.invalidate_all()
         self.assertFalse(self.luis.pin_temporal)
         self.assertTrue(self.luis._pin_correcto(OTRO_PIN))
@@ -233,27 +241,29 @@ class TestRutasDelChofer(ChoferesComun, HttpCase):
         bueno = self.url_open('/choferes/pin', data={'csrf_token': token, 'pin_actual': PIN, 'pin': OTRO_PIN,
                                                      'pin2': OTRO_PIN}, allow_redirects=False)
         self.assertEqual(bueno.headers['Location'], LISTA)
-        self.assertEqual(self.ver(LISTA).status_code, 200, 'este teléfono sigue dentro')
+        self.assertEqual(self.ver(DISPONIBLES).status_code, 200, 'este teléfono sigue dentro')
         self.como('tableta')
         self.assertEqual(self.ver(LISTA).headers['Location'], '/choferes', 'la otra sesión ya no vale')
 
     def test_suspender_o_reiniciar_el_pin_corta_la_sesion_en_la_siguiente_peticion(self):
         self.entrar('luis')
-        self.assertEqual(self.ver(LISTA).status_code, 200)
+        self.assertEqual(self.ver(DISPONIBLES).status_code, 200)
         self.luis.with_user(self.ger).action_suspender()
-        self.assertEqual(self.ver(LISTA).headers['Location'], '/choferes')
+        for ruta_get in (LISTA, *PESTANAS):
+            self.assertEqual(self.ver(ruta_get).headers['Location'], '/choferes', ruta_get)
         self.luis.with_user(self.ger).action_activar()
-        self.assertEqual(self.ver(LISTA).headers['Location'], '/choferes', 'la sesión no revive sola')
+        self.assertEqual(self.ver(DISPONIBLES).headers['Location'], '/choferes', 'la sesión no revive sola')
         self.entrar('luis')
-        self.assertEqual(self.ver(LISTA).status_code, 200)
+        self.assertEqual(self.ver(DISPONIBLES).status_code, 200)
         self.luis.with_user(self.ger).action_reiniciar_pin()
-        self.assertEqual(self.ver(LISTA).headers['Location'], '/choferes')
+        for ruta_get in (LISTA, *PESTANAS):
+            self.assertEqual(self.ver(ruta_get).headers['Location'], '/choferes', ruta_get)
 
     # -- la lista y un pedido ----------------------------------------------------------------------
 
     def test_la_lista_trae_zona_km_y_que_lleva_y_nada_privado(self):
         self.entrar()
-        pagina = self.url_open(LISTA)
+        pagina = self.url_open(DISPONIBLES)
         self.assertEqual(pagina.status_code, 200)
         texto = pagina.text
         self.assertIn('Barrio Inventado, La Chorrera', texto)
@@ -262,7 +272,7 @@ class TestRutasDelChofer(ChoferesComun, HttpCase):
         self.assertIn('ZZMESA DE PRUEBA', texto)
         self.assertRegex(texto, r'ENT-\d{5}')
         self.assertIn('http-equiv="refresh"', texto, 'se actualiza sola')
-        self.assertEqual(texto.count('Ver este pedido'), 2, 'la de envío y la del flete')
+        self.assertEqual(texto.count('Ver detalle'), 2, 'la de envío y la del flete')
         for que, centinela in self.sentinelas_de_dinero_y_venta().items():
             self.assertNotIn(centinela, texto, que)
         for privado in ('Calle de prueba', '6000-0001', 'Rosa', 'portón', 'waze', 'api.whatsapp.com', 'tel:'):
@@ -271,11 +281,11 @@ class TestRutasDelChofer(ChoferesComun, HttpCase):
 
     def test_la_lista_se_pone_al_dia_sola_con_lo_que_se_va_pagando(self):
         self.entrar()
-        self.assertEqual(self.url_open(LISTA).text.count('Ver este pedido'), 2)
+        self.assertEqual(self.url_open(DISPONIBLES).text.count('Ver detalle'), 2)
         pedido, salida = self.venta(self.cliente_envio, [(self.mesa, 1)], metodo=self.metodo_envio)
-        self.assertEqual(self.url_open(LISTA).text.count('Ver este pedido'), 2, 'la sincronía espera un minuto')
+        self.assertEqual(self.url_open(DISPONIBLES).text.count('Ver detalle'), 2, 'la sincronía espera un minuto')
         modelo_entrega._ULTIMA_SINCRONIA.clear()
-        self.assertEqual(self.url_open(LISTA).text.count('Ver este pedido'), 3)
+        self.assertEqual(self.url_open(DISPONIBLES).text.count('Ver detalle'), 3)
 
     def test_la_vista_previa_no_ensena_la_direccion_y_tomar_la_ensena(self):
         self.entrar()
@@ -291,6 +301,10 @@ class TestRutasDelChofer(ChoferesComun, HttpCase):
         pedido = self.url_open(f'/choferes/entrega/{codigo}')
         texto = pedido.text
         self.assertIn('Listo, es tuya', texto)
+        # «Ya voy en camino» se ve: no hereda la letra blanca del enlace «Salir» de la franja azul (23 dic 2026).
+        self.assertIn('Ya voy en camino', texto)
+        self.assertRegex(texto, r'<form[^>]*class="ya-voy"[^>]*/en-camino')
+        self.assertNotRegex(texto, r'<form[^>]*class="salir"[^>]*/en-camino')
         self.assertIn('Calle de prueba 1', texto)
         self.assertIn('Casa verde de portón negro', texto)
         self.assertIn('Rosa, su mamá', texto)
@@ -315,11 +329,16 @@ class TestRutasDelChofer(ChoferesComun, HttpCase):
         self.assertEqual(otra.headers['Location'], f'/choferes/entrega/{codigo}')
         self.env.invalidate_all()
         self.assertEqual(len(entrega.evento_ids), 2)
-        # Lo que lleva sale arriba en su lista, y ya no entre las disponibles.
-        lista = self.url_open(LISTA).text
-        self.assertIn('Lo que llevas', lista)
-        self.assertIn('Abrir: adónde llevarlo', lista)
-        self.assertEqual(lista.count('Ver este pedido'), 1)
+        # Lo que lleva sale en «Mías» (ahí lo lleva la dirección de siempre), y ya no entre las disponibles.
+        self.assertEqual(self.ver(LISTA).headers['Location'], MIAS)
+        mias = self.url_open(LISTA).text
+        self.assertIn(entrega.name, mias)
+        self.assertIn('Ver el pedido', mias)
+        self.assertIn('Calle de prueba 1', mias)
+        disponibles = self.url_open(DISPONIBLES).text
+        self.assertEqual(disponibles.count('Ver detalle'), 1)
+        self.assertNotIn(entrega.name, disponibles)
+        self.assertNotIn('Calle de prueba', disponibles)
 
     def test_la_lista_va_por_cercania_y_zona_sin_agregar_datos(self):
         def cliente_en(nombre, zona, km, telefono):
@@ -339,16 +358,16 @@ class TestRutasDelChofer(ChoferesComun, HttpCase):
         esperado = [self.entrega_de(s).name for s in (salida_cerca, salida_cerca_2, self.entrega_envio, salida_lejos,
                                                        self.entrega_flete)]
         self.entrar()
-        disponibles = self.url_open(LISTA).text.split('Pedidos disponibles')[1]
+        disponibles = self.url_open(DISPONIBLES).text
         self.assertEqual(re.findall(r'class="num">(ENT-\d+)<', disponibles), esperado)
         # Lo que lleva también sale por cercanía, sin importar cuál tomó primero.
         self.entrega_de(salida_lejos)._tomar(self.luis)
         self.entrega_de(salida_cerca)._tomar(self.luis)
-        llevo = self.url_open(LISTA).text.split('Lo que llevas')[1].split('Pedidos disponibles')[0]
+        llevo = self.url_open(MIAS).text
         self.assertEqual(re.findall(r'class="num">(ENT-\d+)<', llevo),
                          [self.entrega_de(salida_cerca).name, self.entrega_de(salida_lejos).name])
         # El orden no agregó nada a lo que ve el chofer: ni dinero ni la clave de orden.
-        texto = self.url_open(LISTA).text
+        texto = self.url_open(DISPONIBLES).text + llevo
         for que, centinela in self.sentinelas_de_dinero_y_venta().items():
             self.assertNotIn(centinela, texto, que)
         self.assertNotIn('cercania', texto)
@@ -358,16 +377,16 @@ class TestRutasDelChofer(ChoferesComun, HttpCase):
         self.entrar('mario', CELULAR_MARIO)
         codigo = self.disponible().codigo
         self.como('luis')
-        self.assertEqual(self.ver(LISTA).status_code, 200)
+        self.assertEqual(self.ver(DISPONIBLES).status_code, 200)
         self.como('mario')
-        self.assertIn(codigo, self.url_open(LISTA).text, 'los dos la ven en su lista')
+        self.assertIn(codigo, self.url_open(DISPONIBLES).text, 'los dos la ven en su lista')
         self.como('luis')
         tomada = self.post(f'/choferes/entrega/{codigo}/tomar')
         self.assertEqual(tomada.headers['Location'], f'/choferes/entrega/{codigo}')
         self.como('mario')
         respuesta = self.post(f'/choferes/entrega/{codigo}/tomar')
-        self.assertEqual((respuesta.status_code, respuesta.headers['Location']), (303, LISTA))
-        lista = self.url_open(LISTA).text
+        self.assertEqual((respuesta.status_code, respuesta.headers['Location']), (303, DISPONIBLES))
+        lista = self.url_open(DISPONIBLES).text
         self.assertIn('Ya la tomó otro chofer', lista)
         self.assertNotIn(codigo, lista)
         self.env.invalidate_all()
@@ -383,7 +402,7 @@ class TestRutasDelChofer(ChoferesComun, HttpCase):
         self.post(f'/choferes/entrega/{codigo}/tomar')
         self.como('mario')
         self.post(f'/choferes/entrega/{codigo}/tomar')
-        self.assertIn('Ya la tomó otro chofer', self.url_open(LISTA).text)
+        self.assertIn('Ya la tomó otro chofer', self.url_open(DISPONIBLES).text)
 
     def test_un_pedido_ajeno_y_uno_inventado_dan_la_misma_respuesta(self):
         entrega = self.llevar('luis', self.luis)
@@ -401,8 +420,9 @@ class TestRutasDelChofer(ChoferesComun, HttpCase):
         avisos = set()
         for codigo in (entrega.codigo, 'codigoInventado123'):
             respuesta = self.post(f'/choferes/entrega/{codigo}/tomar', token=token)
-            self.assertEqual((respuesta.status_code, respuesta.headers['Location']), (303, LISTA), f'tomar {codigo}')
-            avisos.add(re.search(r'<p[^>]*class="aviso error"[^>]*>(.*?)</p>', self.url_open(LISTA).text, re.S)
+            self.assertEqual((respuesta.status_code, respuesta.headers['Location']), (303, DISPONIBLES),
+                             f'tomar {codigo}')
+            avisos.add(re.search(r'<p[^>]*class="aviso error"[^>]*>(.*?)</p>', self.url_open(DISPONIBLES).text, re.S)
                        .group(1))
         self.assertEqual(len(avisos), 1)
         self.assertEqual(self.ver(f'/choferes/entrega/{entrega.codigo}/fachada').status_code, 404)
@@ -415,10 +435,14 @@ class TestRutasDelChofer(ChoferesComun, HttpCase):
     def test_la_lista_de_otro_chofer_no_trae_lo_que_lleva_alguien_mas(self):
         entrega = self.llevar('luis', self.luis)
         self.entrar('mario', CELULAR_MARIO)
-        lista = self.url_open(LISTA).text
-        self.assertNotIn(entrega.codigo, lista)
-        self.assertNotIn('Lo que llevas', lista)
-        self.assertNotIn('Calle de prueba', lista)
+        self.assertEqual(self.ver(LISTA).headers['Location'], DISPONIBLES, 'Mario no lleva nada')
+        for pestana in PESTANAS:
+            pagina = self.url_open(pestana).text
+            with self.subTest(pestana):
+                self.assertNotIn(entrega.codigo, pagina)
+                self.assertNotIn(entrega.name, pagina)
+                self.assertNotIn('Calle de prueba', pagina)
+        self.assertIn('No llevas ningún pedido', self.url_open(MIAS).text)
 
     def test_de_la_sesion_del_chofer_no_se_llega_a_nada_de_odoo(self):
         self.llevar('luis', self.luis)
@@ -452,9 +476,12 @@ class TestRutasDelChofer(ChoferesComun, HttpCase):
         self.assertTrue(evento.foto)
         lista = self.url_open(LISTA).text
         self.assertIn('Listo: quedó anotado como «Entregado»', lista)
-        self.assertIn('Lo que cerraste hace poco', lista)
-        self.assertIn(entrega.name, lista)
-        self.assertNotIn('Calle de prueba', lista, 'ya no ve la dirección')
+        self.assertNotIn(entrega.name, lista, 'ya no lo lleva y no es un disponible: está en su historial')
+        historial = self.url_open(HISTORIAL).text
+        self.assertIn(entrega.name, historial)
+        self.assertIn('Entregada', historial)
+        for pagina in (lista, historial):
+            self.assertNotIn('Calle de prueba', pagina, 'ya no ve la dirección')
         cerrada = self.url_open(f'/choferes/entrega/{entrega.codigo}')
         self.assertEqual(cerrada.status_code, 200)
         self.assertIn('ya no se ven', cerrada.text)
@@ -554,7 +581,7 @@ class TestRutasDelChofer(ChoferesComun, HttpCase):
     def test_las_peticiones_tienen_tope(self):
         self.entrar()
         with patch.object(ruta, 'MAX_POR_MINUTO', 4):
-            respuestas = [self.ver(LISTA) for _ in range(6)]
+            respuestas = [self.ver(DISPONIBLES) for _ in range(6)]
         self.assertEqual([r.status_code for r in respuestas], [200, 200, 200, 200, 429, 429])
         self.assertIn('Retry-After', respuestas[-1].headers)
         self.assertIn('Un momento', respuestas[-1].text)

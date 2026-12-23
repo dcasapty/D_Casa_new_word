@@ -3132,3 +3132,33 @@ comprime** en producción (`br`): lo único sin comprimir son las 4 fuentes TTF 
   sin que nadie recibiera la entrega. Al leer un registro, buscar siempre ` ERROR ` además de `FAIL:` (2026-12-22).
 - **Los títulos de la Guía compiten entre sí:** «pague» en un título nuevo sacó de las tres primeras a «Marcar como pagado lo que
   debes de la IA». Tras agregar una entrada, correr `/dcasa_guia` con todos los módulos instalados (2026-12-22).
+- **`/dcasa/juan/v1/config` da 404 desde fuera y está bien:** esa ruta solo la alcanza el Worker de Juan. Para saber si Juan lee los
+  ajustes tras subir Odoo, mirar `https://dcasa-juan.dcasapty.workers.dev/salud`: `tienda.ajustes` debe decir `odoo` (2026-12-22).
+- **Abrir el PR de la subida lanza un CI de `pull_request`** aunque el título lleve `[skip ci]`: cancelarlo después del squash
+  (51197300550, 2026-12-22).
+
+## Lo que enseñó «arrastrar pagos» (2026-12-23, rama `claude/pagos-arrastrar-columnas`)
+
+- **Arrastrar dinero no es arrastrar una entrega.** El tablero de choferes nunca toca pagos y tiene su `deshacer.py`; un
+  comprobante validado ya registró un pago y pudo confirmar la venta y publicar la factura. Sin una reversa escrita y
+  aprobada, la columna «Validados» no suelta tarjetas.
+- **Soltar = tocar el botón.** La vista de columnas no tiene métodos propios que escriban: al soltar abre la misma
+  confirmación y llama a `inicio_si_entro` / `inicio_no_entro`. Así los permisos y las pruebas de siempre la cubren.
+- **Arrastre nativo del navegador** (`draggable`, `dragstart`, `dragover`, `drop`) en un componente OWL: no funciona con
+  el dedo, y eso es lo que se quería (en el celular quedan los botones). La imagen de adentro lleva
+  `draggable="false"` para que se tome la tarjeta y no la foto. En las pruebas se mandan `DragEvent` con un
+  `DataTransfer` de verdad.
+- **Un worktree no trae `vendor/odoo`**: `scripts/test.sh` acepta `ODOO_DIR=/ruta/al/checkout/vendor/odoo`. Y si el
+  puerto está ocupado por otra sesión, se cambia `HTTP_PORT`; no se mata el proceso de otro.
+## Choferes: lo aprendido en el rediseño del 23 dic 2026
+
+- **Las pruebas de centinelas buscan cadenas en TODA la página, estilos incluidos.** `50.0`, `$`, `waze`, `tel:`, `chat`,
+  `saldo`, `cercania`, `metros` no pueden aparecer ni en un comentario de CSS ni en el id de un icono de `/choferes`.
+- **Un botón escondido con `display: none` mide 0 px** y tumba la prueba de «botones de 44 px»: la franja de «Tomar los
+  marcados» se esconde con `visibility`. Y un `<form>` pegado al borde tumba la de «16 px de margen»: va dentro de `.caja`.
+- **Con Chrome abierto en una prueba no se lee la base desde el hilo de la prueba** (comparten cursor: «no results to
+  fetch»). Leer antes lo que se va a comparar.
+- **El tope de 120 peticiones por minuto por IP** también frena las capturas con Playwright: una pasada por minuto.
+- **El worktree no trae `vendor/odoo`**: usar `ODOO_DIR=/home/user/D_Casa_new_word/vendor/odoo` con `scripts/test.sh`.
+- **Una base sin plan de cuentas no factura**: para capturas con datos de ejemplo, cargar el plan (`try_loading`) antes de sembrar.
+

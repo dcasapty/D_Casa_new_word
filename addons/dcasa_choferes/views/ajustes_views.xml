@@ -57,6 +57,31 @@
                         Gerencia y la Zona pueden asignarle un pedido aunque ya esté en el tope.
                     </p>
                     <p>
+                        <b>Avisos a Gerencia cuando algo se traba.</b> Cada uno sale una sola vez por pedido, a la bandeja
+                        de Odoo y al Telegram de Gerencia (y al de la Zona de Ataque si la venta es de la Zona). Además,
+                        si entra un pedido y ningún chofer está «Disponible», Gerencia se entera al momento.
+                    </p>
+                    <group>
+                        <field name="horas_sin_tomar"/>
+                        <field name="horas_sin_salir"/>
+                        <field name="horas_sin_cerrar"/>
+                    </group>
+                    <p class="text-muted">
+                        En horas. De fábrica: 5, 2 y 4. Pon 0 para apagar un aviso. Ninguno lleva el nombre, la dirección ni
+                        el teléfono del cliente, ni dinero: solo el número del pedido, la zona y qué pasa.
+                    </p>
+                    <p>
+                        En su celular, el chofer tiene una pestaña «Historial» con los viajes que ya cerró (sin dirección ni
+                        teléfono), por día y con su hora. Aquí pones cuántos días atrás ve.
+                    </p>
+                    <group>
+                        <field name="dias_historial"/>
+                    </group>
+                    <p class="text-muted">
+                        De fábrica son 7 días. Solo cambia lo que el chofer ve en su pantalla: en el sistema no se borra nada y
+                        todo sigue en Envíos › Entregas de los choferes.
+                    </p>
+                    <p>
                         Cuando el pedido pasa a «En camino» (el chofer lo toma, o Gerencia o la Zona se lo asignan), el cliente que
                         tiene correo en su ficha recibe un correo corto que dice que su pedido va en camino. Sale una sola vez por
                         entrega y no lleva el nombre ni el teléfono del chofer ni dinero.

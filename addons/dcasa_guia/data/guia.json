@@ -5020,16 +5020,18 @@
    "categoria": "facturar",
    "grupo": "Cobrar",
    "titulo": "Validar los pagos desde el Inicio o por WhatsApp",
-   "logras": "Los comprobantes que esperan salen en tu Inicio, en «Pagos por validar», con la foto y el monto. «Sí entró» registra el pago completo y, si hace falta, confirma la venta y la factura. «No entró» lo rechaza con su motivo y le avisa a quien lo mandó. «Entró otro monto» no registra nada: lo deja para que pongas en Odoo lo que entró. Si te toca validar por WhatsApp, te llega la foto y contestas 1 si entró, 2 si no entró o 3 si entró otro monto.",
+   "logras": "Los comprobantes que esperan salen en tu Inicio, en «Pagos por validar», con la foto y el monto. «Sí entró» registra el pago completo y, si hace falta, confirma la venta y la factura. «No entró» lo rechaza con su motivo y le avisa a quien lo mandó. «Entró otro monto» no registra nada: lo deja para que pongas en Odoo lo que entró. En la computadora puedes verlos en «Columnas» y arrastrar un pago a «Validados» (es lo mismo que «Sí entró») o a «Rechazados» (lo mismo que «No entró»): te pide confirmar igual. Si te toca validar por WhatsApp, te llega la foto y contestas 1 si entró, 2 si no entró o 3 si entró otro monto.",
    "destino": {
     "menu": "dcasa_zona_ataque.menu_za_comprobantes"
    },
-   "nota": "Viene apagado: Gerencia lo enciende en los Ajustes de la Zona de Ataque, en «Pagos por validar». Quien mandó el comprobante no lo puede validar, ni nadie el de su propia compra. Si ese dinero puede estar ya registrado (hubo otro pago, llegó la misma foto o el cliente también pagó en línea), sale «Se resuelve en Odoo» con el motivo: ábrelo y toca «Validar» si es otro dinero, o «Ya está registrado» si era el mismo. Deshacer un pago se hace en Odoo.",
+   "nota": "Viene apagado: Gerencia lo enciende en los Ajustes de la Zona de Ataque, en «Pagos por validar». Quien mandó el comprobante no lo puede validar, ni nadie el de su propia compra. Si ese dinero puede estar ya registrado (hubo otro pago, llegó la misma foto o el cliente también pagó en línea), sale «Se resuelve en Odoo» con el motivo: ábrelo y toca «Validar» si es otro dinero, o «Ya está registrado» si era el mismo. Lo ya validado o rechazado no se arrastra de vuelta: deshacer un pago se hace en Odoo.",
    "palabras": [
     "comprobante",
     "yappy",
     "validar pago",
     "pagos por validar",
+    "arrastrar pago",
+    "columnas",
     "si entro",
     "no entro",
     "entro otro monto",
@@ -5202,7 +5204,7 @@
    "categoria": "vender",
    "grupo": "Hoy",
    "titulo": "Ver tus pedidos y qué te toca hacer (Mis pedidos)",
-   "logras": "En «Mis pedidos» (menú lateral) ves en cuadros todo lo que vendiste, en la Zona de Ataque y en Conversaciones. En «Activos», arriba, «Te toca a ti»: cada cuadro trae un solo botón («Mandar a Caja», «Elegir entrega», «Mandar al chofer», «Pedir otra foto») y se hace ahí mismo. Si una foto no es un comprobante (una cédula, por ejemplo), lo marcas y no se vuelve a ofrecer. Si un pedido tiene un problema sale primero, en rojo, con el motivo y el botón que lo resuelve. Debajo, «En manos de otros»: solo dice dónde está el pedido (Caja revisa el pago, Bodega lo está alistando, En camino). «Entregados hoy» empieza de cero cada día. Toca un cuadro y se abre el chat de ese cliente.",
+   "logras": "En «Mis pedidos» (menú lateral) ves en cuadros todo lo que vendiste, en la Zona de Ataque y en Conversaciones. En «Activos», arriba, «Te toca a ti»: cada cuadro trae un solo botón («Mandar a Caja», «Elegir entrega», «Mandar al chofer», «Pedir otra foto») y se hace ahí mismo. Si una foto no es un comprobante (una cédula, por ejemplo), lo marcas y no se vuelve a ofrecer. Si un pedido tiene un problema sale primero, en rojo, con el motivo y el botón que lo resuelve. Debajo, «En manos de otros»: solo dice dónde está el pedido (Caja revisa el pago, Bodega lo está alistando, En camino). «Entregados hoy» empieza de cero cada día. Arriba de los cuadros hay unas fichas con su número («Todos», «Mandar a Caja», «Elegir entrega», «Mandar al chofer»…): toca una y quedan solo esos pedidos; tócala otra vez, o toca «Todos», y vuelven todos. Toca un cuadro y se abre el chat de ese cliente; si ya compró y su caso de la Zona se cerró, se abre en Conversaciones, que es donde le puedes escribir.",
    "nota": "Lo viejo no se borra: «Ver días anteriores» lo trae agrupado por día y el buscador encuentra cualquier pedido por cliente o por número. La usa la persona de la Zona (ve lo suyo) y Gerencia (ve lo de todas y escoge a la persona). Las vendedoras de la tienda, solo si Gerencia lo enciende en Envíos › Ajustes de los choferes. Quien confirma los pagos sigue siendo Caja.",
    "destino": {
     "menu": "dcasa_choferes.menu_mis_pedidos_root"
@@ -5211,6 +5213,8 @@
     "mis pedidos",
     "mis ventas",
     "que me toca",
+    "filtrar pedidos",
+    "este caso ya esta cerrado",
     "entregas de la zona",
     "estado de la entrega",
     "donde va el pedido",
@@ -6235,8 +6239,8 @@
    "categoria": "vender",
    "grupo": "Envíos",
    "titulo": "Que los choferes reciban avisos de pedidos nuevos en su celular",
-   "logras": "Cada vez que un pedido queda listo para salir, a los choferes que activaron los avisos les llega un aviso al celular: «Hay un pedido nuevo en tal zona», sin nombre, dirección, teléfono ni dinero. Al tocarlo se abre «Mis entregas». Cada chofer lo activa una sola vez en su celular, en /choferes, con el enlace «Avisos de pedidos nuevos» del pie de la pantalla; ahí mismo se explica cómo instalar la app en Android y en iPhone, sin tienda de aplicaciones. En Envíos › Choferes, en la ficha de cada chofer, ves en cuántos celulares tiene los avisos.",
-   "nota": "Solo Gerencia. Los avisos se encienden cuando quien administra el sistema pone las claves de avisos en el entorno (docs/CHOFERES.md); mientras no estén puestas, la pantalla del chofer dice que no están encendidos y su lista se actualiza sola cada minuto. En iPhone hace falta instalar la app y tener iOS 16.4 o más nuevo. Un celular que deja de recibir avisos se olvida solo y el chofer lo vuelve a activar desde la misma pantalla. A un chofer suspendido no le llega nada. Bodega puede seguir despachando sin chofer: el aviso solo avisa.",
+   "logras": "Cada vez que un pedido queda listo para salir, a los choferes que activaron los avisos les llega un aviso al celular: «Hay un pedido nuevo en tal zona», sin nombre, dirección, teléfono ni dinero. Al tocarlo se abre «Mis entregas» en la pestaña «Disponibles». Cada chofer lo activa una sola vez en su celular, en /choferes, en la pestaña «Cuenta», con «Avisos de pedidos nuevos»; ahí mismo se explica cómo instalar la app en Android y en iPhone, sin tienda de aplicaciones. En Envíos › Choferes, en la ficha de cada chofer, ves en cuántos celulares tiene los avisos.",
+   "nota": "Solo Gerencia. Los avisos se encienden cuando quien administra el sistema pone las claves de avisos en el entorno (docs/CHOFERES.md); mientras no estén puestas, la pantalla del chofer dice que no están encendidos y «Disponibles» se actualiza sola cada minuto. En iPhone hace falta instalar la app y tener iOS 16.4 o más nuevo. Un celular que deja de recibir avisos se olvida solo y el chofer lo vuelve a activar desde la misma pantalla. A un chofer suspendido no le llega nada. Bodega puede seguir despachando sin chofer: el aviso solo avisa.",
    "destino": {
     "menu": "dcasa_choferes.menu_envios_choferes"
    },
@@ -6251,6 +6255,86 @@
     "instalar la app de choferes",
     "app para choferes",
     "pedido nuevo",
+    "choferes"
+   ]
+  },
+  {
+   "id": "choferes-app-por-pestanas",
+   "categoria": "vender",
+   "grupo": "Envíos",
+   "titulo": "Cómo ve el chofer su aplicación: pestañas, zonas e historial",
+   "logras": "En su celular, en /choferes, el chofer tiene una barra abajo con cinco pestañas: «Disponibles» (lo que puede tomar: en lista o agrupado por zona, y en el orden que él escoja: el sugerido por la tienda, más cerca, más lejos o más antiguo), «Mías» (lo que lleva, con Waze, Llamar y «Ya voy» a un toque), «Ruta», «Historial» (lo que cerró, por día y con su hora) y «Cuenta» (avisos, PIN y salir). Antes de tomar un pedido ve la zona, los kilómetros, qué lleva, si pasa por peaje y la ruta de la tienda al centro del barrio. En Envíos › Ajustes de los choferes escoges cuántos días de historial ve («Días de historial que ve el chofer») y el orden sugerido («Orden de la lista del chofer»).",
+   "nota": "Los ajustes son solo de Gerencia. Antes de tomar el pedido el chofer no ve el nombre, la dirección ni el teléfono del cliente; la ruta que ve llega al centro del barrio, no a la casa. Nunca ve dinero, facturas, ventas ni saldos. Cambiar los días de historial solo cambia lo que él ve en su celular: en el sistema no se borra nada.",
+   "destino": {
+    "menu": "dcasa_choferes.menu_envios_choferes_ajustes"
+   },
+   "grupos": [
+    "dcasa_base.group_gerencia",
+    "base.group_system"
+   ],
+   "palabras": [
+    "aplicación de choferes",
+    "app de choferes",
+    "pestañas del chofer",
+    "historial del chofer",
+    "días de historial",
+    "vista por zona",
+    "orden que escoge el chofer",
+    "pasa por peaje",
+    "ruta hasta la zona",
+    "choferes"
+   ]
+  },
+  {
+   "id": "choferes-disponibilidad",
+   "categoria": "vender",
+   "grupo": "Envíos",
+   "titulo": "Saber qué chofer está disponible y cuál no usa la aplicación",
+   "logras": "En Envíos › Tablero de entregas, arriba, la línea «Choferes hoy» trae una ficha por chofer: «disponible» y cuántos pedidos lleva, «no está» o «sin app». Cada chofer mueve en su celular un interruptor («Disponible» / «No estoy»); en Envíos › Choferes ves lo mismo en su ficha, con la última vez que abrió la aplicación, y lo puedes cambiar por él. A quien dijo «No estoy» no le llegan avisos de pedidos nuevos. Si nadie está disponible y hay pedidos esperando, la línea empieza con «Nadie disponible» y el enlace «Asignar a mano».",
+   "nota": "«No estoy» no le cierra nada al chofer: puede entrar y tomar un pedido, y al tomarlo vuelve solo a «Disponible». «Sin app» es un chofer sin PIN: le asignas los pedidos y los marcas por él. La tienda ve cuándo abrió la aplicación, nunca dónde está. Con un solo chofer con PIN que dijo «No estoy», «Mandar al chofer» ya no se lo asigna directo: el pedido queda en la lista y Gerencia recibe el aviso.",
+   "destino": {
+    "menu": "dcasa_choferes.menu_envios_choferes"
+   },
+   "grupos": [
+    "dcasa_base.group_gerencia",
+    "base.group_system"
+   ],
+   "palabras": [
+    "chofer disponible",
+    "no estoy",
+    "choferes hoy",
+    "sin app",
+    "sin aplicación",
+    "última vez que abrió la app",
+    "nadie disponible",
+    "asignar a mano",
+    "choferes"
+   ]
+  },
+  {
+   "id": "choferes-avisos-trabados",
+   "categoria": "vender",
+   "grupo": "Envíos",
+   "titulo": "Que Gerencia se entere cuando un pedido de chofer se traba",
+   "logras": "En Envíos › Ajustes de los choferes pones, en horas, cuándo avisar a Gerencia: si nadie toma el pedido, si lo tomaron y no sale, y si va en camino y no se cierra. Cada aviso sale una sola vez por pedido, a la bandeja de Odoo y al Telegram de Gerencia; si la venta es de la Zona de Ataque, también al Telegram de la Zona. Además, si entra un pedido y ningún chofer está disponible, el aviso sale al momento. Si un chofer deja un pedido con el que ya había salido, lo regresa a la tienda: aparece en el tablero en «Devuelto: falta recibir en bodega» y vuelve a la lista de los choferes cuando tocas «Recibido en bodega».",
+   "nota": "Los ajustes son solo de Gerencia; pon 0 para apagar un aviso. Los avisos dicen el número del pedido, la zona y qué pasa: nunca el nombre, la dirección ni el teléfono del cliente. Sin Telegram vinculado queda el mensaje en la bandeja de Odoo. «Recibido en bodega» no mueve inventario ni dinero.",
+   "destino": {
+    "menu": "dcasa_choferes.menu_envios_choferes_ajustes"
+   },
+   "grupos": [
+    "dcasa_base.group_gerencia",
+    "base.group_system"
+   ],
+   "palabras": [
+    "aviso a gerencia",
+    "pedido trabado",
+    "nadie toma el pedido",
+    "no sale",
+    "no cierra",
+    "telegram de gerencia",
+    "regresa a la tienda",
+    "recibido en bodega",
+    "dejar el pedido",
     "choferes"
    ]
   },

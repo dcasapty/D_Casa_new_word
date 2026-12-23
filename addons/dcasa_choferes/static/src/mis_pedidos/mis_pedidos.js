@@ -3,7 +3,7 @@
  * propia; la pestaña «Entregas» de la Zona ya no existe.
  *
  * El servidor (``dcasa.mis.pedidos``) decide en qué paso va cada pedido y qué botón lleva; aquí solo se pinta. Tocar el cuadro
- * abre el chat del cliente (la Zona si hay caso; si no, Conversaciones). El botón hace UNA cosa: los que piden un dato (qué foto
+ * abre el chat del cliente (la Zona si hay caso abierto; si no, Conversaciones). El botón hace UNA cosa: los que piden un dato (qué foto
  * va a Caja, cómo se entrega, qué se le escribe al cliente) abren una ventana corta.
  */
 import { Component, onMounted, onWillUnmount, useEffect, useRef, useState } from "@odoo/owl";
@@ -18,6 +18,30 @@ const ESPERA_AL_ESCRIBIR_MS = 300;
 
 /** Al volver del chat, la página sigue donde se dejó (misma pestaña y misma persona). */
 const recordado = { pestana: "activos", personaId: 0 };
+
+/** La ficha escogida arriba («Mandar a Caja»…) se recuerda mientras dure la sesión del navegador. */
+const CLAVE_DEL_FILTRO = "dcasa_choferes.mis_pedidos.filtro";
+
+function leerFiltro() {
+    try {
+        const valor = window.sessionStorage.getItem(CLAVE_DEL_FILTRO);
+        return typeof valor === "string" ? valor.slice(0, 40) : "";
+    } catch {
+        return "";
+    }
+}
+
+function recordarFiltro(filtro) {
+    try {
+        if (filtro) {
+            window.sessionStorage.setItem(CLAVE_DEL_FILTRO, filtro);
+        } else {
+            window.sessionStorage.removeItem(CLAVE_DEL_FILTRO);
+        }
+    } catch {
+        // Sin almacenamiento (ventana privada): se recuerda solo mientras no se recargue la página.
+    }
+}
 
 // ----------------------------------------------------------------------------------------------------------------------------
 // Las ventanas cortas de los botones que piden un dato
@@ -170,10 +194,11 @@ export class MisPedidos extends Component {
         this.action = useService("action");
         this.dialog = useService("dialog");
         this.campo = useRef("campo");
+        this.fichas = useRef("fichas");
         this.state = useState({
             cargando: true, error: "", exito: "", avisos: [], ocupado: 0,
             pestana: recordado.pestana, personaId: recordado.personaId,
-            activos: [], hoy: [], gerencia: false, personas: [],
+            activos: [], hoy: [], gerencia: false, personas: [], filtros: [], filtro: leerFiltro(),
             buscador: false, texto: "", buscando: false, encontrados: null, sigueBusqueda: null,
             anteriores: null, sigueAnteriores: null, cargandoAnteriores: false,
         });
@@ -184,6 +209,21 @@ export class MisPedidos extends Component {
                 this.campo.el?.focus();
             }
         }, () => [this.state.buscador]);
+        // En el celular las fichas van en un renglón que se corre: la escogida siempre queda a la vista (se mueve solo el
+        // renglón, nunca la página).
+        useEffect((filtro, renglon) => {
+            const escogida = filtro && renglon?.querySelector(".o_mp_ficha.o_activa");
+            if (!escogida || renglon.scrollWidth <= renglon.clientWidth) {
+                return;
+            }
+            const margen = 16;
+            const izquierda = escogida.offsetLeft - renglon.offsetLeft;
+            if (izquierda - margen < renglon.scrollLeft) {
+                renglon.scrollLeft = izquierda - margen;
+            } else if (izquierda + escogida.offsetWidth + margen > renglon.scrollLeft + renglon.clientWidth) {
+                renglon.scrollLeft = izquierda + escogida.offsetWidth + margen - renglon.clientWidth;
+            }
+        }, () => [this.filtroVigente, this.fichas.el]);
         const refrescar = () => {
             if (document.visibilityState === "visible" && !this.state.ocupado && !this.state.cargando) {
                 this.cargar({ callado: true });
@@ -204,12 +244,25 @@ export class MisPedidos extends Component {
 
     // --- Lo que se ve ---------------------------------------------------------------------------------------------------------
 
-    get secciones() {
+    /** La ficha que filtra de verdad: la escogida, si todavía tiene algún pedido (si no, se ven todos). */
+    get filtroVigente() {
         const s = this.state;
+        return s.filtros.some((f) => f.id === s.filtro) ? s.filtro : "";
+    }
+
+    get secciones() {
+        const filtro = this.filtroVigente;
+        const activos = filtro ? this.state.activos.filter((p) => p.filtro === filtro) : this.state.activos;
         return [
-            { id: "persona", titulo: "Te toca a ti", pedidos: s.activos.filter((p) => p.toca === "persona") },
-            { id: "otros", titulo: "En manos de otros", pedidos: s.activos.filter((p) => p.toca === "otros") },
+            { id: "persona", titulo: "Te toca a ti", pedidos: activos.filter((p) => p.toca === "persona") },
+            { id: "otros", titulo: "En manos de otros", pedidos: activos.filter((p) => p.toca === "otros") },
         ].filter((seccion) => seccion.pedidos.length);
+    }
+
+    /** Tocar una ficha filtra; tocarla otra vez (o «Todos») quita el filtro. */
+    filtrar(filtro) {
+        this.state.filtro = filtro && filtro !== this.filtroVigente ? filtro : "";
+        recordarFiltro(this.state.filtro);
     }
 
     /** Los entregados de antes, agrupados por día (vienen del más nuevo al más viejo). */
@@ -239,7 +292,7 @@ export class MisPedidos extends Component {
             if (version !== this.version) {
                 return;
             }
-            Object.assign(s, { activos: r.activos, hoy: r.entregados_hoy, gerencia: r.gerencia, personas: r.personas, error: "" });
+            Object.assign(s, { activos: r.activos, hoy: r.entregados_hoy, gerencia: r.gerencia, personas: r.personas, filtros: r.filtros, error: "" });
         } catch (error) {
             if (version === this.version && !callado) {
                 s.error = mensajeDeError(error);

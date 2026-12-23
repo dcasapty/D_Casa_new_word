@@ -1514,7 +1514,8 @@ LISTA_BLANCA = {
     ('dcasa_zona_ataque', 'dcasa.za.comprobante', 'action_ver_pedido'): ACCION_VENTANA,
     ('dcasa_zona_ataque', 'dcasa.za.comprobante', 'inicio_pagos'):
         'Tarjeta «Pagos por validar» del Inicio: con su interruptor apagado, o si quien mira no es Caja (o es un '
-        'agente), devuelve None; nunca la imagen ni el texto del cliente.',
+        'agente), devuelve None; nunca la imagen ni el texto del cliente. Solo lee: también lo validado y lo '
+        'rechazado de hoy para la vista de columnas (arrastrar usa inicio_si_entro e inicio_no_entro, sin nada nuevo).',
     ('dcasa_zona_ataque', 'dcasa.za.comprobante', 'inicio_si_entro'):
         'Exige el interruptor, Caja (no un agente) y no haberlo mandado uno mismo; bloquea la fila y registra el pago '
         'con «Pagar» COMO EL USUARIO, sin sudo.',
@@ -2069,6 +2070,10 @@ LISTA_BLANCA = {
     ('dcasa_choferes', 'dcasa.chofer', 'write'):
         OVERRIDE + ' Normaliza el celular y el nombre y NIEGA escribir a mano el PIN, el candado y el estado (solo el '
                    'sistema, con sudo); el ACL solo deja escribir a Gerencia y administradores; sin sudo().',
+    ('dcasa_choferes', 'dcasa.chofer', 'choferes_hoy'):
+        'La línea «Choferes hoy» del tablero: exige ver los envíos (ve_envios: Gerencia, la Zona, administradores y '
+        'jefatura de Inventario; a los demás les devuelve vacío) y solo LEE, en sudo, el nombre de cada chofer, si '
+        'está disponible, cuántos pedidos lleva y hace cuánto abrió la aplicación; sin celular, PIN ni clientes.',
     ('dcasa_choferes', 'dcasa.chofer', 'action_reiniciar_pin'): CHOFERES_GERENCIA,
     ('dcasa_choferes', 'dcasa.chofer', 'action_desbloquear'): CHOFERES_GERENCIA,
     ('dcasa_choferes', 'dcasa.chofer', 'action_suspender'):

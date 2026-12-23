@@ -154,13 +154,15 @@ class TestElChoferNoVeSuSaldo(CuentasComun, HttpCase):
         self.assertEqual((respuesta.status_code, respuesta.headers['Location']), (303, LISTA))
 
     def paginas_del_chofer(self, deuda, entrega):
-        """Todo lo que el chofer puede abrir: su lista, el viaje, la foto y lo que cerró."""
-        paginas = [self.url_open(LISTA, allow_redirects=False),
-                   self.url_open(f'/choferes/entrega/{entrega.codigo}', allow_redirects=False),
-                   self.url_open('/choferes/pin', allow_redirects=False)]
+        """Todo lo que el chofer puede abrir: sus cinco pestañas (rediseño del 23 dic 2026: la lista única se partió en
+        Disponibles, Mías, Ruta, Historial y Cuenta), el viaje y el PIN."""
+        paginas = [self.url_open(ruta, allow_redirects=False) for ruta in (
+            '/choferes/disponibles', '/choferes/mias', '/choferes/ruta', '/choferes/historial', '/choferes/cuenta',
+            f'/choferes/entrega/{entrega.codigo}', '/choferes/pin')]
         for pagina in paginas:
             self.assertEqual(pagina.status_code, 200, 'las pantallas del chofer sí abren: la prueba mira algo real')
-        self.assertIn(entrega.name, paginas[0].text)
+        # El viaje está en «Mías» mientras lo lleva y en «Historial» cuando lo cerró.
+        self.assertTrue(entrega.name in paginas[1].text or entrega.name in paginas[3].text)
         return [pagina.text for pagina in paginas]
 
     def test_sus_pantallas_no_traen_dinero_ni_deuda_ni_su_contacto(self):

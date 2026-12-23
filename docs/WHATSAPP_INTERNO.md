@@ -56,6 +56,28 @@ Al mandar un comprobante a Caja le llega la foto con el cliente, el pedido, el m
 
 El comprobante puede venir de la Zona o de Conversaciones, con o sin un caso de la Zona: se valida igual.
 
+## En el Inicio: lista o columnas (arrastrar un pago)
+
+Pedido del dueño (2026-12-23): «así como puedo mover en el panel de envíos el estado de un pedido, arrastrar el estado de
+un pago». En la computadora, la tarjeta «Pagos por validar» tiene **Lista · Columnas** (se recuerda mientras dure la
+pestaña). En columnas salen **Por validar · Validados · Rechazados** (lo resuelto de hoy, hora de Panamá).
+
+| Arrastrar de «Por validar» a… | Es lo mismo que | Qué pide al soltar |
+|---|---|---|
+| **Validados** | «Sí entró» (`inicio_si_entro`) | Confirmar «Registrar pago» del monto completo |
+| **Rechazados** | «No entró» (`inicio_no_entro`) | El motivo |
+
+- La tarjeta queda en la columna donde se soltó, con borde punteado, hasta confirmar. «Volver» la devuelve y no se registra
+  nada. Si una regla lo frena, lo dice ahí mismo.
+- **No hay nada nuevo en el servidor que escriba**: son los mismos métodos de los botones, con sus mismas reglas (solo
+  quien valida pagos, nunca un agente de IA, nunca quien lo mandó ni el de su propia compra).
+- **No se arrastra:** lo que mandaste tú, tu propia compra, lo que «se resuelve en Odoo» y **todo lo ya validado o
+  rechazado**. No existe una reversa de un pago validado: deshacerlo se hace en Odoo. Para que algún día se pueda
+  «devolver» hay que decidir con el dueño y la contadora quién puede, cómo se revierte el dinero sin borrar (asiento
+  contrario) y qué pasa con la venta confirmada, la factura, la entrega, la comisión y los puntos.
+- Las tarjetas resueltas no traen la foto; tocarlas abre el comprobante en Odoo.
+- En el celular no hay columnas: la lista y los botones de siempre. «Entró otro monto» sigue siendo un botón.
+
 Por qué un «1» nunca es de otro cliente:
 
 - Una pregunta abierta por persona; la siguiente sale después de contestar.

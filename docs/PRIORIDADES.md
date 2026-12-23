@@ -10,6 +10,28 @@ la producción. Apruébalo y punto.»); la revisión adversarial no se salta (re
 **Excepción desde el 2026-11-20: todo cambio de diseño se le muestra en capturas antes/después y espera su «sí»** («antes de cualquier cosa o
 cambio en el diseño me gustaría verlo antes»; ver LEEME_PRIMERO §2).
 
+## Estado al 2026-12-23: arrastrar pagos en «Pagos por validar» (rama `claude/pagos-arrastrar-columnas`, sin desplegar)
+
+1. Mostrarle al dueño las capturas (claro, oscuro y celular) y esperar su «sí»: es un cambio de diseño.
+2. Solo se arrastra hacia adelante (a «Validados» o a «Rechazados», con la confirmación de siempre). Ver
+   [WHATSAPP_INTERNO.md](WHATSAPP_INTERNO.md), «En el Inicio: lista o columnas».
+3. **Pregunta para el dueño y la contadora:** ¿se debe poder devolver un pago ya validado? Hoy no existe esa reversa y no
+   se inventó. Hace falta decidir quién, cómo se revierte el dinero (asiento contrario, nunca borrar) y qué pasa con la
+   venta, la factura, la entrega, la comisión y los puntos.
+4. Sin actualización de la base: no hay campos ni modelos nuevos (solo pantalla y una lectura).
+> **23 dic 2026 — Choferes (rama local `choferes-rediseno-tanda-1`, sin desplegar):** rediseño por pestañas (tanda 1) y
+> disponibilidad mínima, listos con pruebas. Sigue: enseñar capturas al dueño → CI → staging con su cuenta de chofer → su «sí».
+> Después: mostrar el pago por viaje (espera su decisión y la regla), cerrar la entrega en pantalla propia y la ruta completa
+> en Google Maps. Ver `docs/CHOFERES.md`.
+
+## Estado al 2026-12-22 (noche): todo lo pendiente está en producción (`ec1c970d0d4d`, PR #184)
+
+1. **Probar el WhatsApp interno:** el dueño escanea el QR con el número interno; pasos en `docs/WHATSAPP_INTERNO.md`. Faltan de él:
+   su propio WhatsApp para la primera prueba, quién valida si Jorge no contesta y el número de Bodega.
+2. **Decisión del dueño:** dejar o apagar «No cobrar lo agotado» (93 productos figuraban en 0 o menos al subir).
+3. **Siguiente ronda (no urgente):** lo anotado en la bitácora del 2026-12-22 noche.
+4. Las tres secciones de abajo con fecha 2026-12-22 dicen «sin desplegar»: **ya están en producción**.
+
 ## Estado al 2026-12-22: el cliente completa sus datos y paga (rama `enlace-hibrido`, sin desplegar)
 
 Falta: 1) mostrarle al dueño las capturas; 2) CI y el despliegue conjunto; 3) decidir cuándo encender «El cliente puede

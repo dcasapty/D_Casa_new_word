@@ -557,7 +557,7 @@ class TestRutasDeLosAvisos(PushComun, HttpCase):
                       allow_redirects=False)
 
     def token(self):
-        return self.csrf_de(self.url_open('/choferes/avisos').text)
+        return self.csrf_de(self.url_open('/choferes/cuenta').text)       # «Cuenta» trae el formulario de «Salir»
 
     def suscribir(self, celular=None, token=None, ruta='/choferes/avisos/suscribir', **extra):
         celular = celular or self.celular_luis
@@ -609,15 +609,20 @@ class TestRutasDeLosAvisos(PushComun, HttpCase):
 
     def test_las_demas_pantallas_siguen_sin_script_y_traen_el_enlace_a_avisos(self):
         self.entrar()
-        for ruta in ('/choferes/entregas', '/choferes/pin'):
+        # Desde el rediseño del 23 dic 2026 a «Avisos» se llega por la pestaña «Cuenta», que está en todas las
+        # pantallas (antes era un enlace al pie de cada una).
+        for ruta in ('/choferes/disponibles', '/choferes/mias', '/choferes/ruta', '/choferes/historial',
+                     '/choferes/cuenta', '/choferes/pin'):
             with self.subTest(ruta):
                 respuesta = self.url_open(ruta, allow_redirects=False)
+                self.assertEqual(respuesta.status_code, 200)
                 self.assertNotIn('<script', respuesta.text)
                 self.assertNotIn('script-src', respuesta.headers['Content-Security-Policy'])
                 self.assertNotIn('rel="manifest"', respuesta.text)
                 self.assertIn('rel="apple-touch-icon"', respuesta.text)
                 self.assertIn('apple-mobile-web-app-capable', respuesta.text)
-                self.assertIn('href="/choferes/avisos"', respuesta.text)
+                self.assertIn('href="/choferes/cuenta"', respuesta.text)
+        self.assertIn('href="/choferes/avisos"', self.url_open('/choferes/cuenta').text)
         self.opener.cookies.clear()
         self.assertNotIn('/choferes/avisos', self.url_open('/choferes').text, 'sin sesión no hay enlace a Avisos')
 

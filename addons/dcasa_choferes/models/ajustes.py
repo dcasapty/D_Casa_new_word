@@ -64,6 +64,11 @@ AYUDA_VENDEDORAS_VEN_ENVIOS = (
     'al chofer». Encendido: las vendedoras de la tienda también lo ven y también mandan pedidos al chofer.')
 
 
+AYUDA_DIAS_HISTORIAL = (
+    'Cuántos días atrás ve el chofer, en la pestaña «Historial» de su celular, los viajes que ya cerró (sin dirección '
+    'ni teléfono). De fábrica 7. Solo cambia lo que él ve: en el sistema no se borra nada.')
+
+
 class DcasaChoferAjustes(models.Model):
     _name = 'dcasa.chofer.ajustes'
     _description = 'Ajustes de las entregas de los choferes (una sola ficha)'
@@ -99,6 +104,13 @@ class DcasaChoferAjustes(models.Model):
         'Las vendedoras de tienda ven y organizan envíos', default=False, tracking=True,
         help=AYUDA_VENDEDORAS_VEN_ENVIOS)
 
+    dias_historial = fields.Integer(
+        'Días de historial que ve el chofer', required=True, tracking=True, default=reglas.DIAS_HISTORIAL,
+        help=AYUDA_DIAS_HISTORIAL)
+
+    _dias_historial_validos = models.Constraint(
+        f'CHECK(dias_historial >= 1 AND dias_historial <= {reglas.MAX_DIAS_HISTORIAL})',
+        f'Los días de historial van de 1 a {reglas.MAX_DIAS_HISTORIAL}.')
     _tope_valido = models.Constraint(
         f'CHECK(max_pedidos_a_la_vez >= 0 AND max_pedidos_a_la_vez <= {reglas.MAX_TOPE_PEDIDOS})',
         f'El tope va de 0 (sin tope) a {reglas.MAX_TOPE_PEDIDOS} pedidos.')
@@ -133,6 +145,13 @@ class DcasaChoferAjustes(models.Model):
         """El orden de la lista del chofer que vale hoy (por cercanía si la ficha no está o no sirve)."""
         ficha = self.sudo().search([], order='id', limit=1)
         return reglas.orden_lista_vigente(ficha.orden_lista if ficha else None)
+
+    @api.model
+    def _dias_historial_vigentes(self):
+        """Cuántos días de historial ve el chofer: los de la ficha o, si la ficha no está o trae algo que no sirve, los
+        de fábrica (7). Con ``sudo``: lo lee el sistema, no quien llama."""
+        ficha = self.sudo().search([], order='id', limit=1)
+        return reglas.dias_historial_vigentes(ficha.dias_historial if ficha else None)
 
     @api.model
     def _avisar_correo_en_camino_vigente(self):

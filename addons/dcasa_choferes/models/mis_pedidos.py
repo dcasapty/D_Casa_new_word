@@ -276,7 +276,8 @@ class DcasaMisPedidos(models.AbstractModel):
                 'id': orden.id, 'cliente': orden.partner_id.display_name or '', 'producto': nombre,
                 'destino': self._destino_txt(orden), 'monto': orden.amount_total,
                 'foto': f'/web/image/product.product/{producto.id}/image_128' if producto.id in con_foto else '',
-                'paso': clave, 'toca': motor.en_manos_de(clave), 'problema': motor.es_problema(clave),
+                'paso': clave, 'filtro': motor.filtro(clave)[0],
+                'toca': motor.en_manos_de(clave), 'problema': motor.es_problema(clave),
                 'motivo': motor.motivo(clave, paso['detalle']) if motor.es_problema(clave) else '',
                 'boton': boton, 'accion': accion,
                 'estado': '' if boton else self._estado_txt(paso), 'detalle': paso['detalle'],
@@ -334,7 +335,10 @@ class DcasaMisPedidos(models.AbstractModel):
     @api.model
     def panel(self, persona_id=None):
         """Todo lo activo (sin tope) y lo entregado hoy (día de Panamá). ``persona_id``: solo Gerencia; sin ella, los
-        de todas las personas."""
+        de todas las personas. ``filtros``: las fichas de arriba («Elegir entrega», «Mandar a Caja», «Mandar al
+        chofer»…) con cuántos pedidos activos tiene cada una. El paso no es una columna (lo decide ``_pasos`` en
+        memoria), así que se cuentan del mismo lote que ya se calculó: ni una consulta más. Como lo activo viene
+        siempre completo, filtrar es escoger entre los cuadros que ya llegaron (``filtro`` de cada uno)."""
         usuario = self._quien()
         persona_id = _entero(self.env, persona_id) if persona_id else None
         dominio = self._dominio(usuario, persona_id)
@@ -347,6 +351,7 @@ class DcasaMisPedidos(models.AbstractModel):
         gerencia = es_gerencia(usuario)
         return {
             'activos': self._tarjetas(activas, usuario, pasos), 'entregados_hoy': hoy,
+            'filtros': motor.filtros(pasos[orden.id]['paso'] for orden in activas),
             'gerencia': gerencia, 'persona_id': persona_id or False,
             'personas': [{'id': p.id, 'nombre': p.name} for p in self._personas().sorted('name')] if gerencia else [],
         }
@@ -437,16 +442,20 @@ class DcasaMisPedidos(models.AbstractModel):
     @api.model
     def chat(self, orden_id):
         """A dónde lleva tocar el cuadro: ``{caso_id}`` (la Zona, si el pedido o el cliente tiene su caso),
-        ``{conversacion_id}`` (Conversaciones) o, si ese cliente nunca ha escrito, ``{orden_id}`` (la venta)."""
+        ``{conversacion_id}`` (Conversaciones) o, si ese cliente nunca ha escrito, ``{orden_id}`` (la venta).
+
+        Un caso CERRADO (el cliente ya compró) no deja escribir en la Zona: si quien mira puede abrir un chat de ese
+        cliente (sin sudo), se abre ese chat en Conversaciones, donde sí se le contesta. Sin un chat que pueda abrir,
+        el caso cerrado, como siempre."""
         usuario = self._quien()
         orden = self._orden_de(usuario, orden_id)
         nada = {'caso_id': False, 'conversacion_id': False, 'orden_id': False}
+        chat = self._chats_visibles(orden)[:1]
         if es_gerencia(usuario) or es_persona(usuario):
             Caso = self.env['dcasa.za.caso']
             caso = orden.dcasa_za_caso_id or Caso._za_caso_abierto_del_cliente(orden)
-            if caso:
+            if caso and (caso.abierto or not chat):
                 return {**nada, 'caso_id': caso.id}
-        chat = self._chats_visibles(orden)[:1]
         return {**nada, 'conversacion_id': chat.id} if chat else {**nada, 'orden_id': orden.id}
 
     # ------------------------------------------------------------------------

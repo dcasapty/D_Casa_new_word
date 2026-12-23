@@ -26,3 +26,5 @@ from . import deshacer  # noqa: F401
 from . import mis_pedidos_paso, mis_pedidos  # noqa: F401
 # La línea del pedido arriba del chat: el paso de «Mis pedidos» y sus botones, en la Zona y en Conversaciones.
 from . import pedido_linea  # noqa: F401
+# La disponibilidad mínima de los choferes y los avisos a Gerencia cuando algo se traba (23 dic 2026).
+from . import disponibilidad  # noqa: F401

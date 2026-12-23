@@ -43,12 +43,14 @@ MAX_DIAS_ADELANTE = 120
 MIN_NOTA_OTRO = 3
 
 
-def etapa(estado, *, hoy, reprogramada_para=None, recibida=False, cerrada_dia=None):
+def etapa(estado, *, hoy, reprogramada_para=None, recibida=False, cerrada_dia=None, regresa=False):
     """La columna del tablero de una entrega (``estado`` ``None``: un pedido pagado a domicilio que todavía no tiene
     entrega del chofer). ``None`` si no va en el tablero."""
     if estado is None:
         return 'por_mandar'
     if estado == 'pendiente':
+        if regresa:         # el chofer lo dejó cuando ya había salido: falta que Bodega lo reciba
+            return 'devuelta'
         if reprogramada_para and reprogramada_para > hoy:
             return 'reprogramar'
         return 'por_mandar'

@@ -195,8 +195,10 @@ class DcasaChoferEntregaMandar(models.Model):
         if (not revision['mandables'] or not choferes) and not revision['ya']:
             raise UserError(_texto_de_faltas(faltas or [SIN_SALIDA]))
         origen = origen_del_panel(self.env) if puede_asignar(self.env) else 'tienda'
-        unico = choferes if len(choferes) == 1 and self.env['dcasa.chofer.ajustes']._asigna_si_hay_uno_vigente() \
-            else choferes.browse()
+        # Con un solo chofer con PIN se le asigna directo… si está «Disponible». Si dijo «No estoy», el pedido queda
+        # ofrecido en la lista y Gerencia recibe el aviso de «nadie disponible» (23 dic 2026).
+        unico = choferes if len(choferes) == 1 and choferes.disponible \
+            and self.env['dcasa.chofer.ajustes']._asigna_si_hay_uno_vigente() else choferes.browse()
         try:
             with self.env.cr.savepoint():
                 entregas, nuevas, asignadas = self._ofrecer_y_asignar(revision, choferes, unico, usuario, origen)
