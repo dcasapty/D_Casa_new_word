@@ -977,6 +977,17 @@ class TestLasPestanasEnElNavegador(PestanasComun, HttpCase):
                 self.assertLessEqual(chico['fijos'], chico['alto'] / 3, f'lo fijo de abajo ocupa de más: {chico}')
                 self.assertLessEqual(chico['masAlta'], chico['libre'], f'no cabe ni una tarjeta entera: {chico}')
         entrega._tomar(self.luis)
+        # Los botones de las tarjetas no se parten en dos renglones ni se salen (Mías, Ruta y el pedido).
+        for ruta_get in ('/choferes/mias', '/choferes/ruta', f'/choferes/entrega/{entrega.codigo}'):
+            with self.subTest(ruta_get), self._chrome(ruta_get, ancho=320, alto=568) as browser:
+                botones = self._js(browser, """[...document.querySelectorAll('.rej .boton:not(.ancho)')].map((b) => ({
+                    texto: b.textContent.trim(), alto: Math.round(b.getBoundingClientRect().height),
+                    seSale: b.scrollWidth > b.clientWidth + 1}))""")
+                self.assertTrue(botones)
+                for boton in botones:
+                    self.assertFalse(boton['seSale'], f'no cabe: {boton}')
+                    self.assertLessEqual(boton['alto'], 50, f'se partió en dos renglones: {boton}')
+                    self.assertGreaterEqual(boton['alto'], 44)
         with self._chrome(f'/choferes/entrega/{entrega.codigo}', ancho=320, alto=568) as browser:
             chico = self._js(browser, self.CHICO)
             self.assertLessEqual(chico['ancho'], chico['anchoVisible'], f'hay scroll de lado: {chico}')

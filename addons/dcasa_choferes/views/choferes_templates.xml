@@ -134,6 +134,14 @@
         .boton.peligro { background: var(--sup); color: var(--rojo); border: 2px solid var(--rojo); }
         .boton.peligro:hover { background: var(--rojo-f); }
         .boton.chico { min-height: 44px; padding: 6px 8px; font-size: .9rem; }
+        .rej .boton { white-space: nowrap; }
+        .rej .boton.ancho { white-space: normal; }
+        /* Celulares angostos: los botones chicos de las tarjetas van sin icono para que la palabra quepa entera. */
+        @media (max-width: 359px) {
+            .rej .boton.chico { gap: 0; padding: 6px 4px; letter-spacing: .02em; }
+            .rej .boton.chico .ico { display: none; }
+            .rej.c2 .boton:not(.chico) { gap: 6px; padding: 10px 6px; font-size: .92rem; letter-spacing: .02em; }
+        }
         .rej { display: grid; gap: 8px; margin-top: 10px; }
         .rej.c2 { grid-template-columns: 1fr 1fr; }
         .rej.c3 { grid-template-columns: 1fr 1fr 1fr; }
