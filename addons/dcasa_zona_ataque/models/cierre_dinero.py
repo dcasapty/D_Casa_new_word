@@ -30,9 +30,15 @@ class AccountMovePagoDelServidor(models.Model):
         # «Bloquear pago» de Odoo (``action_toggle_block_payment``) escribe ``blocked``/``not_paid``: no da ningún pago.
         solo_bloqueo = set(vals) == {'payment_state'} and vals['payment_state'] in ('blocked', 'not_paid')
         if not self.env.su and not solo_bloqueo and CAMPOS_DE_PAGO_AL_ESCRIBIR & set(vals):
-            raise AccessError(self.env._(
-                'El estado de pago de una factura no se escribe a mano: lo calcula el sistema cuando Caja registra '
-                'el pago.'))
+            # Quien manda SOLO el estado de pago (o el pago de origen) lo está escribiendo a mano: se rechaza. Si
+            # viene junto con otros cambios es el formulario de factura, que lleva ``payment_state`` con
+            # ``force_save`` y lo reenvía al volver a guardar un borrador: se descarta, igual que al crear, y lo
+            # demás se guarda (2026-12-23: no se podía guardar dos veces una factura de proveedor).
+            if 'origin_payment_id' in vals or not set(vals) - CAMPOS_DE_PAGO:
+                raise AccessError(self.env._(
+                    'El estado de pago de una factura no se escribe a mano: lo calcula el sistema cuando Caja '
+                    'registra el pago.'))
+            vals = {campo: valor for campo, valor in vals.items() if campo not in CAMPOS_DE_PAGO}
         return super().write(vals)
 
     @api.model_create_multi

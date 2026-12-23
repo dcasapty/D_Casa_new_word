@@ -19,7 +19,7 @@ from freezegun import freeze_time
 
 from odoo import fields
 from odoo.exceptions import AccessError, UserError, ValidationError
-from odoo.tests import new_test_user, tagged
+from odoo.tests import Form, new_test_user, tagged
 
 from .common import AHORA
 from .test_medicion_dinero import DineroCase
@@ -81,6 +81,42 @@ class TestC1NadieMarcaUnaFacturaPagada(CierreDineroCase):
                 'invoice_line_ids': [(0, 0, {'name': 'Mueble', 'quantity': 1, 'price_unit': 100.0})]})
             self.assertEqual(factura.payment_state, 'not_paid', usuario.name)
             self.assertEqual(factura.amount_residual, factura.amount_total, usuario.name)
+
+    def test_guardar_otra_vez_una_factura_en_borrador_no_falla_por_el_estado_de_pago(self):
+        # El formulario de factura lleva ``payment_state`` con ``force_save``: al volver a guardar un borrador lo
+        # manda junto con lo que la persona cambió. No puede fallar (2026-12-23: no se podía guardar una factura de
+        # proveedor) ni dejar la factura «pagada».
+        proveedor = self.env['res.partner'].create({'name': 'Proveedor C1 Guardar'})
+        facturador = new_test_user(self.env, login='za_c1_guarda',
+                                   groups='base.group_user,account.group_account_invoice,purchase.group_purchase_user')
+        factura = self.env['account.move'].with_user(facturador).create({
+            'move_type': 'in_invoice', 'partner_id': proveedor.id,
+            'invoice_line_ids': [(0, 0, {'name': 'Envío', 'quantity': 1, 'price_unit': 15.0})]})
+        factura.write({'ref': 'S03453', 'payment_state': 'not_paid'})
+        self.assertEqual((factura.ref, factura.payment_state), ('S03453', 'not_paid'))
+        factura.write({'ref': 'S03453-b', 'payment_state': 'paid', 'amount_residual': 0.0})
+        factura.invalidate_recordset()
+        self.assertEqual(factura.ref, 'S03453-b', 'lo que la persona cambió sí se guarda')
+        self.assertEqual(factura.payment_state, 'not_paid', 'el estado de pago que venga se descarta')
+        self.assertEqual(factura.amount_residual, factura.amount_total)
+
+    def test_el_formulario_de_factura_de_proveedor_se_guarda_dos_veces(self):
+        proveedor = self.env['res.partner'].create({'name': 'Proveedor C1 Formulario'})
+        facturador = new_test_user(self.env, login='za_c1_formulario',
+                                   groups='base.group_user,account.group_account_invoice,purchase.group_purchase_user')
+        Move = self.env['account.move'].with_user(facturador).with_context(default_move_type='in_invoice')
+        with Form(Move) as formulario:
+            formulario.partner_id = proveedor
+            formulario.invoice_date = fields.Date.today()
+            with formulario.invoice_line_ids.new() as linea:
+                linea.name = 'Envío del pedido'
+                linea.price_unit = 15.0
+        factura = formulario.record
+        with Form(factura) as formulario:
+            formulario.ref = 'S03453'
+            with formulario.invoice_line_ids.edit(0) as linea:
+                linea.price_unit = 16.0
+        self.assertEqual((factura.ref, factura.amount_total, factura.payment_state), ('S03453', 16.0, 'not_paid'))
 
     def test_el_flujo_normal_de_pagar_sigue_funcionando(self):
         _p, caso, orden, factura = self.vender('Marta Normal', '61050002')
