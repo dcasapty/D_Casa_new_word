@@ -24,6 +24,12 @@ cambio en el diseño me gustaría verlo antes»; ver LEEME_PRIMERO §2).
 > Después: mostrar el pago por viaje (espera su decisión y la regla), cerrar la entrega en pantalla propia y la ruta completa
 > en Google Maps. Ver `docs/CHOFERES.md`.
 
+## Estado al 2026-12-23 (mañana): el paquete de choferes está en producción (`caf9940a924b`, PR #185)
+
+Lo que sigue, en orden: (1) pago al chofer visible y cierre semanal por chofer, con las tres reglas del dueño (viaje
+fallido, envío gratis, día de corte); (2) aviso al mover una entrega ya entregada; (3) línea de tiempo de la entrega
+para el cliente en Mi cuenta (maqueta primero); (4) prueba del WhatsApp interno por QR.
+
 ## Estado al 2026-12-22 (noche): todo lo pendiente está en producción (`ec1c970d0d4d`, PR #184)
 
 1. **Probar el WhatsApp interno:** el dueño escanea el QR con el número interno; pasos en `docs/WHATSAPP_INTERNO.md`. Faltan de él:

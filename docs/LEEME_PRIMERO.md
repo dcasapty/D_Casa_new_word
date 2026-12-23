@@ -159,6 +159,17 @@ La receta completa, la que se usó en los despliegues 31 a 47, está en un solo 
   Detalle en [WHATSAPP_INTERNO.md](WHATSAPP_INTERNO.md).
 - **Qué sigue:** capturas al dueño; preguntar a él y a la contadora si quieren poder devolver un validado y cómo.
 
+### 2026-12-23 (12:01 UTC, 7:01 a. m. Panamá): CHOFERES POR PESTAÑAS + DISPONIBILIDAD + MIS PEDIDOS + PAGOS EN COLUMNAS EN PRODUCCIÓN `caf9940a924b` (PR #185, squash `0ee4eb0a`, Desplegar 51324356688)
+
+- Qué subió: el botón «Ya voy en camino» que no se veía (blanco sobre blanco), la aplicación de choferes por pestañas con
+  modo oscuro, la disponibilidad mínima («Disponible / No estoy», «Choferes hoy», dejar el pedido con motivos, avisos a
+  Gerencia a las 5/2/4 horas), «Mis pedidos» con filtros y «Pagos por validar» en columnas con arrastrar.
+- Pruebas: CI 51300177193 sobre `caf9940a`: 12,851 pruebas, 0 fallas, 0 líneas ERROR. Staging sano antes de subir. Solo
+  cambió Odoo; Juan no se desplegó. Con el sí del dueño («súbelo lo antes posible», aunque cayera de mañana).
+- Sin comprobar: la aplicación en un teléfono real y el envío real por Telegram (en las pruebas va simulado).
+- Sigue pendiente (sin construir): que el chofer vea su pago, el cierre semanal por chofer, el estado de pago del envío
+  por pedido (caso Yappy) y el aviso al mover una entrega ya entregada en el Tablero.
+
 ### 2026-12-22 (noche, 23:41 UTC): PAQUETE DE AVALON + ENLACE HÍBRIDO + WHATSAPP INTERNO EN PRODUCCIÓN `ec1c970d0d4d` (PR #184, squash `03b3f324`, Desplegar 51197347788, Juan 51200316707)
 
 - **Qué subió:** las ramas `enlace-hibrido`, `ultima-tanda`, `envio-avalon` y el WhatsApp interno por el QR, juntas. CI 51170183242
