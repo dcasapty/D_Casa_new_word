@@ -33,7 +33,7 @@ Zona: nada)::
     avisos[]}
 
   Cada fila de ``ventas.filas`` (la Zona): ``{id, caso_id, factura, cliente{id, nombre}, fecha, canal, canal_nombre,
-  via, via_nombre, origen, forma, forma_nombre, neto, devuelto, neto_final, recupera_cotizacion,
+  via, via_nombre, motivo, motivo_nombre, origen, forma, forma_nombre, neto, devuelto, neto_final, recupera_cotizacion,
   comision_zona, bono_zona, comision_estado, comision_estado_nombre, ruta[{hito, nombre, cuando, texto_cuando}],
   persona, vendedora, atribuida_a[]}``. La ruta termina con «Compró» (y su canal). ``forma`` =
   ``por_su_cuenta`` (la Zona lo consiguió sola) o ``recorrido`` (hizo todo el camino). Con los filtros ``juan``,

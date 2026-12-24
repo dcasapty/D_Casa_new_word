@@ -64,6 +64,25 @@ export class DcasaTableroResumen extends Component {
     static template = "dcasa_choferes.TableroResumen";
     static props = { list: Object, abrirHistorial: { type: Function, optional: true } };
 
+    setup() {
+        this.orm = useService("orm");
+        this.actionService = useService("action");
+        // «Choferes hoy»: quién está disponible y cuántos lleva (si falla o no hay permiso, la línea no sale).
+        this.choferes = useState({ fichas: [], alerta: false, puede_asignar: false });
+        onWillStart(async () => {
+            try {
+                Object.assign(this.choferes, await this.orm.call("dcasa.chofer", "choferes_hoy", []));
+            } catch {
+                // el tablero sale igual
+            }
+        });
+    }
+
+    /** «Asignar a mano»: las entregas que esperan, donde está «Asignar a un chofer». */
+    async asignarAMano() {
+        await this.actionService.doAction("dcasa_choferes.accion_entregas_esperando");
+    }
+
     get columnas() {
         const grupos = this.props.list.groups || [];
         return grupos.map((grupo) => ({

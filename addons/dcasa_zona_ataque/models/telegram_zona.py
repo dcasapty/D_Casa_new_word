@@ -40,7 +40,7 @@ class ZaAtribucionTelegram(models.Model):
         self.ensure_one()
         venta = self.sudo()
         caso = venta.caso_id
-        ruta = self.env['dcasa.za.caso']._res_rutas(caso)[caso.id]
+        ruta = self.env['dcasa.za.caso']._res_rutas(caso).get(caso.id, [])
         canal = dict(AR.CANALES_DE_COMPRA)[venta.canal_de_compra].lower()
         if venta.comision_estado == 'descartado':
             return '\n'.join([
@@ -60,6 +60,8 @@ class ZaAtribucionTelegram(models.Model):
                        forma=dict(AR.FORMAS)[venta.forma].lower()),
             self.env._('Camino: %s.', camino),
         ]
+        if venta.motivo in ('cotizacion', 'vendedora'):
+            lineas.append(self.env._('Cuenta porque: %s.', AR.NOMBRE_DEL_MOTIVO[venta.motivo].lower()))
         if venta.recupera_cotizacion:
             lineas.append(self.env._('Recuperó una cotización que estaba muerta.'))
         if venta.canal_de_compra == 'web':

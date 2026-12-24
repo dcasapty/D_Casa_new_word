@@ -99,13 +99,22 @@ class ZaCasoFranjaPedido(models.Model):
                 'acciones': [], 'avisos': []}
 
     @api.model
-    def za_franja_pedido(self, caso_id):
+    def za_franja_pedido(self, caso_id, orden_id=None):
+        """El detalle de los tres pasos (la línea del pedido lo abre al tocarlos). ``orden_id``: ese pedido del
+        cliente; sin él, el del último comprobante o la última venta pagada del caso."""
         self._za_quien()
         caso = self._za_caso_para(caso_id, abierto=False)
-        orden, comprobante = caso._za_orden_de_la_franja()
+        if orden_id is None:
+            orden, comprobante = caso._za_orden_de_la_franja()
+        else:
+            orden = self._za_orden_del_caso(caso, orden_id)
+            comprobante = self.env['dcasa.za.comprobante'].sudo().search(
+                [('orden_id', '=', orden.id)], order='id desc', limit=1)
         if not orden:
             return None
-        pagado = caso._za_pago_confirmado(orden)
+        # Lo mismo que dice la línea: un abono todavía no es «Pagado».
+        paso = self.env['dcasa.pedido.linea']._pasos_de(orden)[orden.id]
+        pagado = paso['pago'] == 'pagada'
         siguiente = ''
         if pagado:
             en_linea = comprobante.estado != 'validado' and bool(
@@ -118,10 +127,13 @@ class ZaCasoFranjaPedido(models.Model):
                     'detalle': comprobante.motivo_rechazo or '', 'cuando': _iso(comprobante.resuelto_en)}
             siguiente = self.env._('Caja lo rechazó: pídele al cliente otro comprobante (o que te diga cómo pagó) y '
                                    'mándalo a Caja otra vez.')
-        else:
-            pago = {'estado': 'por_validar', 'texto': self.env._('Por validar'),
-                    'detalle': self.env._('en Caja') if comprobante else '',
+        elif comprobante.estado == 'pendiente':
+            pago = {'estado': 'por_validar', 'texto': self.env._('Por validar'), 'detalle': self.env._('en Caja'),
                     'cuando': _iso(comprobante.enviado_en)}
+        else:
+            pago = {'estado': 'falta', 'detalle': '', 'cuando': None,
+                    'texto': self.env._('Solo un abono: falta completarlo') if paso['pago'] == 'abono'
+                    else self.env._('Falta el pago')}
         if not pagado:
             bodega = {'estado': 'espera', 'texto': self.env._('Bodega'), 'detalle': self.env._('espera el pago'),
                       'puede_avisar': False}
@@ -139,7 +151,9 @@ class ZaCasoFranjaPedido(models.Model):
                 bodega = {'estado': 'por_avisar', 'texto': self.env._('Bodega'),
                           'detalle': self.env._('sin avisar todavía')}
             bodega['puede_avisar'] = bool(salidas) and bodega['estado'] != 'salio'
-        chofer = caso._za_franja_chofer(orden, pagado, bodega)
+        # Con un abono, el módulo de los choferes dice qué falta (o con quién va, si Gerencia ya la mandó).
+        con_abono = paso['pago'] == 'abono' and self.env['dcasa.pedido.linea']._con_chofer()
+        chofer = caso._za_franja_chofer(orden, pagado or con_abono, bodega)
         return {'orden': {'id': orden.id, 'numero': orden.name}, 'pago': pago, 'bodega': bodega, 'chofer': chofer,
                 'siguiente': siguiente}
 
@@ -196,7 +210,7 @@ class ZaCasoFranjaPedido(models.Model):
             raise UserError(self.env._('Bodega se avisa cuando Caja confirma el pago.'))
         if not caso._za_avisar_a_bodega(orden, usuario=usuario):
             raise UserError(self.env._('Esta venta no tiene nada pendiente en bodega.'))
-        return self.za_franja_pedido(caso.id)
+        return self.za_franja_pedido(caso.id, orden.id)
 
     def _al_cerrarse_la_venta(self, orden):
         resultado = super()._al_cerrarse_la_venta(orden)

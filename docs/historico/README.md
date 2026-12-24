@@ -24,6 +24,9 @@ cambió, manda el documento vigente del [índice](../README.md).
 | [RELEVO_PREVISUALIZAR_CUARTO.md](RELEVO_PREVISUALIZAR_CUARTO.md) | El relevo para desplegar «Previsualiza tu cuarto» (ya en producción) | [PREVISUALIZAR_CUARTO.md](../PREVISUALIZAR_CUARTO.md) |
 | [DIAGNOSTICO_REYES_2026-12-09.md](DIAGNOSTICO_REYES_2026-12-09.md) | La respuesta al informe «Campaña Reyes Magos: precios y combos no cuadran» (2026-12-09) | [CAMPANA_REYES_2026.md](../CAMPANA_REYES_2026.md) |
 | [RESUMEN_NOCHE_2026-11-16.md](RESUMEN_NOCHE_2026-11-16.md) | El resumen que se le dejó al dueño la noche del 2026-11-16 (estaba en la raíz del repositorio) | [CAMPANA_REYES_2026.md](../CAMPANA_REYES_2026.md) · [OPERACION.md](../OPERACION.md) |
+| [RELEVO_RONDA_2.md](RELEVO_RONDA_2.md) | El relevo para subir la ronda 2 (en producción desde el 2026-12-13) | [LEEME_PRIMERO.md](../LEEME_PRIMERO.md) (bitácora) |
+| [RELEVO_2026-12-21.md](RELEVO_2026-12-21.md) | El relevo de la semana de la Zona (en producción desde el 2026-12-22) | [PRIORIDADES.md](../PRIORIDADES.md) · [ZONA_DE_ATAQUE.md](../ZONA_DE_ATAQUE.md) |
+| [PRIORIDADES_HASTA_2026-12-21.md](PRIORIDADES_HASTA_2026-12-21.md) | Los estados de las prioridades del 2026-11-17 al 2026-12-21, archivados el 2026-12-23 | [PRIORIDADES.md](../PRIORIDADES.md) |
 
 Otros registros históricos que se quedan donde estaban (el código y otros documentos los citan): las auditorías por
 rondas en [auditoria/](../auditoria/README.md) y los informes en PDF de `gerencia/`.

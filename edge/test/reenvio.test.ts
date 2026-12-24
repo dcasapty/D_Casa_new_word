@@ -224,6 +224,7 @@ describe("qué se puede repetir", () => {
     }
     expect(rutaParaRegistro(`/entrega/${secreto}`)).toBe("/entrega/:token");
     expect(rutaParaRegistro(`/es_419/entrega/${secreto}`)).toBe("/entrega/:token");
+    expect(rutaParaRegistro(`/mi-compra/12/${secreto}/pagar`)).toBe("/mi-compra/:token");
   });
 
   it("el código del pedido de un chofer (/choferes/entrega/<código>) nunca va al registro", () => {

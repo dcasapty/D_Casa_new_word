@@ -79,7 +79,7 @@ from . import telegram_bot_zona
 from . import caja_api
 # El enlace de pago de la Zona (2026-12-19): el cliente paga el total en línea sin iniciar sesión, solo con sus datos
 # completos. Va al final: usa la API del cierre y la cotización.
-from . import enlace_pago
+from . import enlace_pago, enlace_pago_vendedoras, enlace_pago_vigencia
 # «✨ Resumen ▾» de la ficha (2026-12-19): el resumen con IA de Conversaciones, para el caso.
 from . import resumen_caso
 # En qué quedó cada caso (2026-12-19, caso real 2698): ✅ Compró solo con el pago (y la red de seguridad del
@@ -90,9 +90,18 @@ from . import desenlace
 # ubicación exacta; los interruptores de la Zona (encendido), Ventas y Juan (apagados). Va al final: lo usan la
 # cotización, el comprobante a Caja y el enlace de pago.
 from . import entrega_obligatoria
+# LAS reglas del envío (2026-12-22), una sola vez para la Zona y Conversaciones, y la tarjeta «📍 zona · Envío $X» que
+# sale en el chat cuando el cliente manda su ubicación.
+from . import envio_reglas, envio_tarjeta
 # «🚚 Envío» con la ubicación exacta (2026-12-19): «Calcular con su ubicación», «Pedir ubicación al cliente» y pegar un
 # enlace de Google Maps. Va después de la caja (usa su calculadora).
 from . import envio_ubicacion
+# «🚚 Envío» y «¿Cómo se entrega?» en Conversaciones (2026-12-22): la persona de la Zona y Gerencia siempre; las
+# vendedoras, con su interruptor (apagado de fábrica).
+from . import envio_conversaciones
+# LAS reglas de «Mandar a Caja» (2026-12-22), una sola vez para la Zona, Conversaciones y «Mis pedidos»; su puerta en
+# Conversaciones (apagada de fábrica) y la línea del pedido arriba del chat (Pago → Bodega → Chofer).
+from . import comprobante_reglas, comprobante_conversaciones, pedido_linea
 # La Zona como «Super CRM de ventas» (2026-12-20): la etiqueta de venta del caso, espejo de Conversaciones; quién sale
 # de la cola (Completado o Perdió interés) y el «En la Zona · persona» que ven las vendedoras. Va al final: extiende la
 # cola, la fila, el cierre y las herramientas de los agentes.
@@ -100,6 +109,7 @@ from . import etapa_venta
 # La Zona le escribe a alguien fuera de la cola (2026-12-20, caso real Belkys Nazareth): al salir el mensaje se abre su
 # caso «por su cuenta», para que la venta cuente. Va al final: usa el caso, el chat y los ajustes.
 from . import caso_por_su_cuenta
+from . import whatsapp_envio
 # «Entradas por mes» de Resultados (2026-12-20): la marca nuevo / del acumulado de cada caso (al abrirlo) y la tabla por
 # mes de Panamá; la herramienta de Brian ``zona_entradas_por_mes`` (Gerencia). Va al final: extiende el ``create`` del
 # caso y lee las atribuciones.
@@ -111,3 +121,13 @@ from . import herramientas_za_entradas
 # ``unir_cuentas_de_la_zona``. Va al final: extiende los resultados, el libro, la atribución y los ajustes.
 from . import persona_unica
 from . import herramientas_za_cuentas
+# La persona de la Zona cobra por lo que vende en cualquier lado (2026-12-22): cuenta la venta que cotizó o de la que es
+# la vendedora, aunque no haya mensaje, y el reporte de las de antes. Va al final: usa las cuentas unidas.
+from . import atribucion_propia, herramientas_za_ventas_propias
+
+# Validar pagos sin abrir la bandeja (2026-12-22, docs/WHATSAPP_INTERNO.md): por el WhatsApp interno y en el Inicio, con
+# el mismo camino del dinero que «Validar». Apagados de fábrica. Va al final: extiende el comprobante y los ajustes.
+from . import pago_cobro, pago_wa, pago_inicio
+# El cliente completa lo que falta de su pedido y paga con un solo enlace (2026-12-22, apagado de fábrica), y «Copiar
+# datos» / «Mandar al cliente». Van al final: extienden el enlace de pago, el envío y el enlace del mapa.
+from . import compra_cliente, datos_cliente

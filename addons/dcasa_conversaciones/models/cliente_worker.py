@@ -93,7 +93,8 @@ class JuanCliente(models.AbstractModel):
 
     @api.private
     @api.model
-    def enviar(self, canal, id_externo, texto=None, adjuntos=None, id_envio=None, responde_a=None, autor='vendedora'):
+    def enviar(self, canal, id_externo, texto=None, adjuntos=None, id_envio=None, responde_a=None, autor='vendedora',
+               interno=False):
         """``id_envio`` es la llave que impide mandar dos veces lo mismo: si Odoo no oyó la respuesta y reintenta con el
         mismo ``id_envio``, el Worker no vuelve a escribirle al cliente (devuelve lo que ya había hecho).
 
@@ -103,7 +104,10 @@ class JuanCliente(models.AbstractModel):
 
         ``autor='bot'`` (docs/UBICACION.md, 2026-11-25): un mensaje que Odoo arma en nombre del asistente (p. ej.
         «Recibimos su ubicación…»). El Worker lo manda sin dar la conversación por tomada (Juan sigue atendiendo) y lo
-        guarda como del asistente. Cualquier otro valor es una vendedora, como siempre."""
+        guarda como del asistente. Cualquier otro valor es una vendedora, como siempre.
+
+        ``interno`` (docs/WHATSAPP_INTERNO.md): un aviso a un trabajador. El Worker lo manda sin guardarlo en la memoria
+        de Juan; aquí, solo sale a un número del directorio (``wa_solo_interno.py``)."""
         datos = {'canal': canal, 'id_externo': id_externo, 'autor': 'bot' if autor == 'bot' else 'vendedora'}
         if id_envio:
             datos['id_envio'] = id_envio
@@ -113,6 +117,8 @@ class JuanCliente(models.AbstractModel):
             datos['texto'] = texto
         if adjuntos:
             datos['adjuntos'] = adjuntos
+        if interno:
+            datos['interno'] = True
         return self._llamar('POST', '/odoo/enviar', datos)
 
     @api.private

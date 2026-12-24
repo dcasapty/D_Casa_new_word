@@ -1,16 +1,14 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <templates xml:space="preserve">
 
-    <!-- La franja del pedido (boceto de Hillary, 2026-12-19): «Pedido S04053 · 💵 Pago → 📦 Bodega → 🚚 Chofer». Solo si hay
-         un pago en camino o hecho; los 3 pasos siempre; lo que todavía espera va en gris. -->
+    <!-- El detalle de los tres pasos: se abre desde la línea del pedido (envio/entrega.xml). -->
     <t t-name="dcasa_zona_ataque.FranjaPedido">
         <section t-if="state.datos" class="o_za_franja" t-att-aria-label="'Pedido ' + state.datos.orden.numero"
                  t-att-data-pago="pago.estado" t-att-data-chofer="chofer.estado">
-            <span class="o_za_franja_pedido">Pedido <strong t-esc="state.datos.orden.numero"/></span>
             <ol class="o_za_franja_pasos">
-                <!-- 💵 Pago: lo dice Caja o la pasarela. -->
+                <!-- Pago: lo dice Caja o la pasarela. -->
                 <li class="o_za_franja_paso o_za_paso_pago" t-att-class="claseDe(pago)" t-att-data-estado="pago.estado">
-                    <span class="o_za_franja_icono" aria-hidden="true">💵</span>
+                    <i class="fa fa-money o_za_franja_icono" aria-hidden="true"/>
                     <span class="o_za_franja_cuerpo">
                         <span class="o_za_franja_texto">
                             <t t-if="pago.estado === 'pagado'">✓ </t><t t-elif="pago.estado === 'rechazado'">✕ </t><t t-esc="pago.texto"/>
@@ -18,10 +16,9 @@
                         <span t-if="detalleDe(pago)" class="o_za_franja_detalle" t-esc="detalleDe(pago)"/>
                     </span>
                 </li>
-                <li class="o_za_franja_flecha" aria-hidden="true">→</li>
-                <!-- 📦 Bodega: se avisa sola al pagar; «Avisar otra vez» deja otra nota. -->
+                <!-- Bodega: se avisa sola al pagar; «Avisar otra vez» deja otra nota. -->
                 <li class="o_za_franja_paso o_za_paso_bodega" t-att-class="claseDe(bodega)" t-att-data-estado="bodega.estado">
-                    <span class="o_za_franja_icono" aria-hidden="true">📦</span>
+                    <i class="fa fa-cube o_za_franja_icono" aria-hidden="true"/>
                     <span class="o_za_franja_cuerpo">
                         <span class="o_za_franja_texto">
                             <t t-if="bodega.estado === 'avisada' or bodega.estado === 'salio'">✓ </t><t t-esc="textoDeBodega"/>
@@ -34,10 +31,9 @@
                         <t t-esc="bodega.estado === 'avisada' ? 'Avisar otra vez' : 'Avisar a bodega'"/>
                     </button>
                 </li>
-                <li class="o_za_franja_flecha" aria-hidden="true">→</li>
-                <!-- 🚚 Chofer: siempre se ve; los botones son los del tablero de entregas. -->
+                <!-- Chofer: siempre se ve; los botones son los del tablero de entregas. -->
                 <li class="o_za_franja_paso o_za_paso_chofer" t-att-class="claseDe(chofer)" t-att-data-estado="chofer.estado">
-                    <span class="o_za_franja_icono" aria-hidden="true">🚚</span>
+                    <i class="fa fa-truck o_za_franja_icono" aria-hidden="true"/>
                     <span class="o_za_franja_cuerpo">
                         <span class="o_za_franja_texto">
                             <t t-if="chofer.estado === 'entregada' or chofer.estado === 'recibida'">✓ </t><t t-elif="chofer.estado === 'devuelta' or chofer.estado === 'no_estuvo'">↩ </t><t t-esc="chofer.texto"/>

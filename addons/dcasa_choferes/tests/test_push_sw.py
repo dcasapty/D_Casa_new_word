@@ -1,6 +1,7 @@
 """El service worker de «Mis entregas» (``static/src/sw.js``) corrido de verdad con Node, con un navegador de mentira:
 siempre muestra un aviso (aunque llegue vacío o dañado: Safari quita el permiso si no), tocar el aviso abre
-``/choferes`` y nunca otra dirección, y no guarda ni contesta nada. Si el equipo no tiene Node, la prueba se salta."""
+``/choferes/disponibles`` (la pestaña de los pedidos por tomar; rediseño del 23 dic 2026) y nunca otra dirección, y
+no guarda ni contesta nada. Si el equipo no tiene Node, la prueba se salta."""
 import json
 import shutil
 import subprocess
@@ -116,7 +117,7 @@ class TestServiceWorkerDeLosAvisos(BaseCase):
         opciones = aviso['opciones']
         self.assertEqual(opciones['body'], 'Hay un pedido nuevo en Zona Uno.')
         self.assertEqual(opciones['tag'], 'oferta-7')
-        self.assertEqual(opciones['data'], {'url': '/choferes'})
+        self.assertEqual(opciones['data'], {'url': '/choferes/disponibles'})
         self.assertEqual(opciones['icon'], '/dcasa_choferes/static/src/img/chofer-192.png')
         self.assertEqual(opciones['lang'], 'es')
 
@@ -136,19 +137,21 @@ class TestServiceWorkerDeLosAvisos(BaseCase):
 
     def test_lo_que_llegue_no_decide_a_donde_se_va(self):
         (aviso,) = self.salida['ajeno']
-        self.assertEqual(aviso['opciones']['data'], {'url': '/choferes'})
+        self.assertEqual(aviso['opciones']['data'], {'url': '/choferes/disponibles'})
 
     def test_tocar_el_aviso_abre_choferes(self):
-        self.assertEqual(self.salida['sinVentanas'], {'abiertas': ['/choferes'], 'cerradas': 1})
+        self.assertEqual(self.salida['sinVentanas'], {'abiertas': ['/choferes/disponibles'], 'cerradas': 1})
 
     def test_si_ya_hay_una_ventana_de_choferes_la_trae_al_frente_y_la_lleva_a_la_lista(self):
         self.assertEqual(self.salida['conVentana'], {'abiertas': [], 'cerradas': 1})
-        self.assertEqual(self.salida['registro'], ['foco https://tienda.invalid/choferes/entregas', 'navega /choferes'])
+        self.assertEqual(self.salida['registro'], ['foco https://tienda.invalid/choferes/entregas',
+                                                   'navega /choferes/disponibles'])
         self.assertEqual(self.salida['laEntrada']['abiertas'], [])
-        self.assertEqual(self.salida['registro3'], ['foco https://tienda.invalid/choferes', 'navega /choferes'])
+        self.assertEqual(self.salida['registro3'], ['foco https://tienda.invalid/choferes',
+                                                    'navega /choferes/disponibles'])
 
     def test_una_ventana_de_otro_sitio_o_de_otra_parte_de_la_tienda_no_cuenta(self):
-        self.assertEqual(self.salida['deOtroSitio'], {'abiertas': ['/choferes'], 'cerradas': 1})
+        self.assertEqual(self.salida['deOtroSitio'], {'abiertas': ['/choferes/disponibles'], 'cerradas': 1})
         self.assertEqual(self.salida['registro2'], [])
 
     def test_no_contesta_peticiones(self):

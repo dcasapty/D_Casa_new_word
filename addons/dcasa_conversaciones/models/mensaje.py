@@ -329,6 +329,7 @@ class DcasaMensaje(models.Model):
                 'name': A.nombre_con_extension(adjunto['nombre'], mime), 'datas': base64.b64encode(contenido),
                 'res_model': self._name, 'res_id': self.id, 'public': False, 'description': adjunto['tipo'],
                 'dcasa_sensible': bool(adjunto.get('sensible') or sensible_de_oficio),
+                'dcasa_clase': adjunto['clase'] if adjunto.get('clase') in ('comprobante', 'identidad') else False,
             }
             if mime:
                 valores['mimetype'] = mime
@@ -1016,11 +1017,23 @@ class DcasaMensaje(models.Model):
         # Los mensajes se buscan SIN sudo: solo se marca lo que esa persona puede ver.
         mensajes = self.search([('adjunto_ids', 'in', adjunto_ids)])
         adjuntos = mensajes.sudo().adjunto_ids.filtered(lambda a: a.id in adjunto_ids and a.res_model == self._name)
-        adjuntos.write({'dcasa_sensible': bool(valor)})
+        # Marcarlo es decir «es un comprobante» (el botón dice eso); desmarcarlo, que no es ninguna de las dos cosas.
+        adjuntos.write({'dcasa_sensible': bool(valor), 'dcasa_clase': 'comprobante' if valor else False})
         for mensaje in mensajes.sudo():
             mensaje.with_context(**{CLAVE_SISTEMA: True}).write(
                 {'tiene_sensible': any(mensaje.adjunto_ids.mapped('dcasa_sensible'))})
         return {'marcados': adjuntos.ids, 'sensible': bool(valor)}
+
+    @api.private
+    def _decir_si_es_comprobante(self, es):
+        """Una persona dice si lo que mandó el cliente es un comprobante de pago. De las dos formas queda sensible: ni
+        la IA ni su texto. PUNTO DE USO de la Zona, Conversaciones y «Mis pedidos», que ya revisaron quién llama."""
+        self.ensure_one()
+        mensaje = self.sudo()
+        if mensaje.autor != 'cliente' or mensaje.tipo != 'mensaje' or not mensaje.adjunto_ids:
+            raise UserError(self.env._('Ese no es un mensaje del cliente con una foto o un archivo.'))
+        mensaje.adjunto_ids.write({'dcasa_sensible': True, 'dcasa_clase': 'comprobante' if es else 'no_comprobante'})
+        mensaje.with_context(**{CLAVE_SISTEMA: True}).write({'tiene_sensible': True})
 
     # ------------------------------------------------------------------
     # Verlo como chat
@@ -1124,7 +1137,8 @@ def adjunto_como_dict(adjunto):
         tipo = adjunto.description
     datos = {
         'id': adjunto.id, 'nombre': adjunto.name, 'mime': mime, 'tipo': tipo,
-        'sensible': bool(adjunto.dcasa_sensible), 'tamano': adjunto.file_size or 0,
+        'sensible': bool(adjunto.dcasa_sensible), 'clase': adjunto.dcasa_clase or None,
+        'tamano': adjunto.file_size or 0,
         'url': f'/web/content/{adjunto.id}?download=true', 'miniatura': None, 'reproducir': None,
     }
     if mime.startswith('image/'):

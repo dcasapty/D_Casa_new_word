@@ -3092,3 +3092,76 @@ comprime** en producción (`br`): lo único sin comprimir son las 4 fuentes TTF 
   tolerancia), `pointerenter` (sin burbuja) en la columna destino y `pointerup` en `window`.
 - **La foto del tablero y el cambio de día**: una foto guardada que depende de «hoy» necesita rehacerse al abrirla si quedó de otro día
   (`_foto_de_otro_dia`), no solo esperar al cron.
+
+## Lo que enseñó la semana de la Zona (2026-12-15 a 2026-12-21)
+
+- **Un tope «seguro» se vuelve una pared invisible.** `MAX_CASOS_EN_LA_COLA = 3000` con `_order = 'id desc'` escondía
+  los casos más viejos en cuanto hubo más de 3000 abiertos (la asignación en bloque de acumulados lo cruzó sin avisar).
+  Regla: un listado que el negocio usa para trabajar no corta en silencio; si hace falta un límite, avisa en el log y
+  rota o filtra en SQL. Buscar con `grep -n "limit=" ` cada vez que un volumen crece de golpe.
+- **`app_version` es el sha PROBADO, no el del squash.** La imagen del registro se etiqueta con el commit que pasó la CI.
+- **`[skip ci]` va también en el título del squash**, no solo en el del PR; si no, `main` corre dos CI repetidas.
+- **Una herramienta MCP nueva no aparece hasta reconectar el conector**, y las marcadas solo para personas (sin
+  `agentes=True`) no las ve un agente aunque tenga Gerencia: es a propósito para lo que cambia dinero.
+- **El límite de uso de 5 horas corta a todos los agentes a la vez.** Antes de una espera larga, dejar un `send_later` o
+  actualizar el aviso programado con los pasos exactos para retomar.
+- **Ramas y pruebas:** al filtrar pruebas por `TEST_TAGS`, usar el NOMBRE de la clase (`/modulo:Clase`); el nombre del
+  archivo no filtra y corre 0 pruebas sin avisar. Mirar siempre «N tests» en el resultado.
+- **Mantener la rama de trabajo quieta mientras se despliega lo probado:** si se empuja antes del squash con
+  `-f sha=…`, GitHub rechaza la unión y hay que repetir 2 h de CI.
+- **`min()` y `max()` de CSS con unidades mezcladas (`min(420px, 92%)`) tumban TODO el CSS del panel:** libsass los calcula él
+  mismo y falla con «Incompatible units». La pantalla sale sin estilos y las pruebas dicen otra cosa («scroll de lado»). Usar
+  `width: fit-content` con `max-width`, y buscar «Incompatible» en el registro antes de culpar a la pantalla.
+- **Envío y retiro se prueban con y sin `dcasa_barras`:** «Es retiro en la tienda» vive ahí. Con ese módulo una prueba puede
+  pasar y sin él fallar, y al revés (2026-12-22, dos casos). Para saber si una venta se retira, `dcasa.enlace.pago._entrega(orden)`.
+- **Una franja nueva arriba del chat le quita alto:** correr `TestLaFichaEnElCelular` y `TestElChatOcupaLaPantalla` antes de darla
+  por buena. Y la suite entera de la Zona y Conversaciones pasa de 2 horas con varios agentes a la vez: partirla en dos corridas.
+- **Medir la Zona justo después de abrir o cerrar el panel da una medida de en medio:** la lista se recoge o se abre en el
+  repintado siguiente (`ladoAbierto` llega por un `useEffect`). En la prueba se espera la medida, no un tiempo. Lo mismo en el
+  celular: entre mover el scroll y medir la caja no puede haber una pausa, porque la ficha llega y la caja crece; y una foto que no ha bajado
+  medía 2 px (ahora su botón mide 44 px desde el principio) (2026-12-22).
+- **`TestMenusSinOdoo` falla sin `dcasa_equipo`:** ese módulo pone el ícono propio de «Empleados». Si falla en una base local,
+  mirar primero qué módulos faltan (2026-12-22).
+- **En Conversaciones un botón propio sale con el texto oscuro** (`.o_dcj button:not(.btn) { color: inherit }`): su color necesita
+  más peso que esa regla (2026-12-22).
+- **En la página del pedido del portal el usuario del registro es OdooBot, no el visitante:** `_document_check_access` abre la
+  venta con el superusuario, así que `orden.env.user._is_public()` da falso para todos. Quien mira es `request.env.user`
+  (2026-12-22).
+- **La vista previa de WhatsApp abre los enlaces:** un `GET` que marque «lo abrió», redirija al pago o lleve datos del cliente
+  se dispara solo al mandarlo. En `/mi-compra/` el `GET` no toca nada y los datos los pide la página (2026-12-22).
+- **«0 failed, 0 error(s)» no quiere decir verde:** `scripts/test.sh` también falla si alguna línea del registro sale como `ERROR`
+  o `CRITICAL`, aunque la prueba pase. En la CI 51148012062 pasaron las 12,778 y la tumbó un `_logger.exception` atrapado. Era un
+  error de verdad: `es_persona()` y `es_agente()` reventaban con un usuario vacío, y una venta de la Zona sin vendedora se pagaba
+  sin que nadie recibiera la entrega. Al leer un registro, buscar siempre ` ERROR ` además de `FAIL:` (2026-12-22).
+- **Los títulos de la Guía compiten entre sí:** «pague» en un título nuevo sacó de las tres primeras a «Marcar como pagado lo que
+  debes de la IA». Tras agregar una entrada, correr `/dcasa_guia` con todos los módulos instalados (2026-12-22).
+- **`/dcasa/juan/v1/config` da 404 desde fuera y está bien:** esa ruta solo la alcanza el Worker de Juan. Para saber si Juan lee los
+  ajustes tras subir Odoo, mirar `https://dcasa-juan.dcasapty.workers.dev/salud`: `tienda.ajustes` debe decir `odoo` (2026-12-22).
+- **Abrir el PR de la subida lanza un CI de `pull_request`** aunque el título lleve `[skip ci]`: cancelarlo después del squash
+  (51197300550, 2026-12-22).
+
+## Lo que enseñó «arrastrar pagos» (2026-12-23, rama `claude/pagos-arrastrar-columnas`)
+
+- **Arrastrar dinero no es arrastrar una entrega.** El tablero de choferes nunca toca pagos y tiene su `deshacer.py`; un
+  comprobante validado ya registró un pago y pudo confirmar la venta y publicar la factura. Sin una reversa escrita y
+  aprobada, la columna «Validados» no suelta tarjetas.
+- **Soltar = tocar el botón.** La vista de columnas no tiene métodos propios que escriban: al soltar abre la misma
+  confirmación y llama a `inicio_si_entro` / `inicio_no_entro`. Así los permisos y las pruebas de siempre la cubren.
+- **Arrastre nativo del navegador** (`draggable`, `dragstart`, `dragover`, `drop`) en un componente OWL: no funciona con
+  el dedo, y eso es lo que se quería (en el celular quedan los botones). La imagen de adentro lleva
+  `draggable="false"` para que se tome la tarjeta y no la foto. En las pruebas se mandan `DragEvent` con un
+  `DataTransfer` de verdad.
+- **Un worktree no trae `vendor/odoo`**: `scripts/test.sh` acepta `ODOO_DIR=/ruta/al/checkout/vendor/odoo`. Y si el
+  puerto está ocupado por otra sesión, se cambia `HTTP_PORT`; no se mata el proceso de otro.
+## Choferes: lo aprendido en el rediseño del 23 dic 2026
+
+- **Las pruebas de centinelas buscan cadenas en TODA la página, estilos incluidos.** `50.0`, `$`, `waze`, `tel:`, `chat`,
+  `saldo`, `cercania`, `metros` no pueden aparecer ni en un comentario de CSS ni en el id de un icono de `/choferes`.
+- **Un botón escondido con `display: none` mide 0 px** y tumba la prueba de «botones de 44 px»: la franja de «Tomar los
+  marcados» se esconde con `visibility`. Y un `<form>` pegado al borde tumba la de «16 px de margen»: va dentro de `.caja`.
+- **Con Chrome abierto en una prueba no se lee la base desde el hilo de la prueba** (comparten cursor: «no results to
+  fetch»). Leer antes lo que se va a comparar.
+- **El tope de 120 peticiones por minuto por IP** también frena las capturas con Playwright: una pasada por minuto.
+- **El worktree no trae `vendor/odoo`**: usar `ODOO_DIR=/home/user/D_Casa_new_word/vendor/odoo` con `scripts/test.sh`.
+- **Una base sin plan de cuentas no factura**: para capturas con datos de ejemplo, cargar el plan (`try_loading`) antes de sembrar.
+

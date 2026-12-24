@@ -79,7 +79,7 @@ class TestLaFichaEnLaComputadora(FichaNavegadorCase):
             document.querySelector('.o_za_ficha_datos').click();
             const vista = await esperar(() => document.querySelector('.o_za_lado_ficha .o_za_vista[data-vista=cotizaciones]'), 'las cotizaciones de la ficha');
             if (!texto(vista).includes('__ORDEN__') || !texto(vista).toUpperCase().includes('CAMA DE PRUEBA DE LA PANTALLA') || !/[$][0-9.,]+ \\+ ITBMS/.test(texto(vista))) { throw new Error('Cotizaciones: ' + texto(vista)); }
-            if (!document.querySelector('.o_za_lado_ficha .o_za_vista[data-vista=datos] .o_za_datos') || !document.querySelector('.o_za_lado_ficha [data-vista=historial]')) { throw new Error('Faltan los datos o el historial'); }
+            if (!document.querySelector('.o_za_lado_ficha [data-vista=historial] [data-vista=datos] .o_za_datos') || !document.querySelector('.o_za_lado_ficha [data-vista=historial]')) { throw new Error('Faltan los datos o el historial'); }
             document.querySelector('.o_za_ficha_cerrar').click();
             await esperar(() => !document.querySelector('.o_za_lado_ficha'), 'que se cierre');
             // La caja: una fila de chips y el botón que dice por dónde sale.

@@ -16,7 +16,7 @@ dedican a CERRAR las ventas que se quedaron sin seguimiento. Este módulo es el 
 salida);
 * la API de servidor para la pantalla y las herramientas del MCP (``za_*``).
 """,
-    'version': '19.0.1.0.7',
+    'version': '19.0.1.0.9',
     'category': 'Sales/CRM',
     'author': "D'CASA Panamá",
     'website': 'https://dcasapty.com',
@@ -62,11 +62,24 @@ salida);
         'views/ajustes_fuera_de_cola_views.xml',
         # Varias cuentas, UNA persona (2026-12-20): «Cuentas de cada persona» y «Es una cuenta de…».
         'views/ajustes_cuentas_views.xml',
+        # Validar pagos por el WhatsApp interno y en el Inicio (2026-12-22): apagados de fábrica.
+        'data/ir_cron_pagos.xml',
+        'views/pagos_views.xml',
+        # El cliente completa sus datos y paga con un solo enlace (2026-12-22): apagado de fábrica.
+        'views/compra_views.xml',
+        'views/compra_pagina.xml',
+        # El enlace de pago vence (horas en Ajustes, 8 de fábrica) y no cobra lo agotado (2026-12-22).
+        'views/enlace_vigencia_views.xml',
     ],
     'assets': {
+        # La cuenta regresiva del enlace de pago en la página del pedido (views/enlace_vigencia_views.xml).
+        'web.assets_frontend': [
+            'dcasa_zona_ataque/static/src/portal/enlace_reloj.js',
+        ],
         'web.assets_backend': [
             # La marca de la Zona en variables --za-* (antes que las pantallas: la de trabajo y la de Gerencia la leen).
             'dcasa_zona_ataque/static/src/comun/za_marca.scss',
+            'dcasa_zona_ataque/static/src/comun/copiar_datos.scss',
             # La bandeja de comprobantes de Caja (static/src/comprobantes): su noche sale de las variables --za-*.
             'dcasa_zona_ataque/static/src/comprobantes/scss/*.scss',
             # La pantalla de resultados de Gerencia (static/src/resultados).
@@ -77,6 +90,14 @@ salida);
             'dcasa_zona_ataque/static/src/pantalla/scss/*.scss',
             'dcasa_zona_ataque/static/src/pantalla/js/*.js',
             'dcasa_zona_ataque/static/src/pantalla/xml/*.xml',
+            # «¿Cómo se entrega?» y la tarjeta de la ubicación (2026-12-22): lo mismo en la Zona y en Conversaciones.
+            'dcasa_zona_ataque/static/src/envio/*.scss',
+            'dcasa_zona_ataque/static/src/envio/*.js',
+            'dcasa_zona_ataque/static/src/envio/*.xml',
+            # «🔗 Enlace de pago» de las vendedoras en Conversaciones (2026-12-21): la misma ventana de la Zona.
+            'dcasa_zona_ataque/static/src/conversaciones/*.scss',
+            'dcasa_zona_ataque/static/src/conversaciones/*.js',
+            'dcasa_zona_ataque/static/src/conversaciones/*.xml',
         ],
         # La noche de la pantalla de resultados (los grises de Odoo): solo en el paquete oscuro y DESPUÉS de la hoja
         # clara, para pisar sus variables. Va en su propia carpeta para que el comodín de la hoja clara no la alcance.
@@ -85,6 +106,7 @@ salida);
             'dcasa_zona_ataque/static/src/comun/za_marca.dark.scss',
             'dcasa_zona_ataque/static/src/resultados/oscuro/*.dark.scss',
             'dcasa_zona_ataque/static/src/pantalla/oscuro/tema_conversaciones.dark.scss',
+            'dcasa_zona_ataque/static/src/envio/oscuro/entrega.dark.scss',
         ],
     },
     'installable': True,

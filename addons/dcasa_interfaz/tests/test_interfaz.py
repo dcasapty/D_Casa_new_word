@@ -279,7 +279,10 @@ class TestOrdenarProductosEnElNavegador(HttpCase):
                 .map((td) => td.textContent.trim());
             const orden = (clave) => document.querySelector(`.o_dcasa_orden[data-orden="${clave}"]`);
             const pulsar = async (clave) => {
-                (await esperar(() => orden(clave), 'el botón ' + clave)).click();
+                const activo = () => orden(clave).classList.contains('o_activo');
+                const antes = await esperar(() => orden(clave), 'el botón ' + clave) && activo();
+                orden(clave).click();
+                await esperar(() => activo() !== antes, 'el cambio de ' + clave);     // cada clic lo prende o lo apaga
                 await pausa();
             };
             const igual = (visto, esperado, que) => {

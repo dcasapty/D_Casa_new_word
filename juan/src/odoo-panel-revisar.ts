@@ -21,6 +21,8 @@
 //       sale como lo escribió (con la forma arreglada) y lo dudoso vuelve en `a_revisar` y en `avisos` para que lo confirme. Solo se quita lo
 //       que pone en riesgo el dinero o los datos del cliente (`QUITAR_SIEMPRE`: una cuenta o un teléfono de pago que no es de D'CASA, pedir
 //       la clave o la tarjeta, un enlace ajeno, repetir un dato que el cliente dio en confianza). Un agente de IA nunca usa este modo.
+//       Los enlaces de Google Maps y Waze que pone la persona SÍ pasan (2026-12-22, `dcasa/enlaces-mapa.ts`): solo en este modo, por host
+//       exacto y con ruta de mapa (`google.com/url?…` no), y si lo que se lee dentro del enlace no trae una cuenta ni otro enlace.
 //   Los enlaces solo pueden ser del sitio (`URL_SITIO`), de sus subdominios o de los dominios que Odoo agregue en `dominios_permitidos`; los nombres
 //   de `competidores` (Ajustes de Juan) y hablar mal de otros se quitan. Un texto con algo sin completar («[CONFIRMAR…]», «[PENDIENTE…]»,
 //   «{{…}}», «<<…>>») se rechaza entero: sale `texto: ""` con lo que traía.
@@ -36,6 +38,7 @@ import type { Config } from "./config";
 import type { Env } from "./env";
 import { HERRAMIENTAS_DEL_CONTRATO, NOMBRES_DE_HERRAMIENTAS_LOCALES, promptParaFugas } from "./dcasa/prompt";
 import { promptParaFugasZona } from "./dcasa/prompt-zona";
+import { apartarMapas } from "./dcasa/enlaces-mapa";
 import { datosNormalizados, hostsPermitidos } from "./dcasa/estricto";
 import { analizar, asegurarItbms, detectarFuga, extraerMontos, limpiarForma, parseMonto, quitarGraves, separarGraves, sinTrucosDeTexto, type ContextoRevision, type TipoProblema } from "./dcasa/salvaguardas";
 import { oraciones } from "./dcasa/texto";
@@ -277,6 +280,16 @@ function revisarAvisando(crudo: string, ctx: ContextoRevision): { texto: string;
 
 /** La revisión completa de un texto escrito por una persona o un agente. Pura: sin IA, sin red, sin registro. */
 export function revisarTextoEscrito(p: PeticionRevisar, cfg: Config, urlSitio?: string): ResultadoRevisar {
+  if (p.modo !== "avisar" || p.autor !== "persona") return revisarSinMapas(p, cfg, urlSitio);
+  // Lo que escribió a mano una persona: sus enlaces de Google Maps y Waze se apartan, lo demás se revisa como siempre y se vuelven a poner.
+  const ctx = contextoDeRevision(p, cfg, urlSitio);
+  const limpio = (legible: string) => !analizar(legible, ctx).graves.some((g) => QUITAR_SIEMPRE.has(g.tipo));
+  const mapas = apartarMapas(p.texto, limpio);
+  const r = revisarSinMapas({ ...p, texto: mapas.texto }, cfg, urlSitio);
+  return { ...r, texto: mapas.restaurar(r.texto), quitado: r.quitado.map(mapas.restaurar), ...(r.aRevisar ? { aRevisar: r.aRevisar.map(mapas.restaurar) } : {}) };
+}
+
+function revisarSinMapas(p: PeticionRevisar, cfg: Config, urlSitio?: string): ResultadoRevisar {
   // Algo sin completar: se rechaza todo el texto (no se «limpia»: quien escribe lo completa y lo manda otra vez).
   if (SIN_COMPLETAR.test(p.texto)) {
     const con = oraciones(p.texto).filter((o) => SIN_COMPLETAR.test(o));

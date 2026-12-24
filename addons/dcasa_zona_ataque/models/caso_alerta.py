@@ -36,6 +36,8 @@ PARAMETRO_DESDE = 'dcasa_zona_ataque.alerta_sin_atender_desde'
 VENTANA_HORAS = 48
 MAX_AVISOS_POR_CORRIDA = 15
 MAX_NOMBRES_EN_TELEGRAM = 8
+# De a cuántos casos se calcula «desde cuándo espera» (2026-12-21: es el tamaño de cada tanda, no un tope; antes solo
+# se miraban los 3,000 más nuevos y los casos viejos nunca avisaban).
 MAX_CASOS_A_REVISAR = 3000
 # Lo que sale de la pantalla o del MCP cuenta como «la persona hizo algo»; la entrada y la asignación son el punto de
 # partida, no una acción.
@@ -131,15 +133,19 @@ class ZaCasoAlerta(models.Model):
         ahora = ahora or fields.Datetime.now()
         desde = max(self._za_alerta_desde(ahora), ahora - timedelta(hours=VENTANA_HORAS))
         menor = min(h for h in (general, caliente) if h)
+        # TODOS los candidatos (el filtro va en la base), de a ``MAX_CASOS_A_REVISAR`` para calcular desde cuándo
+        # espera cada uno.
         candidatos = self.sudo().search([
             ('abierto', '=', True), ('persona_id', '!=', False), ('alerta_sin_atender_en', '=', False),
-            ('pasado_en', '<=', ahora - timedelta(hours=menor))], limit=MAX_CASOS_A_REVISAR)
+            ('pasado_en', '<=', ahora - timedelta(hours=menor))], order='id')
 
         def horas_del(caso):
             """Un caso caliente avisa con sus horas (si están puestas); los demás, con las generales (0 = no)."""
             return caliente if caliente and caso.temperatura == CRM.CALIENTE else general
 
-        referencias = candidatos._za_desde_cuando_sin_atender()
+        referencias = {}
+        for inicio in range(0, len(candidatos), MAX_CASOS_A_REVISAR):
+            referencias.update(candidatos[inicio:inicio + MAX_CASOS_A_REVISAR]._za_desde_cuando_sin_atender())
         # Cumplió sus horas, y las cumplió después de que se encendió la alerta (y no hace más de la ventana).
         listos = sorted((caso for caso in candidatos if horas_del(caso)
                          and referencias[caso.id] <= ahora - timedelta(hours=horas_del(caso))

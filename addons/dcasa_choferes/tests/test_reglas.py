@@ -78,6 +78,10 @@ class TestReglasDeLosChoferes(BaseCase):
         for prohibida in ('precio', 'total', 'monto', 'saldo', 'factura', 'venta', 'pedido', 'order_id', 'vendedora',
                           'chat', 'correo', 'email', 'cedula', 'amount_total', 'cliente_id', 'partner_id'):
             self.assertNotIn(prohibida, permitidas)
+        # El único dinero que puede salir es ``pago`` (el dueño, 23 dic 2026): el envío de ese viaje, con forma fija.
+        self.assertEqual({clave for clave in permitidas if 'pag' in clave or 'cobr' in clave}, {'pago'})
+        self.assertEqual(reglas.CLAVES_DE_PAGO, ('estado', 'monto', 'frase'))
+        self.assertIsNone(reglas.pago_limpio({'monto': 'B/. 9.00', 'total': 'B/. 99.00'}))
         # La vista previa (antes de tomar) no lleva nada del cliente.
         for privada in ('cliente', 'direccion', 'telefono', 'telefono_tel', 'avisar_llegue', 'referencia', 'recibe',
                         'waze', 'google', 'respaldo', 'foto_casa'):

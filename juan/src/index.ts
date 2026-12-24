@@ -35,6 +35,7 @@ function depsDeRutas(env: Env, ctx: ExecutionContext): DepsRutas {
     esperarDespues: (trabajo) => ctx.waitUntil(trabajo),
     // Palomitas y reacciones (2026-11-07): directo a Odoo, sin pasar por el Durable Object (rutas.ts → `despacharEventos`).
     eventos: (lista) => odooDe(env).eventos(lista),
+    interno: (cuerpo) => odooDe(env).interno(cuerpo),
     dormir: (ms) => new Promise((r) => setTimeout(r, ms)),
   };
 }

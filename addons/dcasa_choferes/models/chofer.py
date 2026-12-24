@@ -11,12 +11,18 @@ le dicta uno temporal («Dar un PIN nuevo») y el chofer elige el suyo al entrar
 minutos; diez, un día (los mismos escalones de los socios). Suspenderlo corta su sesión en la siguiente petición.
 """
 import hashlib
+import logging
 import secrets
 
 from odoo import api, fields, models
 from odoo.addons.dcasa_socios.models import reglas as R
 from odoo.addons.dcasa_socios.models.res_partner import PIN_CRYPT
-from odoo.exceptions import AccessError, ValidationError
+from odoo.exceptions import AccessError, ConcurrencyError, ValidationError
+from odoo.service.model import PG_CONCURRENCY_EXCEPTIONS_TO_RETRY
+
+from ..motor import reglas
+
+_logger = logging.getLogger(__name__)
 
 ESTADOS_CHOFER = [('activo', 'Activo'), ('suspendido', 'Suspendido')]
 # Lo que solo escribe el sistema (el login y los botones de Gerencia, con sudo): ni a mano ni por RPC.
@@ -54,6 +60,10 @@ class DcasaChofer(models.Model):
     tiene_pin = fields.Boolean('Ya tiene PIN', compute='_compute_tiene_pin')
     entrega_ids = fields.One2many('dcasa.chofer.entrega', 'chofer_id', string='Entregas')
     tomadas = fields.Integer('Pedidos que lleva ahora', compute='_compute_tomadas')
+    # Cómo prefiere ver «Disponibles» en su celular (lo escoge él en su pantalla; vacío = lo de entrada: en lista y
+    # con el orden que puso Gerencia). No es un permiso ni cambia QUÉ ve: solo cómo se acomoda.
+    vista_lista = fields.Char('Vista que prefiere', readonly=True, copy=False)
+    orden_propio = fields.Char('Orden que prefiere', readonly=True, copy=False)
 
     _celular_unico = models.Constraint('UNIQUE(celular)', 'Ese celular ya es de otro chofer: un celular, un chofer.')
 
@@ -101,6 +111,20 @@ class DcasaChofer(models.Model):
             raise AccessError(self.env._('El PIN, el candado y el estado de un chofer no se escriben a mano: '
                                          'usa los botones de su ficha.'))
         return super().write(vals)
+
+    def _preferencias(self, vista=None, orden=None):
+        """``(vista, orden)`` con que este chofer ve «Disponibles». Si llega una elección nueva que sirve (la tocó en
+        su pantalla), se guarda en su ficha para la próxima vez y en sus otros celulares; lo que no sirve se ignora."""
+        self.ensure_one()
+        chofer = self.sudo()
+        cambios = {}
+        if vista in dict(reglas.VISTAS_DEL_CHOFER) and vista != reglas.vista_del_chofer(chofer.vista_lista):
+            cambios['vista_lista'] = vista
+        if orden in dict(reglas.ORDENES_DEL_CHOFER) and orden != reglas.eleccion_de_orden(chofer.orden_propio):
+            cambios['orden_propio'] = orden
+        if cambios:
+            chofer.with_context(tracking_disable=True).write(cambios)
+        return reglas.vista_del_chofer(chofer.vista_lista), reglas.eleccion_de_orden(chofer.orden_propio)
 
     # ------------------------------------------------------------------------
     # Entrar
@@ -234,6 +258,21 @@ class DcasaChofer(models.Model):
         for entrega in tomadas:
             entrega._soltar(motivo, origen='sistema')
         return tomadas
+
+    def _pago_de_la_semana(self):
+        """Lo que el chofer lee arriba de su Historial: cuánto tiene por cobrar y cuánto ya se le pagó esta semana.
+        Aquí, nada: lo llena ``dcasa_choferes_cuentas`` (y solo si Gerencia encendió que el chofer lo vea)."""
+        return {}
+
+    def _pago_de_la_semana_seguro(self):
+        """Lo mismo, para la página: un error al calcularlo no tumba el Historial (queda en el registro)."""
+        try:
+            return self._pago_de_la_semana()
+        except (ConcurrencyError, *PG_CONCURRENCY_EXCEPTIONS_TO_RETRY):
+            raise
+        except Exception:  # noqa: BLE001 - el total es un dato de más: el historial se muestra igual
+            _logger.exception('Choferes: no se pudo calcular el pago de la semana de la ficha %s.', self.id)
+            return {}
 
     def action_ver_entregas(self):
         self.ensure_one()

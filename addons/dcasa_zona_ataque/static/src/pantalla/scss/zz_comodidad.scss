@@ -83,6 +83,7 @@
     .o_za_detalle .o_za_ficha_cabeza .o_za_turno_chip.o_mio { color: var(--za-bien); font-weight: 600; }
     .o_za_detalle .o_za_ficha_cabeza .o_za_turno_chip.o_ajeno { color: var(--za-falta); font-weight: 600; }
 
+    .o_za_turno_corto { display: none; }
     .o_za_detalle .o_za_ficha_acciones { flex-wrap: nowrap; gap: 6px; }
     .o_za_corte { display: none; }
     .o_za_detalle .o_za_btn.o_za_accion_grande { min-height: 36px; padding: 4px 14px; font-size: 0.88rem; }
@@ -174,9 +175,9 @@
     }
     .o_za_msg:hover .o_za_citar { opacity: 1; }
     @media (hover: none) { .o_za_msg .o_za_citar { opacity: 0.75; } }
-    // «Mandar comprobante a Caja»: un enlace corto dentro de la burbuja.
-    .o_za_msg_comprobante { margin-top: 2px; }
-    .o_za_msg .o_za_btn.o_za_mandar_comprobante {
+    // «Mandar a Caja»: el botón, si la foto es un comprobante; en cualquier otra foto del cliente, un enlace corto.
+    .o_za_msg_comprobante { flex-flow: row wrap; align-items: center; gap: 4px 12px; margin-top: 4px; }
+    .o_za_msg .o_za_btn.o_za_mandar_comprobante:not(.o_za_primario) {
         min-height: 28px;
         border: 0;
         padding: 0;
@@ -190,11 +191,10 @@
     // --- 4. La caja: las herramientas en una fila y UNA línea para escribir --------------------------------------------
     .o_za_caja.o_za_caja_compacta { position: relative; padding: 6px 12px 8px; }
     .o_za_caja .o_za_ch_chips {
-        flex-wrap: nowrap;
+        flex-wrap: wrap;
         gap: 4px;
         margin-bottom: 6px;
-        overflow: hidden;
-        .o_za_ch_boton { flex: 0 1 auto; min-width: 0; min-height: 30px; padding: 2px 10px; font-size: 0.82rem; white-space: nowrap; }
+        .o_za_ch_boton { flex: 0 0 auto; min-height: 30px; padding: 2px 10px; font-size: 0.82rem; white-space: nowrap; }
         .o_za_ch_boton[disabled] { opacity: 0.5; cursor: not-allowed; }
     }
     .o_za_caja .o_za_caja_rejilla {
@@ -252,8 +252,8 @@
         border-left: 0;
     }
     .o_za_separador_lado { flex: 0 0 1px; align-self: stretch; }
-    // La ficha del cliente: secciones una debajo de otra, cada dato una vez.
-    .o_za_lado_ficha { padding-top: 0; }
+    // La ficha del cliente: tarjetas una debajo de otra sobre el fondo gris, como la de Conversaciones; cada dato, una vez.
+    .o_za_detalle > .o_za_lado_ficha { padding-top: 0; background: var(--za-fondo); }
     .o_za_ficha_panel_cabeza {
         position: sticky;
         top: 0;
@@ -273,14 +273,25 @@
     .o_za_lado_ficha .o_za_ficha_seccion {
         max-height: none;
         overflow: visible;
-        margin: 0;
-        padding: 12px 0;
-        border-bottom: 1px solid var(--za-linea);
-        background: transparent;
+        margin: 10px 0 0;
+        border: 1px solid var(--za-linea);
+        border-radius: var(--za-radio);
+        padding: 14px;
+        background: var(--za-superficie);
         animation: none;
-        > h3, > summary h3 { margin: 0 0 6px; font-size: 0.78rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--za-tinta-2); }
-        &:last-child { border-bottom: 0; }
+        > h3 { margin: 0 0 8px; font-size: 0.78rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--za-tinta-2); label { margin: 0; font: inherit; color: inherit; } }
+        &:last-child { margin-bottom: 14px; }
     }
+    .o_za_abrir_contacto { width: 100%; justify-content: center; }
+    // Dentro de su tarjeta la cotización y «en qué quedó» van sin otra caja: solo una línea entre una cotización y otra.
+    .o_za_lado_ficha .o_za_cotizaciones { gap: 0; margin: 0; }
+    .o_za_lado_ficha .o_za_cotizacion { border: 0; border-radius: 0; padding: 0; background: transparent; & + .o_za_cotizacion { margin-top: 12px; border-top: 1px solid var(--za-linea); padding-top: 12px; } }
+    .o_za_lado_ficha .o_dcd_desenlace.o_za_desenlace { margin-top: 8px; border: 0; padding: 0; }
+    .o_za_lado_ficha .o_za_eventos .o_za_cuando { margin-left: 4px; }
+    .o_za_atiende_elegir { min-height: 40px; border-color: var(--za-linea-fuerte); font-size: 0.9rem; font-weight: 600; color: var(--za-tinta); }
+    .o_za_ficha_etiqueta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; }
+    .o_za_cambiar_etiqueta.o_za_enlace { min-height: 32px; border: 0; padding: 0 2px; background: transparent; color: var(--za-azul); font-size: 0.86rem; font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
+    .o_za_lado_ficha .o_za_etapa_venta { max-width: none; margin-top: 8px; padding: 8px 0 0; .o_za_menu_rotulo { display: none; } }
     .o_za_ficha_quien {
         display: flex;
         align-items: center;
@@ -292,9 +303,11 @@
     .o_za_ficha_celular { display: flex; align-items: center; gap: 6px; margin: 0; color: var(--za-tinta-2); font-size: 0.88rem; .o_za_icono_boton { width: 30px; height: 30px; min-height: 30px; } }
     .o_za_lado_ficha .o_za_datos { grid-template-columns: minmax(0, 8.5rem) minmax(0, 1fr); gap: 4px 10px; dd { margin: 0; overflow-wrap: anywhere; } dt { font-weight: 500; color: var(--za-tinta-2); } }
     .o_za_ficha_historial {
-        > summary { display: flex; align-items: center; justify-content: space-between; min-height: 32px; cursor: pointer; list-style: none; &::-webkit-details-marker { display: none; } h3 { margin: 0; } }
-        &[open] > summary .fa { transform: rotate(180deg); }
-        section { margin-top: 8px; h3 { font-size: 0.8rem; font-weight: 700; color: var(--za-tinta); } }
+        > summary { display: block; cursor: pointer; list-style: none; &::-webkit-details-marker { display: none; } }
+        .o_za_ficha_historial_titulo { display: flex; align-items: center; justify-content: space-between; min-height: 28px; h3 { margin: 0; font-size: 0.95rem; font-weight: 700; text-transform: none; letter-spacing: 0; color: var(--za-tinta); } .fa { font-size: 1.2rem; color: var(--za-tinta-2); transition: transform var(--za-trans); } }
+        .o_za_ficha_historial_ayuda { display: block; font-size: 0.82rem; color: var(--za-tinta-2); }
+        &[open] > summary { .fa { transform: rotate(90deg); } .o_za_ficha_historial_ayuda { display: none; } }
+        section { margin-top: 10px; h3 { font-size: 0.8rem; font-weight: 700; color: var(--za-tinta); } }
         li { padding: 2px 0; }
     }
     .o_za_lado_ficha .o_za_cotizacion_nueva { width: 100%; justify-content: center; }
@@ -488,34 +501,54 @@
         .o_za_lado_ficha .o_za_datos { grid-template-columns: minmax(0, 8.5rem) minmax(0, 1fr); dd { margin: 0; } }
         .o_za_msg_archivo { min-height: 44px; }
         .o_za_lado_ficha .o_za_hecho_firma { display: block; }
+        .o_za_abrir_contacto, .o_za_atiende_elegir, .o_za_cambiar_etiqueta.o_za_enlace { min-height: 44px; }
         .o_za_ficha_celular .o_za_icono_boton { width: 44px; height: 44px; min-height: 44px; }
     }
 }
 
 // La columna del chat se mide a sí misma (``ZaDetalle`` le pone ``o_chat_a``/``o_chat_b``/``o_chat_c`` según su ancho): cuando
-// queda angosta (una laptop con zoom, o con la ficha abierta) los botones de la cabecera pasan a su ícono y las herramientas a
-// su dibujo; el nombre completo sigue en el globo de ayuda. (No se usa `@container`: la contención vuelve a la columna el
-// marco de lo que va `position: fixed` dentro de ella.)
+// queda angosta (una laptop con zoom, o con la ficha abierta) se compacta sin cortar ninguna palabra: o cabe entera, o queda
+// su ícono con el nombre en el globo de ayuda. (No se usa `@container`: la contención vuelve a la columna el marco de lo que
+// va `position: fixed` dentro de ella.)
 .o_za.o_ancha .o_za_detalle.o_chat_a {
-    .o_za_titulo_linea .o_za_etapa { display: none; }
-    .o_za_etiqueta_boton { max-width: 9rem; }
-    .o_za_caja .o_za_ch_pdf { display: none; }
+    .o_za_titulo_linea .o_za_etapa, .o_za_titulo_linea .o_za_temp_texto { display: none; }
+    // Por dónde sale: el ícono (la frase, en el globo); así cabe entero «Lo tienes tú hasta las…».
+    .o_za_ficha_cabeza .o_za_canal > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+    .o_za_caja .o_za_ch_pdf, .o_za_caja .o_za_ch_largo { display: none; }
 }
 .o_za.o_ancha .o_za_detalle.o_chat_b {
-    .o_za_titulo_linea .o_za_temp_texto { display: none; }
-    .o_za_accion_grande .o_za_accion_texto { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-    .o_za_btn.o_za_accion_grande { padding: 4px 10px; }
+    .o_za_etiqueta_boton .o_za_etiqueta_nombre { display: none; }
     .o_za_caja .o_za_ch_chips .o_za_ch_boton { padding: 2px 8px; }
 }
 .o_za.o_ancha .o_za_detalle.o_chat_c {
-    .o_za_etiqueta_boton .o_za_etiqueta_nombre { display: none; }
+    .o_za_accion_grande .o_za_accion_texto { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+    .o_za_btn.o_za_accion_grande { padding: 4px 10px; }
+    .o_za_turno_largo { display: none; }
+    .o_za_turno_corto { display: inline; }
     .o_za_caja .o_za_ch_chips .o_za_ch_boton > span:not(.o_za_ch_emoji):not(.o_za_ch_marca) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
     .o_za_caja .o_za_ch_chips .o_za_ch_boton { position: relative; padding: 2px 10px; }
 }
+// Con la ficha abierta, la etiqueta de venta ya se ve (y se cambia) ahí: en la cabecera no se repite.
+.o_za.o_ancha .o_za_detalle.o_con_ficha .o_za_etiqueta_caja { display: none; }
 
-// El botón flotante de Brian también se ve en una laptop con zoom (desde 768 px): «Enviar» le deja su sitio.
-@media (min-width: 768px) and (max-width: 991.98px) {
-    body:has(.o_brian_lanzador:not(.o_brian_oculto)) .o_za .o_za_caja { padding-right: 84px; }
+// El botón flotante de Brian (computadora) vive abajo a la derecha y nada queda debajo de él. Sin panel a la derecha, «Enviar» le
+// deja su sitio; con un panel abierto, la caja usa todo su ancho y es el panel el que termina antes del botón. En una ventana
+// baja (laptop con zoom) el panel conserva su alto y lo último sube por encima del botón al bajar.
+@media (min-width: 768px) {
+    body:has(.o_brian_lanzador:not(.o_brian_oculto)) .o_za {
+        .o_za_detalle:not(.o_con_lado) .o_za_caja { padding-right: 84px; }
+        .o_za_detalle > .o_za_lado { padding-bottom: 88px; }
+        @media (min-height: 700px) {
+            .o_za_detalle > .o_za_lado { margin-bottom: 80px; border-bottom: 1px solid var(--za-linea); padding-bottom: 14px; }
+        }
+    }
+}
+
+// En el celular tampoco se corta la hora del turno: por dónde sale queda en su ícono y el turno, en corto.
+.o_za.o_estrecha .o_za_detalle .o_za_ficha_cabeza {
+    .o_za_canal > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+    .o_za_turno_largo { display: none; }
+    .o_za_turno_corto { display: inline; }
 }
 
 // La pista de la caja nunca se parte en dos renglones (si no cabe, se corta con «…»).

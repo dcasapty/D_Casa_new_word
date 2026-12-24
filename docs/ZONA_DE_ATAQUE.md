@@ -1,8 +1,8 @@
-# Zona de Ataque (diseño — **espera el «sí» de la dueña; no hay código todavía**)
+# Zona de Ataque (`dcasa_zona_ataque`)
 
-Pedido de la dueña, 2026-12-06. Este documento es el **diseño** (modelos, rol, regla de oro en Sofía, traspasos,
-pantalla y herramientas). Cuando ella diga «sí» se programa por partes, en una rama, con el PR en borrador, y este
-archivo pasa a ser la guía de la función (se quita este encabezado y se agrega lo que se decida).
+**En producción desde el 2026-12-07.** La primera parte es el diseño del 2026-12-06; las secciones con fecha, más abajo, dicen lo
+que se construyó y lo que cambió después. **Si dos partes chocan, manda la de fecha más nueva.** Los enlaces de pago tienen su
+propia portada: [ENLACES_DE_PAGO.md](ENLACES_DE_PAGO.md).
 
 > **Ojo:** el 2026-12-06 la dueña contestó 103 preguntas (abajo). Donde el resto del documento choque con
 > «Lo que decidió la dueña», **manda lo que decidió la dueña**; el cuerpo ya está ajustado a eso y lo que quede
@@ -84,6 +84,8 @@ Dos perfiles: el **agente de la Zona** (solo la cola de la Zona, solo el QR) y e
 24 h, «No contactar», guardia de salida, bloqueos del agente).
 
 **Cómo se mide** (lo más importante para gerencia):
+* **Desde el 2026-12-22 también cuenta, sin mensaje, la venta que la persona de la Zona cotizó o de la que es la
+  vendedora**: ver «Cobra por lo que vende en cualquier lado», al final.
 * **Venta atribuida** = pagada hasta **30 días** después del último mensaje de la Zona, **y la Zona tiene que haberle escrito
   al cliente ANTES del pago** (regla del dueño, 2026-12-12: caer a la zona roja ya no basta; ver «La Zona tiene que
   haberle escrito antes del pago» más abajo); los **abonos cuentan al completar el pago**; las **devoluciones y
@@ -669,6 +671,9 @@ canal (tienda · web · chat) y la doble atribución de tienda (la factura sigue
 y el cierre **ya no son ancla**; sin mensaje de la Zona antes del pago, no hay venta de la Zona (tampoco la que la Zona «cerró»
 sin haberle escrito).
 
+*(Desde el 2026-12-22 hay dos motivos más, sin mensaje: la cotizó o es su vendedora; ver «Cobra por lo que vende en
+cualquier lado».)*
+
 **Qué es «antes del pago».** El mensaje tiene que haber salido antes del final del día de pago (hora de Panamá) y, si el sistema
 registró el cobro ese mismo día, antes de ese momento (un «gracias por tu compra» a las 6:00 p. m. de quien pagó a las 10:00 a. m. no
 provocó la venta). Si Caja anotó el pago con la fecha de otro día solo se sabe el día: cuenta hasta el final de ese día
@@ -690,8 +695,8 @@ no cuentan; los que ya salieron no se «des-mandan».
 
 **Quién cobra.** La **persona de la Zona cuyo mensaje cuenta** (el último mensaje de la Zona que renueva los 30 días, antes del
 pago). Si lo escribió un agente de IA, Juan en modo Zona o una plantilla, la persona del caso (`persona_id`, a quien le tocó por
-turno); si el caso no tiene persona, la última que le escribió; si no hay ninguna, la venta queda atribuida y la comisión «sin
-persona». *Pregunta abierta para el dueño:* **si dos personas de la Zona le escribieron al mismo cliente, ¿quién cobra?** Hoy cobra
+turno); si el caso no tiene persona, la última que le escribió; si no hay ninguna, quien la cotizó o es su vendedora si es de la
+Zona (2026-12-22); si tampoco, la venta queda atribuida y la comisión «sin persona». *Pregunta abierta para el dueño:* **si dos personas de la Zona le escribieron al mismo cliente, ¿quién cobra?** Hoy cobra
 la del último mensaje que cuenta (no se reparte).
 
 **Comparación «Antes y con la Zona» por semanas completas.** Antes se comparaba, por ejemplo, el 2–6 de diciembre (miércoles a
@@ -1462,6 +1467,8 @@ Zona.
 
 ## Enlace de pago (2026-12-19)
 
+Portada del tema (vencimiento, agotados, ajustes y cómo copiarlo): [ENLACES_DE_PAGO.md](ENLACES_DE_PAGO.md).
+
 Pedido del dueño: «que cuando Zona arme la cotización pueda generar un link de pago sin que la persona tenga que iniciar
 sesión». En **Cerrar venta › Mandar al cliente** hay un botón **«Enlace de pago»** debajo de «Cómo pagar».
 
@@ -1557,6 +1564,96 @@ la pantalla diga qué salió de verdad.
 **Límite conocido:** el enlace de una venta YA confirmada lleva `payment_amount=<total de ese momento>` (así lo pide
 Odoo); si después se le cambian las líneas, hay que sacar el enlace otra vez. El de una cotización siempre cobra el total
 del momento en que el cliente lo abre.
+
+### También para las vendedoras, en Conversaciones (2026-12-21)
+
+La dueña abrió el enlace a las vendedoras de tienda, detrás del interruptor **«Enlace de pago para las vendedoras»** de estos
+Ajustes (apagado de fábrica; solo Gerencia y los administradores lo cambian). Las reglas salieron de `dcasa.za.caso` a un
+modelo abstracto, `dcasa.enlace.pago` (en `models/enlace_pago.py`), que usan las dos puertas: la Zona
+(`za_enlace_de_pago`, sin cambios: sus `_za_*` de siempre llaman a las reglas compartidas) y Conversaciones
+(`dcasa.conversacion.enlace_de_pago`, `models/enlace_pago_vendedoras.py`). La ventana es la misma (`ZaEnlaceDePago`, con
+la propiedad `llamar`); en Conversaciones no se marca la venta de la Zona, así que la comisión y la atribución no cambian.
+Detalle en docs/JUAN_ODOO.md («La caja de respuesta»).
+
+### El cliente completa sus datos y paga con un solo enlace (2026-12-22)
+
+El dueño aprobó un sistema híbrido: el equipo puede seguir llenando todo («Completar los datos») o mandar el enlace aunque
+falten datos y que el cliente los ponga. Interruptor **«El cliente puede completar sus datos»** en Ajustes de la Zona
+(`dcasa.za.ajustes.cliente_completa_datos`), **apagado de fábrica**: apagado, todo queda como antes y los enlaces de este
+tipo que ya se mandaron dejan de abrir. Las vendedoras lo usan solo con su interruptor de siempre encendido.
+
+Código: `models/compra_cliente.py` (las reglas y el registro `dcasa.compra.enlace`), `controllers/compra.py` (las rutas),
+`views/compra_pagina.xml` y `static/src/compra/compra.js` (la página), `dcasa_contactos/models/identificacion.py` (cédula,
+pasaporte y RUC). Pruebas: `tests/test_compra_cliente.py`, `tests/test_compra_cliente_navegador.py` y
+`dcasa_contactos/tests/test_identificacion.py`.
+
+**El camino del cliente.** `/mi-compra/<id>/<firma>`, sin iniciar sesión: «Tus datos» → «Tu entrega» (retiro, o el mapa de
+Juan `/u/<secreto>`, que al terminar vuelve aquí) → «Revisa y paga» con las líneas, el envío y el total → la página de pago
+de siempre. Si al abrirlo ya no falta nada, va directo a pagar. El enlace vence a las horas de Ajustes (8 de fábrica; sacarlo otra vez le da las horas completas) y es el mismo cada vez que se
+copia o se manda.
+
+| Dato | Si falta | Si ya estaba |
+|---|---|---|
+| Nombre y apellido | Lo escribe el cliente | Lo ve tapado; «Está mal» avisa al equipo |
+| Cédula, pasaporte o RUC | Lo escribe el cliente | Lo ve tapado (`8-•••-456`); «Está mal» avisa al equipo |
+| Correo | Lo escribe el cliente | Puede dar otro **para ese pedido** (contacto aparte en «Dirección de factura») |
+| Dirección | Marca su casa en el mapa | Otra dirección aparte («Otra casa de…»); la de la ficha no se toca |
+| Celular | Lo arregla el equipo antes de mandar el enlace | Nunca se cambia: es el del chat |
+
+Un nombre que el sistema ya considera incompleto (un emoji, solo el nombre de pila) cuenta como que falta. Lo que el cliente
+puso con ese enlace lo puede corregir él mismo hasta pagar, salvo que el equipo lo cambie después: manda el equipo.
+
+**Los peores casos:**
+
+* **La cédula ya es de otra ficha.** No se unen y no se le dice nada al cliente. La compra sigue; el documento queda en el
+  pedido (`sale.order.dcasa_compra_cedula`, con un aviso arriba de la venta), la **factura sale a nombre de este cliente y sin
+  cédula** (para la DGI, consumidor final) y a quien lo atiende le queda la tarea «Cédula repetida: revisar». Si era la misma
+  persona, se unen en Posibles duplicados antes de facturar con ella. Lo mismo con un correo de otra ficha: vale solo para
+  ese pedido.
+* **Paga otra persona.** La factura sigue a nombre del cliente del pedido.
+* **La dirección cambia el envío.** Va por el mismo camino que «¿Cómo se entrega?» del equipo (`dcasa.envio.reglas._decidir`,
+  con su candado). El total nuevo se ve antes de poder pagar.
+* **El precio del envío lo puso una persona.** El cliente no puede cambiar la dirección solo: avisa y le pide escribir.
+* **Zona sin tarifa.** No puede pagar hasta que una persona ponga el precio o confirme que se cobra sin él.
+* **El equipo cambia la cotización mientras él la mira.** «Pagar» compara lo que vio con lo que hay (líneas, envío, total,
+  dirección): si es distinto, primero enseña el total nuevo. Y si ya tenía abierta la ventana de pago, un pago por un monto
+  que no es el total no se abre (`payment.transaction.create`). Nunca un pago parcial.
+* **Se va a la mitad.** Lo que estaba bien ya quedó guardado; la ventana del equipo dice en qué va y qué falta.
+* **Pago en curso, pagado o confirmado.** No se edita nada, tampoco desde el mapa.
+* **Enlace alterado, vencido, pedido cancelado o que pasó a otro cliente.** «Este enlace ya no sirve», sin decir por qué.
+* **Dos pestañas.** Cada cambio sube una versión y todo pasa por el candado del pedido: la vieja no pisa a la nueva.
+* **Abuso.** 60 peticiones por minuto por IP, cuerpo de 2 KB, `no-store`, sin indexar, CSP con nonce. El HTML no lleva datos
+  del cliente; llegan aparte y tapados. El nombre solo acepta letras y todo se pinta como texto.
+* **Un agente de IA** no saca este enlace: con él podría escribir la cédula de un cliente. Tampoco confirma un envío.
+
+**La página de pago** de esos pedidos (`/my/orders/…`) ya no enseña dirección, correo ni celular a quien no inició sesión.
+Límite conocido: el PDF del pedido que se baja desde ahí sí los lleva, como siempre.
+
+**«Copiar datos» y «Mandar al cliente»** (`models/datos_cliente.py`, `js/copiar_datos.js`): en la ventana del enlace y en la
+ficha del cliente, en la Zona (siempre) y en Conversaciones (con el interruptor de las vendedoras). El texto lo arma el
+servidor en un solo lugar, sin tapar (va al chat del propio cliente) y **sin saludo** (el dueño: la conversación ya va
+andando). Lo que no está dice «falta». «Mandar al cliente» lo deja escrito en la caja; nunca se envía solo. Si el navegador
+no deja copiar, el texto queda a la vista, seleccionado. El único mensaje con saludo sigue siendo el primero que la Zona le
+escribe a alguien por el QR: es otro número y el cliente no sabe quién le escribe.
+
+**Cédula, pasaporte y RUC.** Una sola revisión para el equipo y el cliente. Se acepta con minúsculas, espacios o puntos y se
+guarda con guiones. Sin guiones no se adivina: se piden. Se rechaza solo lo que no puede ser; lo poco común pasa con aviso.
+
+* Cédula: provincia 1 a 13, tomo y asiento (`8-926-1601`); `PE-5-687` nacido en el exterior; `N-19-473` naturalizado;
+  `E-8-74258` extranjero con domicilio. Así las describe el Decreto 53 de 1958, art. 9, en la
+  [ficha de Panamá ante la OCDE](https://www.oecd.org/tax/automatic-exchange/crs-implementation-and-assistance/tax-identification-numbers/Panama-TIN.pdf).
+  `AV` y `PI` después de la provincia (`8AV-12-345`): solo se encontraron en
+  [una fuente que no es oficial](https://docs.trinsic.id/docs/panama-cedula); se aceptan igual.
+* RUC de empresa: `155986022-2-2019`, `26631254-3-2020`, los viejos `4789-321-1515` y `2588017-1-831938`, y el número
+  tributario `3-NT-3-33`. Misma ficha de la OCDE y la
+  [ficha técnica de la factura electrónica de la DGI, abril de 2025](https://dgi.mef.gob.pa/_7FacturaElectronica/ftPAC).
+* Pasaporte: letras y números, de 5 a 20. Va en el mismo campo de la cédula (`vat`), con «Documento: Pasaporte»
+  (`res.partner.dcasa_tipo_id`). Es donde la factura electrónica busca la identificación extranjera (campo B4061 de la DGI);
+  para que salga como receptor extranjero, la ficha necesita además su país. Si no, sale como consumidor final.
+* Lo que ya estaba guardado sigue valiendo. No hizo falta migrar nada: sin «Documento», se deduce de su forma.
+
+**Correo.** Vale cualquier dominio. Si se parece a uno conocido (`gmial.com`) se sugiere el bueno con un toque, y también se
+puede decir «está bien como lo escribí» (en la ficha: «El correo está bien escrito así»).
 
 ## La ficha y la caja del boceto de Hillary (2026-12-19, rama `claude/za-p0-detalle`)
 
@@ -1704,7 +1801,7 @@ deselecciono un filtro, deberían aparecer todos, así como en las conversacione
 * Cada conteo es **cuántos quedarían** si se prende ese filtro además de los que ya están (el de uno prendido es el
   total).
 * La pantalla: tocar un filtro lo prende y tocarlo otra vez lo apaga; con alguno prendido sale «N clientes · Quitar
-  filtros» y la lista vacía ofrece «Ver todos». **Todos abren en «Míos»** (el dueño: «todos empiezan con los míos»;
+  filtros» y la lista vacía ofrece «Ver todos». **(Hasta el 2026-12-22; hoy abre sin filtros)** Todos abren en «Míos» (el dueño: «todos empiezan con los míos»;
   `FILTROS_AL_ABRIR` en `formato.js`); tocar «Míos» lo apaga y se ven todos. No se guardan por navegador (el filtro que
   se guardaba, `dcasa.za.filtro`, se borra al abrir). Con filtros, si hay clientes esperando respuesta que no salen en la
   lista, un aviso rojo lo dice («1 cliente que no es tuyo espera respuesta · Ver todos»): con «Míos» en 0 la lista nunca
@@ -1733,6 +1830,9 @@ Pruebas: `tests/test_cola_filtros.py` (combinación, conteos, `filtro` del MCP, 
 hace») y las de navegador puestas al día (`test_pantalla_navegador.py`: abrir en «Míos», apagarlo, combinar, «Quitar
 filtros», el aviso de quien espera, el filtro viejo del navegador, la búsqueda y la cifra de arriba, el segmentado a 390 px; `test_tema_conversaciones_navegador.py`).
 ## La franja del pedido (boceto de Hillary, 2026-12-19)
+
+> Desde el 2026-12-22 ya no es una franja aparte: es el detalle que se abre al tocar los pasos de **la línea del pedido**
+> (última sección). Lo que dice cada paso sigue igual.
 
 En la ficha del cliente, bajo la cabeza: **«Pedido S04053 · 💵 Pago → 📦 Bodega → 🚚 Chofer»**, en tres tarjetitas (en
 el teléfono se desliza de lado). Archivos: `models/franja_pedido.py`, `static/src/pantalla/js/franja_pedido.js`,
@@ -1923,7 +2023,8 @@ pantalla contra Conversaciones y esto es lo que quedó. Capturas antes y despué
    hoy» y «cotizado hoy» pasaron a «Resultados»), «Nuevo cliente», «Ráfaga» (`oculta: true` en `funciones.js`: sus métodos del
    servidor y sus componentes siguen) y «Pausar la Zona» (solo en CRM › Configuración › Zona de Ataque › Ajustes; el aviso de
    pausa con «Reanudar» para Gerencia se queda). «Clientes · Resultados · Entregas» van UNA vez por tamaño: sobre la lista en la
-   computadora y en la barra de abajo en el celular.
+   computadora y en la barra de abajo en el celular. (Desde el 2026-12-22 «Entregas» es la página
+   «Mis pedidos», en el menú lateral; en el celular la barra de abajo la abre. Ver CHOFERES.md › «Mis pedidos».)
 10. **Etiqueta de venta.** Una pastilla en la cabecera: se ve siempre; un toque abre sus opciones (un menú chico que se
     desplaza; en el celular, una hoja) y otro la pone. Salió de «⋯».
 11. **Lo que no pidió.** «Citar» es un ícono al lado de la burbuja (no un renglón por mensaje) y «Mandar comprobante a Caja» un
@@ -2057,3 +2158,250 @@ Zona ya le había escrito (`contactado_en`: su primer mensaje por el QR o la pri
 cliente escribió DESPUÉS por el chat del QR **o** por el chat del WhatsApp oficial del caso (`conversacion_oficial_id`),
 incluida la respuesta a una plantilla. Lo que escribió antes del primer mensaje de la Zona no cuenta. El caso no se
 marca (no cambia `respondio_en` ni la etapa): solo lo cuenta el embudo, y por eso también el resumen de la noche.
+
+## La cola mira TODOS los casos abiertos (2026-12-21, incidente «Mary Perdomo»)
+
+**Qué pasaba.** La cola (`za_cola`: la lista, sus conteos, los filtros y la cifra «N esperan respuesta»), el buscador
+de la pantalla, `buscar_en_la_cola` (MCP), `novedades_de_la_zona` y la ráfaga cargaban como mucho 3,000 casos abiertos
+(`MAX_CASOS_EN_LA_COLA`) y, como el caso se ordena por `id desc`, se quedaban con los 3,000 **más nuevos**. Tras «Los
+acumulados entran en bloque» hubo más de 6,000 abiertos: una clienta salía «En la Zona · Hillary Medina» en
+Conversaciones (su caso abierto), pero no aparecía en la Zona ni buscándola por nombre o celular, y Hillary no le podía
+mandar el enlace de pago.
+
+**Cómo quedó.**
+* Ya **no hay tope**: la cola, sus conteos, la ráfaga y las novedades leen todos los abiertos. `MAX_CASOS_EN_LA_COLA`
+  (20,000) es solo un umbral de aviso: pasado ese número queda un `WARNING` en el log («la cola de la Zona se está
+  poniendo lenta»), pero nadie desaparece.
+* **El buscador** (pantalla y MCP, el mismo `_za_casos_que_coinciden`) va en **una consulta SQL** sobre todos los
+  abiertos que trae solo el nombre y los números (ficha `phone`/`dcasa_celular`, chat del QR, chat oficial), con un
+  primer filtro en la base: por celular, los dígitos de algún número terminan en lo buscado; por nombre, cada palabra
+  en `unaccent(nombre)` (sin la extensión `unaccent` se trae solo la columna del nombre de todos y decide Python). Lo
+  exacto y el orden los siguen decidiendo `coincide_celular` y `coincide_nombre` de siempre; no se carga ningún caso
+  con el ORM para buscar.
+* **Tiempos medidos con 10,000 casos abiertos** (PostgreSQL local, sin caché): la cola (página de 100, con conteos)
+  ~0.8 s; el buscador de la pantalla ~0.25–0.4 s; `buscar_en_la_cola` ~0.09 s (la búsqueda sola: 30 ms por nombre,
+  65 ms por celular; 55 ms por nombre sin `unaccent`); la ráfaga ~0.6 s.
+* Pruebas de la cola: `tests/test_cola_completa.py` (el umbral bajado a 2 con un caso viejo y tres más nuevos: el viejo sale por
+  nombre y por los últimos números en la pantalla y por el MCP, se cuenta, se lista y se pagina, y la ráfaga lo elige).
+* **Los otros «N más nuevos», también arreglados** (misma regla: nunca quedarse con los N más nuevos):
+  * **Mantenimiento** (cron de 30 min, `caso.py` › `_cron_mantenimiento`): va por tandas de
+    `MAX_CASOS_POR_MANTENIMIENTO` (2,000) en orden de id que **dan la vuelta**: cada corrida sigue donde quedó la
+    anterior (el id guardado en el parámetro `dcasa_zona_ataque.mantenimiento_ultimo_caso`) y, si la tanda no se llena,
+    sigue desde el principio. Con N abiertos, cada uno se pone al día al menos una vez cada `ceil(N / 2000)` corridas
+    (con 6,000: cada hora y media). Antes eran los 2,000 más nuevos: los viejos nunca se cerraban al ganarse o perderse
+    su oportunidad ni subían a «Cotizado».
+  * **Envío masivo** (`lote.py` › `_armar`, hoy apagado): mira todos los casos nuevos sin escribir (el filtro va en la
+    base); `MAX_CASOS_A_MIRAR` (3,000) es solo un aviso en el log.
+  * **Alerta de caso sin atender** (`caso_alerta.py`): mira todos los candidatos (filtro en la base) y calcula «desde
+    cuándo espera» de a `MAX_CASOS_A_REVISAR` (3,000); el tope de avisos por corrida (15, los que más esperan primero)
+    sigue igual.
+  * Pruebas en el mismo `tests/test_cola_completa.py` (las tandas bajadas a 2: el caso viejo se revisa, se cierra al
+    ganarse su oportunidad, entra al envío masivo y avisa).
+  * Queda igual (no es de casos abiertos): la cadena de la etiqueta de venta de los casos cerrados
+    (`etapa_venta.py`, `LIMITE_DEL_CRON`).
+
+## Cobra por lo que vende en cualquier lado (2026-12-22)
+
+Decisión de la dueña (2026-12-21/22): la comisión de la persona de la Zona es **3 % venda donde venda** (Zona,
+Conversaciones o la tienda), y cada venta la paga **una sola vez**. No cambió ningún porcentaje ni se creó una versión de
+las cifras. Código: `models/atribucion_propia.py`; pruebas: `tests/test_venta_propia.py`.
+
+**Qué cuenta.** Manda la regla de siempre (la Zona le escribió antes del pago, hasta 30 días). Si no hay ese mensaje, la
+venta pagada también cuenta cuando es suya. El `motivo` queda escrito en la venta:
+
+| `motivo` | Cuándo |
+|---|---|
+| `mensaje` · «Le escribió antes del pago» | La regla de siempre |
+| `cotizacion` · «Armó la cotización» | El pedido lo creó ella, otra cuenta suya o un agente de la Zona (`create_uid`), o lo armó «cotizar» de la Zona |
+| `vendedora` · «Es la vendedora de la venta» | Es la vendedora del pedido **al cobrarse**, o de la factura si no hay pedido |
+
+**Cómo queda cada caso:**
+
+| Cómo vende | Antes | Ahora |
+|---|---|---|
+| Caso de la Zona, con mensaje | 3 % | 3 % |
+| Conversaciones (QR u oficial), cliente sin caso | 3 % (el mensaje abre el caso) | 3 % |
+| Instagram, Messenger o chat de la web, solo mensajes | No contaba | No cuenta por el mensaje; **sí** si cotizó o es la vendedora |
+| Enlace de pago desde Conversaciones | Solo si hubo mensaje por QR u oficial | 3 % si la cotización es suya |
+| Su cotización, sin mensaje | No contaba | 3 % |
+| Es la vendedora del pedido, sin mensaje | No contaba | 3 % |
+| Venta de mostrador que ella registra | No contaba | 3 % |
+| Pagó más de 30 días después de su último mensaje | No contaba | 3 % si cotizó o es la vendedora; si no, no |
+| Venta que también es de una vendedora | 3 % con mensaje; la vendedora gana lo suyo | Igual, y también si ella la cotizó |
+| Caso descartado que paga | Dato, sin comisión | 3 % si cotizó o es la vendedora; si no, igual |
+| Compra en el sitio web | Dato, sin comisión | Igual |
+| Solo estuvo en la cola | No cuenta | Igual |
+
+* **Quién es «ella».** Su cuenta principal, las cuentas unidas («Es una cuenta de…», aunque no tengan el rol de la Zona) y
+  sus agentes de IA. Lo que cotiza un agente que no está unido a nadie es de la persona vendedora o del caso; si no hay,
+  queda «sin persona». Una cuenta unida sin el rol, al escribir, también abre el caso.
+* **Qué porcentaje si un día son distintos.** `chat` solo si la venta se cerró desde un caso de la Zona; estos casos
+  nuevos pagan el de **tienda**, porque no pasaron por el cierre de la Zona, que es lo que paga el de chat.
+* **Una sola vez.** Todos los caminos entran por `_atribuir_factura`: si la factura ya tiene una venta activa, devuelve
+  esa; el índice único `(move_id) WHERE estado = 'activa'` lo garantiza en la base aunque dos cobros lleguen a la vez, y
+  el libro solo asienta la diferencia entre lo que lleva y lo que debe llevar, con la fila bloqueada. Un pedido con
+  varias facturas paga cada una sobre lo suyo (suman el pedido). Devolver, cancelar o volver a borrador resta con un
+  asiento contrario. Todo corre en el savepoint de siempre: un error no frena el cobro y el cron lo recupera.
+* **Arreglo de paso.** Una factura con comisión que volvía a borrador y se publicaba otra vez con su pago puesto perdía
+  la comisión para siempre. Ahora la recupera al publicarse, con las cifras de cuando se cobró.
+* **Varias personas.** Si una le escribió y otra cotizó, cobra la del mensaje (la regla de siempre). Una factura que junta
+  pedidos de varias vendedoras cuenta completa si uno es suyo.
+* **Cerrar en la Zona** le pasa el pedido a quien coordina la entrega; quién lo vendió queda en `dcasa_za_vendio_id` (lo
+  escribe solo el sistema). Ponerla de vendedora **después** del pago no cuenta.
+* **Una venta suya de un cliente sin caso** queda sin caso (`caso_id` vacío) y «por su cuenta»: suma en Dólares vendidos y
+  en la comisión, no en el embudo ni en la tasa de cierre, que miran casos.
+
+**Solo hacia adelante.** Rige desde `dcasa.za.ajustes.venta_propia_desde`: la hora de la actualización, a la vista en los
+Ajustes de la Zona y sin poder cambiarse a mano. Tienen que ser de esa fecha en adelante el día del pago **y** la hora en
+que se registró el pago que completó la factura. Vacía, la regla no rige.
+
+**Las de antes: `ventas_de_la_zona_sin_contar(desde?, hasta?)`** (Brian, solo lectura, Gerencia y sus asistentes). Lista
+las ventas suyas pagadas antes, con el motivo, lo vendido y la comisión que serían con las cifras de hoy, y los totales
+por persona. Sin fechas, desde que empezó la Zona. **No acredita nada**: si la dueña decide pagarlas, Gerencia anota un
+ajuste con su motivo.
+
+**Dónde se ve.** Resultados › «Ventas y de quién son» dice «Cuenta porque: …» en cada venta; «Ventas atribuidas» tiene la
+columna y se agrupa por «Por qué cuenta»; el aviso de Telegram lo dice cuando no fue por mensaje.
+
+## Trabas de la Zona, lista y ficha (2026-12-22, rama `zona-lista-ficha`)
+
+Puntos 1 y 2 del paquete de Hillary, aprobado el 2026-12-22. Capturas con datos inventados:
+`docs/capturas/zona_lista_ficha_*.png`.
+
+### Lo que escribe a mano una persona sale completo
+
+La llave `CLAVE_A_MANO: ESCRITO_A_MANO` (un objeto: por RPC no se fabrica) hace que la guardia reciba `modo='avisar'`:
+avisa y no quita. Solo vale si quien escribe es una persona (`_za_a_mano_de_persona`); un agente de IA sigue estricto y
+falla cerrado, traiga lo que traiga el contexto.
+
+| Camino | Antes | Ahora |
+|---|---|---|
+| Caja, chat vivo por el QR (ya o programado) | a mano | igual |
+| Caja, WhatsApp oficial | a mano | igual |
+| **Primer mensaje por el QR** (ya o programado) | la llave se borraba | a mano |
+| **Insistir por el QR** a quien no ha contestado | la llave se borraba | a mano |
+| Telegram «✍️ Responder» | por `za_enviar` | igual, con lo de arriba |
+| **Cotización, foto y factura con el mensaje cambiado** | sin la llave | a mano si trae texto propio |
+| **«Enviar por WhatsApp» de una factura** (`models/whatsapp_envio.py`) | sin la llave | a mano |
+| Programado a su hora, reintento del cron y «Reintentar» | no pasan otra vez por la guardia | igual: sale lo guardado |
+| Textos del sistema (enlace de pago, precio del envío, pedir ubicación) | estricta | estricta |
+| Ráfaga y lote (texto de la IA, de un toque) | estricta | estricta |
+
+* Si la guardia no contesta, lo escrito a mano sale igual y se avisa, **también el primer mensaje**. Los frenos (botón
+  rojo, «No contactar», el turno, el ritmo del QR) no cambian.
+* `_za_mandar` ahora devuelve `aviso_guardia`: quien manda una cotización o una foto ve lo que la guardia avisó o quitó.
+* `AvisosDeLaGuardia`: Odoo reutiliza un entorno si su contexto es igual y dos listas vacías lo son; con una lista común,
+  el aviso del segundo mensaje de una misma transacción se perdía.
+
+**Google Maps y Waze** (`juan/src/dcasa/enlaces-mapa.ts`). Solo en `modo: "avisar"` con `autor: "persona"`. Host exacto,
+con las listas de `addons/dcasa_ubicacion/motor/enlaces_mapa.py` (una prueba las compara). En google.com solo `/maps`; en
+goo.gl solo `/maps/<clave>`; `maps.app.goo.gl/<clave>`; en Waze solo `/ul` y `/live-map` (con o sin su idioma delante). Sin usuario, puerto ni `\`. Un redirector
+(`google.com/url?q=…`), un host parecido o un enlace o una cuenta metidos en el texto legible del enlace se siguen
+quitando: se mira todo lo que lleva texto (también `data=`, `pb=` y la clave corta), decodificado hasta el fondo. El
+enlace se aparta antes de revisar y vuelve tal cual (si no, la guardia le tocaba los signos). Apple Maps no
+entra. **Hay que desplegar el Worker de Juan**: con el de antes, esos enlaces se siguen quitando.
+
+### La lista
+
+* Abre **sin filtros** (`FILTROS_AL_ABRIR = []`). Los filtros, sus números, «Más filtros» y las secciones no cambian.
+* Cada tarjeta: nombre y hora del último mensaje; el **último mensaje de quien sea** («Tú: …», «Asistente: …», «Pilar: …»
+  o lo del cliente); **quién atiende**, temperatura, etiqueta de venta y valor; la ventana. Por qué cayó ahí pasó a la
+  ficha (y al lector de pantalla); «contestó hace…», al globo de la hora. El orden de la cola no cambia.
+* `ultimo_mensaje {texto, autor, de, en}`, `sin_leer` y `atiende_por {tipo, id, nombre}` van en `za_cola` y `za_tarjeta`
+  (`caso_api_rediseno.py`). Lo programado y lo fallido no cuentan. Se calculan **solo para la página** (200 como mucho) con
+  consultas por el índice `(conversacion_id, id)`: el número de consultas no depende de las filas. Medido con
+  10,000 casos abiertos (PostgreSQL local): 7 consultas y de 10 a 20 ms de más por página; la cola entera, 1 a 1.5 s.
+* **Sin leer**: lo del cliente después de lo último nuestro y de lo último que leyó esa persona
+  (`dcasa.conversacion.lectura`, la de Conversaciones). Abrir al cliente llama a `za_marcar_leido(caso_id)`; no quita
+  «Esperan», que se quita al contestar.
+* **Quién atiende**: quien tiene el turno; si no, a quién está asignado un chat del caso (solo gente de la Zona: nunca la
+  vendedora del chat congelado); si no, a quién espera; si no, el asistente; si no, la persona del caso; o «Sin atender».
+
+### La ficha (👤)
+
+Tarjetas como en Conversaciones: contacto (con «Abrir el contacto»), **Atiende**, **Etiqueta de venta** (con «Cambiar» y
+en qué quedó), **Cotización** e **Historial**, cerrado, con todo lo demás de antes (datos del caso, recorrido, embudo y
+libro). «Atiende» usa lo que ya había: elegirte es «Tomar» y elegir al asistente es «Devolver al asistente» con su nota.
+Pasárselo a **otra persona** no existe en el servidor y no se agregó. «Cerrar venta», ✨ y «⋯» siguen igual.
+
+Pruebas: `tests/test_guardia_todos_los_caminos.py`, `tests/test_lista_y_leido.py`, `tests/test_lista_y_ficha_navegador.py`
+y `juan/test/dcasa/enlaces-mapa.test.ts`.
+
+## El mismo envío de Juan para las personas: la Zona y Conversaciones (2026-12-22)
+
+El dueño aprobó que la persona de la Zona tenga la herramienta de envío que ya tiene Juan, con el mismo motor y la misma
+tabla (`dcasa.envio.*`), aquí y en Conversaciones. Ningún precio sale de otro lado.
+
+**Las reglas viven una sola vez** en `dcasa.envio.reglas` (`models/envio_reglas.py`, abstracto, como `dcasa.enlace.pago`). La
+Zona (`models/envio_ubicacion.py`, `za_*`) y Conversaciones (`models/envio_conversaciones.py`, `envio_*`) son solo puertas:
+cada una revisa sus permisos y llama a lo mismo.
+
+* **La tarjeta en el chat** (`dcasa.envio.tarjeta`, `models/envio_tarjeta.py`): debajo de la ubicación o del enlace de mapa del
+  cliente sale «📍 su zona · Envío $X» y **Sumar a la cotización**. Sin tarifa: «Este envío se cotiza aparte», sin botón. Con
+  varias cotizaciones abiertas, la persona escoge. Nunca se ven coordenadas. El precio lleva el ITBMS, como en la cotización.
+  Se amarra al mensaje del cliente por el texto que deja el Worker de Juan (hasta 15 minutos antes); si no lo encuentra, sale
+  debajo del aviso. El Worker no cambió.
+* **Se suma solo** únicamente si una persona pidió la ubicación **para esa cotización** y el cliente marcó su casa por ese
+  enlace. Si la mandó por su cuenta, solo sale el botón. El enlace vence en 24 horas: se ve «venció» y **Volver a mandar**;
+  al cliente no se le escribe solo.
+* **«🚚 ¿Cómo se entrega?»**, desde el 2026-12-22 a la derecha de la línea del pedido (última sección; ya no es una barra aparte): A domicilio, Sucursal de
+  Ferguson, Uno Express o Retira en la tienda. Cambiarlo pone el total al día. Si ya se había mandado, dice «El total cambió»
+  y ofrece **Mandarla otra vez** (`sale.order.dcasa_envio_total_enviado`).
+  En el celular y en una laptop con zoom la barra se encoge a dos líneas o una: el chat conserva su alto.
+* **¿A la misma casa?** si el cliente tiene una dirección confirmada de una compra anterior.
+* **Lo que no se toca:** una venta confirmada, pagada, cerrada, con un pago en curso o con un comprobante por revisar en Caja.
+  Se bloquea la fila antes de escribir: dos toques no suman dos veces.
+* **Uno Express** (`dcasa_ubicacion/models/uno_express.py`): no tiene tarifa. Se ve «Tarifa por confirmar» (también en el PDF),
+  nunca «$0.00», y ni el enlace de pago ni el portal cobran hasta que una persona escribe el precio de esa cotización (hasta
+  $1,000, queda en la nota de la venta). No sale en la tienda en línea. Bodega y choferes lo tratan como Ferguson (se entrega
+  al transportista). **Falta que el dueño dé la tarifa.**
+  Sin precio tampoco se confirma la venta, digan lo que digan los interruptores, salvo que ya esté pagada en línea.
+* **A domicilio sin tarifa:** el enlace de pago avisa antes de salir que el envío no va en el total; la persona confirma. Hasta
+  entonces la cotización no se paga en línea ni se firma, **tampoco con un enlace mandado antes** (`dcasa_envio_aparte_visto`),
+  y no sale enlace para copiar. Si cambia el lugar, se confirma otra vez. Un agente de IA no puede confirmarlo.
+* **El enlace de pago guarda el total que tiene el cliente:** «El total cambió» sale también en una cotización en borrador.
+* **Si la cotización pasó a otro cliente** mientras marcaba su casa, no se le suma nada y la tarjeta lo dice.
+* **Interruptor:** «Envío en el chat para las vendedoras» en Ajustes (`dcasa.za.ajustes.envio_vendedoras`), **apagado** de
+  fábrica; solo Gerencia o un administrador lo cambia. Apagado, la vendedora no ve nada nuevo y el servidor la rechaza.
+  Encendido, solo trabaja los chats que atiende ella. La persona de la Zona, Gerencia y los administradores lo tienen siempre.
+
+Pruebas: `tests/test_envio_conversaciones.py`, `test_envio_entrega_zona.py` y `test_envio_entrega_navegador.py` (las capturas
+salen con `DCASA_CAPTURAS_DIR`). Capturas: `docs/capturas/envio_zona_*.png` y `envio_chat_*.png`.
+
+## La línea del pedido y «Mandar a Caja» en Conversaciones (2026-12-22)
+
+**Una sola tira arriba del chat** (diseños 1, 2 y 7), igual en la Zona y en Conversaciones, y solo si el cliente tiene un
+pedido: número y total · Pago → Bodega → Chofer · cómo se entrega. Reemplaza a la barra «¿Cómo se entrega?» y a la franja del
+pedido; no hay una segunda. Lo que se toca se abre encima del chat, sin quitarle alto. En el celular son dos renglones.
+
+* **El paso lo dice una sola función**, la de «Mis pedidos» (`dcasa.mis.pedidos._pasos`): las dos pantallas no pueden decir
+  cosas distintas. `dcasa_choferes` depende de la Zona, no al revés: `dcasa.pedido.linea` (`models/pedido_linea.py`) sabe pago,
+  comprobante y bodega, y `dcasa_choferes/models/pedido_linea.py` la hereda. Sin ese módulo no se pinta el chofer.
+* **Un problema** (Caja rechazó, no estuvo en casa) sale debajo con su motivo y un botón. «El total cambió» se dice solo ahí.
+* **Un abono no es «pagado»:** el paso Pago dice «Falta completarlo» y Bodega sigue esperando.
+* **Botones de la línea** (`za_pedido_accion`, `dcasa.conversacion.pedido_accion`): vuelven a mirar el paso y hacen lo mismo que
+  «Mis pedidos», con sus permisos. Si el pedido cambió, lo dicen y no hacen nada.
+
+**«Mandar a Caja»** tiene sus reglas una sola vez, en `dcasa.comprobante.reglas` (`models/comprobante_reglas.py`). La Zona,
+Conversaciones y «Mis pedidos» son puertas: revisan quién llama y de quién es el chat.
+
+* **Interruptor:** «Mandar a Caja y Mandar al chofer en Conversaciones» (`dcasa.za.ajustes.caja_conversaciones`), **apagado** de
+  fábrica. Solo Gerencia y los administradores lo cambian. La Zona no lo mira: ahí el botón está siempre. Encendido, lo ven la
+  persona de la Zona, Gerencia y los administradores; una vendedora o un agente de IA, nunca.
+* **Sin caso de la Zona:** `dcasa.za.comprobante.caso_id` ya no es obligatorio. `desde` dice si vino de la Zona o de
+  Conversaciones y se ve en el panel de Caja. Si la venta es de un caso, va con él. Sin caso no se marca nada de la comisión: la
+  dice quién vendió. El rechazo le llega a quien lo mandó. WhatsApp, el Inicio y el panel de Caja lo validan igual.
+* **Lo que no cambia:** queda sensible, ningún agente lo ve, quien lo manda no lo valida, la entrega tiene que estar dicha y la
+  misma foto no se manda dos veces.
+* **Una cédula no es un comprobante.** Juan ya mandaba qué es cada foto (`clase`) y Odoo lo botaba: ahora se guarda en
+  `ir.attachment.dcasa_clase`. Con «identidad» no se ofrece «Mandar a Caja». Si Juan se equivoca, la persona toca «No es un
+  comprobante» o «Sí es un comprobante»; de las dos formas sigue sensible. Una foto de antes de este cambio, o de un chat que
+  Juan no leyó, no trae la señal: ahí decide la persona.
+
+**Detalles de la pantalla:** los botones de la caja y «Cerrar venta» conservan su texto con la ficha abierta (solo en una columna
+de 600 px o menos quedan en ícono); «Lo tienes tú hasta…» se lee entero («Tuyo hasta 6:20 a. m.» si no cabe); el aviso largo de la
+ubicación se acorta a «Ubicación recibida» porque la tarjeta ya lo dice, incluido «Falta el número de casa»; el panel de la
+derecha termina antes del botón de Brian; y la hora que escoges en «Programar» ya no la pisa una respuesta lenta del servidor.
+
+Pruebas: `test_comprobante_conversaciones.py`, `test_linea_del_pedido_navegador.py` y `dcasa_choferes/tests/test_pedido_linea.py`.
+Capturas: `docs/capturas/linea_pedido_*.png` (con `DCASA_CAPTURAS_DIR`).

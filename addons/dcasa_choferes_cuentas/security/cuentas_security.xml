@@ -7,4 +7,9 @@
         <field name="model_id" ref="model_dcasa_chofer_cuenta"/>
         <field name="domain_force">[('company_id', 'in', company_ids)]</field>
     </record>
+    <record id="regla_chofer_semana_empresa" model="ir.rule">
+        <field name="name">Cierre semanal de choferes: de las empresas del usuario</field>
+        <field name="model_id" ref="model_dcasa_chofer_semana"/>
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+    </record>
 </odoo>

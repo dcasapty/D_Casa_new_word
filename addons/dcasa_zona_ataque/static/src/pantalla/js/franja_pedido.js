@@ -1,16 +1,11 @@
 /**
- * La franja del pedido en la ficha del cliente (boceto de Hillary, «Franja del pedido: cuándo aparece y qué muestra»,
- * 2026-12-19): «S04053 · 💵 Pago → 📦 Bodega → 🚚 Chofer», en tres tarjetitas. Sale SOLO si hay un pago en camino o
- * hecho (un comprobante mandado a Caja o una venta pagada); un cliente que solo preguntó o tiene cotización no la ve.
+ * El detalle de los tres pasos del pedido (Pago → Bodega → Chofer) en la Zona. Se abre al tocar los pasos de la línea del
+ * pedido (``envio/entrega.js``), que es la única tira arriba del chat: aquí va lo que ahí no cabe.
  *
- *  - Pago: lo dice Caja o la pasarela de la web (por validar, pagado o rechazado con su motivo). La Zona nunca lo declara.
- *  - Bodega: se avisa sola cuando la venta queda pagada; «Avisar a bodega» / «Avisar otra vez» deja otra nota.
- *  - Chofer: siempre se ve (gris mientras espera el pago). «Mandar al chofer» solo cuando está pagado y listo; en camino
- *    dice con quién y deja poner en la caja el aviso «sale hoy» para el cliente; «Se devolvió», «No estuvo en casa»,
- *    reprogramada… con los botones que ya existen en el tablero de entregas (``dcasa_choferes``: ``za_franja_accion``).
- *
- * Se pone al día sola con el reloj de la pantalla (``za.tick``, cada 20 s) y cuando cambian los comprobantes del cliente
- * (``senal``): si Caja valida o rechaza mientras la ficha está abierta, la franja cambia sin cerrar y abrir.
+ *  - Pago: a qué hora lo validó Caja, cuánto lleva esperando o por qué lo rechazó. La Zona nunca lo declara.
+ *  - Bodega: se avisa sola cuando la venta queda pagada; «Avisar otra vez» deja otra nota.
+ *  - Chofer: con quién va, el aviso «sale hoy» para el cliente y los botones que ya existen en el tablero de entregas
+ *    (``dcasa_choferes``: ``za_franja_accion``). El que ya está en la línea no se repite.
  */
 import { Component, onMounted, useEffect, useEnv, useState } from "@odoo/owl";
 import { useService } from "@web/core/utils/hooks";
@@ -23,10 +18,13 @@ import { MODELO } from "./store";
 export const CLASE_DEL_ESTADO = {
     pagado: "o_hecho", avisada: "o_hecho", salio: "o_hecho", entregada: "o_hecho", recibida: "o_hecho",
     rechazado: "o_mal", devuelta: "o_mal", no_estuvo: "o_mal",
-    por_validar: "o_activo", por_avisar: "o_activo", lista: "o_activo", ofrecida: "o_activo", en_camino: "o_activo",
-    reprogramada: "o_activo", falta: "o_activo", retiro: "o_activo",
+    por_validar: "o_activo", falta: "o_activo", por_avisar: "o_activo", lista: "o_activo", ofrecida: "o_activo", en_camino: "o_activo",
+    reprogramada: "o_activo", retiro: "o_activo",
     espera: "o_espera",
 };
+
+/** El botón de la línea del pedido y los de aquí que hacen lo mismo. */
+const EN_LA_LINEA = { chofer: ["mandar", "mandar_de_nuevo"], reofrecer: ["reofrecer"], recibido: ["recibido_en_bodega"] };
 
 /** «9:05 a. m.» si fue hoy (hora de Panamá); si no, «jue 17 dic, 9:05 a. m.». */
 export function horaDelPago(iso, ahora = Date.now()) {
@@ -60,10 +58,12 @@ export class ZaFranjaPedido extends Component {
     static template = "dcasa_zona_ataque.FranjaPedido";
     static props = {
         casoId: Number,
-        // Cambia cuando cambian los comprobantes del cliente (se manda uno, Caja lo resuelve): la franja se recarga.
-        senal: { type: String, optional: true },
+        ordenId: Number,
+        // El botón que ya se ve en la línea del pedido (``chofer``, ``reofrecer``…): aquí no se repite.
+        yaEsta: { type: String, optional: true },
         // Pone un texto en la caja de escribir (el aviso «sale hoy»): sale por el camino normal de la Zona.
         ponerTexto: { type: Function, optional: true },
+        alCambiar: Function,
     };
 
     setup() {
@@ -72,7 +72,7 @@ export class ZaFranjaPedido extends Component {
         this.state = useState({ datos: null, error: "", ocupado: "", hecho: "", ultimo: "", avisos: [] });
         this.version = 0;
         onMounted(() => this.cargar());
-        // El reloj de la pantalla (20 s) y los comprobantes: la franja no se queda vieja con la ficha abierta.
+        // El reloj de la pantalla (20 s): el detalle no se queda viejo mientras está abierto.
         let primera = true;
         useEffect(() => {
             if (primera) {
@@ -80,7 +80,7 @@ export class ZaFranjaPedido extends Component {
                 return;
             }
             this.cargar();
-        }, () => [this.za.tick, this.props.senal]);
+        }, () => [this.za.tick]);
     }
 
     get metodos() {
@@ -90,12 +90,12 @@ export class ZaFranjaPedido extends Component {
     async cargar() {
         const version = ++this.version;
         try {
-            const datos = await this.orm.silent.call(MODELO, "za_franja_pedido", [this.props.casoId]);
+            const datos = await this.orm.silent.call(MODELO, "za_franja_pedido", [this.props.casoId, this.props.ordenId]);
             if (version === this.version) {
                 this.state.datos = datos;
             }
         } catch {
-            // La franja es una ayuda: si falla, la ficha sigue igual (se queda lo último que se vio).
+            // Es una ayuda: si falla, se queda lo último que se vio.
         }
     }
 
@@ -129,7 +129,8 @@ export class ZaFranjaPedido extends Component {
     }
 
     get acciones() {
-        return this.puedeAccionar ? this.chofer.acciones || [] : [];
+        const yaEsta = EN_LA_LINEA[this.props.yaEsta] || [];
+        return this.puedeAccionar ? (this.chofer.acciones || []).filter((a) => !yaEsta.includes(a.clave)) : [];
     }
 
     /** El aviso «sale hoy» se puede poner en la caja (con chofer en camino y la caja a mano). */
@@ -154,6 +155,7 @@ export class ZaFranjaPedido extends Component {
             this.state.datos = await this.orm.call(MODELO, "za_avisar_a_bodega", [this.props.casoId, this.state.datos.orden.id]);
             this.state.hecho = "Listo: bodega tiene la nota para alistar.";
             this.state.ultimo = "bodega";
+            this.props.alCambiar();
         } catch (error) {
             this.state.error = mensajeDeError(error);
         } finally {
@@ -182,6 +184,7 @@ export class ZaFranjaPedido extends Component {
             if (r.franja) {
                 this.state.datos = r.franja;
             }
+            this.props.alCambiar();
         } catch (error) {
             this.state.error = mensajeDeError(error);
             await this.cargar();

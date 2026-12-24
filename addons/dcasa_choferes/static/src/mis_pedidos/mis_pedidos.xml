@@ -1,0 +1,201 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+
+    <t t-name="dcasa_choferes.MisPedidos">
+        <div class="o_action o_mp" t-att-class="{ o_mp_buscador_abierto: state.buscador }">
+            <header class="o_mp_cabeza">
+                <h1>Mis pedidos</h1>
+                <select t-if="state.gerencia" class="form-select o_mp_persona" aria-label="De quién son los pedidos" t-on-change="elegirPersona">
+                    <option value="0" t-att-selected="!state.personaId">Todas las personas</option>
+                    <option t-foreach="state.personas" t-as="p" t-key="p.id" t-att-value="p.id" t-att-selected="p.id === state.personaId" t-esc="p.nombre"/>
+                </select>
+                <button type="button" class="o_mp_lupa" t-att-aria-expanded="state.buscador ? 'true' : 'false'"
+                        t-att-aria-label="state.buscador ? 'Cerrar el buscador' : 'Buscar un pedido'" t-on-click="abrirBuscador">
+                    <i t-att-class="state.buscador ? 'fa fa-times' : 'fa fa-search'" aria-hidden="true"/>
+                </button>
+                <label class="o_mp_buscar">
+                    <i class="fa fa-search" aria-hidden="true"/>
+                    <input type="search" t-ref="campo" placeholder="Cliente o pedido" aria-label="Buscar por cliente o por número de pedido"
+                           autocomplete="off" t-att-value="state.texto" t-on-input="alEscribir"/>
+                </label>
+            </header>
+
+            <p t-if="state.error" class="o_mp_aviso o_mp_error" role="alert" t-esc="state.error"/>
+            <div t-if="state.exito" class="o_mp_aviso o_mp_exito" role="status">
+                <span><i class="fa fa-check" aria-hidden="true"/> <t t-esc="state.exito"/></span>
+                <a t-foreach="state.avisos" t-as="a" t-key="a_index" class="o_mp_avisar" t-att-href="a.enlace" target="_blank" rel="noopener noreferrer">
+                    <i class="fa fa-whatsapp" aria-hidden="true"/> Avisar a <t t-esc="a.chofer"/> por WhatsApp
+                </a>
+            </div>
+
+            <!-- Lo que encontró el buscador (también lo viejo) -->
+            <section t-if="state.encontrados" class="o_mp_seccion o_mp_encontrados" aria-label="Lo que encontró el buscador">
+                <h2>Resultados <span class="o_mp_cuantos"><t t-esc="state.encontrados.length"/><t t-if="state.sigueBusqueda">+</t></span></h2>
+                <p t-if="!state.encontrados.length" class="o_mp_vacio">No hay ningún pedido con ese cliente o ese número.</p>
+                <div class="o_mp_cuadros">
+                    <TarjetaDePedido t-foreach="state.encontrados" t-as="p" t-key="p.id" pedido="p" conDia="true" ocupado="state.ocupado === p.id"
+                                     alAbrir="() => this.abrirChat(p)" alActuar="() => this.actuar(p)"/>
+                </div>
+                <button t-if="state.sigueBusqueda" type="button" class="o_mp_mas" t-att-disabled="state.buscando" t-on-click="() => this.buscar({ mas: true })">Ver más</button>
+            </section>
+
+            <t t-else="">
+                <div class="o_mp_pestanas" role="tablist">
+                    <button type="button" role="tab" data-pestana="activos" t-att-aria-selected="state.pestana === 'activos' ? 'true' : 'false'" t-on-click="() => this.irA('activos')">
+                        Activos <t t-if="!state.cargando" t-esc="state.activos.length"/>
+                    </button>
+                    <button type="button" role="tab" data-pestana="hoy" t-att-aria-selected="state.pestana === 'hoy' ? 'true' : 'false'" t-on-click="() => this.irA('hoy')">
+                        Entregados hoy <t t-if="!state.cargando" t-esc="state.hoy.length"/>
+                    </button>
+                </div>
+
+                <p t-if="state.cargando" class="o_mp_vacio" role="status"><i class="fa fa-circle-o-notch fa-spin" aria-hidden="true"/> Buscando tus pedidos…</p>
+
+                <t t-elif="state.pestana === 'activos'">
+                    <!-- Lo que toca hacer: una ficha por paso, con su contador. Tocarla filtra; otra vez, lo quita. -->
+                    <div t-if="state.filtros.length > 1" class="o_mp_fichas" t-ref="fichas" role="group" aria-label="Filtrar por lo que toca hacer">
+                        <button type="button" class="o_mp_ficha" data-filtro="" t-att-class="{ o_activa: !filtroVigente }"
+                                t-att-aria-pressed="!filtroVigente ? 'true' : 'false'" t-on-click="() => this.filtrar('')">
+                            Todos <span class="o_mp_ficha_cuantos" t-esc="state.activos.length"/>
+                        </button>
+                        <button t-foreach="state.filtros" t-as="f" t-key="f.id" type="button" class="o_mp_ficha" t-att-data-filtro="f.id"
+                                t-att-class="{ o_activa: filtroVigente === f.id }" t-att-aria-pressed="filtroVigente === f.id ? 'true' : 'false'"
+                                t-on-click="() => this.filtrar(f.id)">
+                            <t t-esc="f.nombre"/> <span class="o_mp_ficha_cuantos" t-esc="f.cuantos"/>
+                        </button>
+                    </div>
+                    <section t-foreach="secciones" t-as="seccion" t-key="seccion.id" class="o_mp_seccion" t-att-data-seccion="seccion.id">
+                        <h2><t t-esc="seccion.titulo"/> <span class="o_mp_cuantos" t-esc="seccion.pedidos.length"/></h2>
+                        <div class="o_mp_cuadros">
+                            <TarjetaDePedido t-foreach="seccion.pedidos" t-as="p" t-key="p.id" pedido="p" ocupado="state.ocupado === p.id"
+                                             alAbrir="() => this.abrirChat(p)" alActuar="() => this.actuar(p)"/>
+                        </div>
+                    </section>
+                    <p t-if="!state.activos.length and !state.error" class="o_mp_vacio">No tienes pedidos activos.</p>
+                </t>
+
+                <t t-else="">
+                    <section class="o_mp_seccion" data-seccion="hoy" aria-label="Entregados hoy">
+                        <p t-if="!state.hoy.length" class="o_mp_vacio">Hoy todavía no se ha entregado ninguno.</p>
+                        <div class="o_mp_cuadros">
+                            <TarjetaDePedido t-foreach="state.hoy" t-as="p" t-key="p.id" pedido="p" ocupado="false"
+                                             alAbrir="() => this.abrirChat(p)" alActuar="() => this.actuar(p)"/>
+                        </div>
+                    </section>
+                    <section t-foreach="dias" t-as="dia" t-key="dia.id" class="o_mp_seccion" t-att-data-dia="dia.id">
+                        <h2 t-esc="dia.titulo"/>
+                        <div class="o_mp_cuadros">
+                            <TarjetaDePedido t-foreach="dia.pedidos" t-as="p" t-key="p.id" pedido="p" ocupado="false"
+                                             alAbrir="() => this.abrirChat(p)" alActuar="() => this.actuar(p)"/>
+                        </div>
+                    </section>
+                    <button t-if="!state.anteriores or state.sigueAnteriores" type="button" class="o_mp_mas o_mp_anteriores"
+                            t-att-disabled="state.cargandoAnteriores" t-on-click="verAnteriores">
+                        <t t-if="state.cargandoAnteriores">Buscando…</t>
+                        <t t-elif="state.anteriores">Ver más días</t>
+                        <t t-else="">Ver días anteriores</t>
+                    </button>
+                    <p t-elif="!dias.length" class="o_mp_vacio">No hay entregas de días anteriores.</p>
+                    <p t-else="" class="o_mp_vacio o_mp_fin">Ya no hay más entregas anteriores.</p>
+                </t>
+            </t>
+        </div>
+    </t>
+
+    <!-- Un cuadro: foto, cliente, producto y destino, monto, y abajo UNA cosa. Todo el cuadro abre el chat (el nombre es el botón
+         de verdad, para el teclado y el lector de pantalla); el botón de abajo va encima. -->
+    <t t-name="dcasa_choferes.MisPedidosTarjeta">
+        <article class="o_mp_cuadro" t-att-class="{ o_mp_problema: props.pedido.problema }" t-att-data-orden="props.pedido.id" t-att-data-paso="props.pedido.paso">
+            <div class="o_mp_arriba">
+                <span class="o_mp_foto" aria-hidden="true">
+                    <img t-if="props.pedido.foto" t-att-src="props.pedido.foto" alt="" loading="lazy"/>
+                    <i t-else="" class="fa fa-cube"/>
+                </span>
+                <div class="o_mp_datos">
+                    <div class="o_mp_renglon">
+                        <button type="button" class="o_mp_cliente" t-on-click="props.alAbrir" t-att-title="props.pedido.cliente"><t t-esc="props.pedido.cliente"/></button>
+                        <strong class="o_mp_monto" t-esc="monto"/>
+                    </div>
+                    <p t-if="props.pedido.problema" class="o_mp_motivo" t-esc="props.pedido.motivo" t-att-title="props.pedido.detalle"/>
+                    <p t-else="" class="o_mp_linea" t-esc="linea" t-att-title="linea"/>
+                </div>
+            </div>
+            <button t-if="props.pedido.boton" type="button" class="o_mp_boton" t-att-data-accion="props.pedido.accion" t-att-disabled="props.ocupado" t-on-click="props.alActuar">
+                <i t-if="props.ocupado" class="fa fa-circle-o-notch fa-spin" aria-hidden="true"/> <t t-esc="props.pedido.boton"/>
+            </button>
+            <p t-else="" class="o_mp_estado" t-att-class="{ o_mp_entregado: entregado }" t-att-title="props.pedido.detalle">
+                <i t-if="entregado" class="fa fa-check" aria-hidden="true"/><span t-else="" class="o_mp_punto" aria-hidden="true"/>
+                <t t-esc="textoDelEstado"/>
+            </p>
+        </article>
+    </t>
+
+    <t t-name="dcasa_choferes.MisPedidosCaja">
+        <Dialog title="'Mandar el comprobante a Caja'" size="'md'" contentClass="'o_mp_ventana'">
+            <p class="o_mp_de_quien"><strong t-esc="props.pedido.cliente"/></p>
+            <p t-if="state.cargando" role="status"><i class="fa fa-circle-o-notch fa-spin" aria-hidden="true"/> Buscando las fotos del chat…</p>
+            <t t-elif="state.fotos.length">
+                <p>¿Cuál es el comprobante?</p>
+                <div class="o_mp_fotos" role="radiogroup" aria-label="Fotos que mandó el cliente">
+                    <button t-foreach="state.fotos" t-as="f" t-key="f.id" type="button" role="radio" class="o_mp_foto_chat"
+                            t-att-aria-checked="state.mensajeId === f.id ? 'true' : 'false'" t-att-aria-label="f.nombre + ', ' + f.cuando"
+                            t-on-click="() => (this.state.mensajeId = f.id)">
+                        <img t-if="f.miniatura" t-att-src="f.miniatura" alt=""/>
+                        <span t-else="" class="o_mp_archivo"><i class="fa fa-file-text-o" aria-hidden="true"/> <t t-esc="f.nombre"/></span>
+                        <small t-esc="f.cuando"/>
+                    </button>
+                </div>
+                <button type="button" class="o_mp_no_es" t-att-disabled="state.enviando or !state.mensajeId" t-on-click="noEs">La que escogí no es un comprobante</button>
+                <div class="o_mp_formas" role="radiogroup" aria-label="Forma de pago">
+                    <span>Forma de pago</span>
+                    <button t-foreach="formas" t-as="f" t-key="f[0]" type="button" role="radio" t-att-aria-checked="state.forma === f[0] ? 'true' : 'false'"
+                            t-on-click="() => (this.state.forma = f[0])" t-esc="f[1]"/>
+                </div>
+            </t>
+            <p t-elif="!state.error" class="o_mp_sin_fotos">Este cliente todavía no ha mandado su comprobante por el chat. Pídeselo ahí.</p>
+            <p t-if="state.error" class="o_mp_aviso o_mp_error" role="alert" t-esc="state.error"/>
+            <t t-set-slot="footer">
+                <button t-if="state.fotos.length" type="button" class="btn btn-primary o_mp_confirmar" t-att-disabled="state.enviando or !state.mensajeId"
+                        t-on-click="() => this.mandar({ mensaje_id: state.mensajeId, forma: state.forma })">Mandar a Caja</button>
+                <button type="button" class="btn btn-secondary o_mp_al_chat" t-on-click="irAlChat">Abrir el chat</button>
+            </t>
+        </Dialog>
+    </t>
+
+    <t t-name="dcasa_choferes.MisPedidosEntrega">
+        <Dialog title="'¿Cómo se entrega?'" size="'md'" contentClass="'o_mp_ventana'">
+            <p class="o_mp_de_quien"><strong t-esc="props.pedido.cliente"/> · <t t-esc="props.pedido.producto"/></p>
+            <div class="o_mp_opciones">
+                <button type="button" class="o_mp_opcion" data-entrega="domicilio" t-on-click="irAlChat">
+                    <i class="fa fa-truck" aria-hidden="true"/>
+                    <span><strong>A domicilio o por sucursal</strong><small>Se abre el chat para poner el envío y la ubicación</small></span>
+                </button>
+                <button type="button" class="o_mp_opcion" data-entrega="retiro" t-att-disabled="state.enviando" t-on-click="() => this.mandar({})">
+                    <i class="fa fa-shopping-bag" aria-hidden="true"/>
+                    <span><strong>Retira en la tienda</strong><small>Sin envío</small></span>
+                </button>
+            </div>
+            <p t-if="state.error" class="o_mp_aviso o_mp_error" role="alert" t-esc="state.error"/>
+            <t t-set-slot="footer">
+                <button type="button" class="btn btn-secondary" t-on-click="props.close">Cancelar</button>
+            </t>
+        </Dialog>
+    </t>
+
+    <t t-name="dcasa_choferes.MisPedidosOtraFoto">
+        <Dialog title="'Pedir otra foto'" size="'md'" contentClass="'o_mp_ventana'">
+            <p class="o_mp_de_quien"><strong t-esc="props.pedido.cliente"/></p>
+            <p class="o_mp_motivo" t-esc="props.pedido.motivo"/>
+            <label class="o_mp_campo">
+                <span>Este mensaje le llega al cliente. Puedes cambiarlo.</span>
+                <textarea class="form-control o_mp_texto" rows="4" maxlength="600" t-model="state.texto"/>
+            </label>
+            <p t-if="state.error" class="o_mp_aviso o_mp_error" role="alert" t-esc="state.error"/>
+            <t t-set-slot="footer">
+                <button type="button" class="btn btn-primary o_mp_confirmar" t-att-disabled="state.enviando or !state.texto.trim()"
+                        t-on-click="() => this.mandar({ texto: state.texto })">Enviar al cliente</button>
+                <button type="button" class="btn btn-secondary o_mp_al_chat" t-on-click="irAlChat">Abrir el chat</button>
+            </t>
+        </Dialog>
+    </t>
+</templates>

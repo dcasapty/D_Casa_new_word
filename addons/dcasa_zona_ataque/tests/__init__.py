@@ -76,6 +76,7 @@ from . import test_vence_y_entrega_navegador
 from . import test_firma_sin_asistentes
 from . import test_plantillas_oficiales
 from . import test_web_pago_aviso
+from . import test_cola_completa
 from . import test_cola_rendimiento
 from . import test_cola_orden_estable
 from . import test_cola_ya_escritos
@@ -99,7 +100,8 @@ from . import test_caja_herramientas
 from . import test_caja_herramientas_navegador
 from . import test_aviso_entrega_atrasada
 from . import test_usuario_persona_agente
-from . import test_franja_pedido
+from . import test_comprobante_conversaciones
+from . import test_franja_pedido, test_linea_del_pedido_navegador
 from . import test_enlace_pago
 from . import test_ficha_p0
 from . import test_ficha_p0_navegador
@@ -108,6 +110,9 @@ from . import test_cola_filtros
 from . import test_guardia_persona
 from . import test_envio_ubicacion
 from . import test_envio_ubicacion_navegador
+from . import test_envio_conversaciones
+from . import test_envio_entrega_zona
+from . import test_envio_entrega_navegador
 from . import test_sofia_bloque_zona
 from . import test_sofia_bloque_acumulados_zona
 from . import test_etapa_venta
@@ -117,3 +122,15 @@ from . import test_caso_fuera_de_cola
 from . import test_entradas_por_mes
 
 from . import test_persona_unica
+from . import test_enlace_pago_vendedoras
+from . import test_venta_propia
+
+from . import test_guardia_todos_los_caminos
+from . import test_lista_y_leido
+from . import test_lista_y_ficha_navegador
+from . import test_pago_wa, test_pago_inicio, test_pago_inicio_navegador
+from . import test_pago_columnas, test_pago_columnas_navegador
+from . import test_solo_interno_caminos
+from . import test_compra_cliente
+from . import test_compra_cliente_navegador
+from . import test_enlace_vigencia

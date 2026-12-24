@@ -48,15 +48,15 @@ from odoo.addons.dcasa_conversaciones.models import ritmo_qr as RQ
 from odoo.addons.dcasa_conversaciones.models import seguimiento_qr as Q
 from odoo.addons.dcasa_conversaciones.models.conversacion_panel import MAX_RESPUESTA
 from odoo.addons.dcasa_conversaciones.models.conversacion_panel_catalogo import nombre_de_foto, pie_de_foto
-from odoo.addons.dcasa_conversaciones.models.mensaje import CLAVE_SISTEMA
 from odoo.addons.dcasa_invoice.models.account_move import ANTICIPO_MINIMO
 from odoo.exceptions import UserError
+from odoo.fields import Domain
 
 from .caso_api import _entero, _iso
 from .comprobante import ESTADOS as ESTADOS_DE_COMPROBANTE
-from .comprobante import FORMAS as FORMAS_DE_COMPROBANTE
 from .comprobante import MAX_NOTA
-from .conversacion import CLAVE_PERMISO, MOTIVO_ZONA, PERMISO_DE_LA_ZONA
+from .comprobante_reglas import ESTADOS_PARA_COBRAR
+from .conversacion import CLAVE_AVISOS_GUARDIA, CLAVE_PERMISO, MOTIVO_ZONA, PERMISO_DE_LA_ZONA, AvisosDeLaGuardia
 from .evento import CLAVE_ACCION_DE_BRIAN
 
 _logger = logging.getLogger(__name__)
@@ -66,7 +66,6 @@ FORMAS_DE_PAGO = ('web', 'tarjeta', 'yappy', 'abono')
 # la lista de formas. El comprobante sí conserva «Transferencia» (``comprobante.FORMAS``): un cliente pudo haber pagado
 # así antes del cambio y Caja tiene que reconocerlo.
 FORMA_RETIRADA = 'transferencia'
-ESTADOS_PARA_COBRAR = ('draft', 'sent', 'sale')
 # Dos pulsaciones de «Mandar la factura» en este rato mandan un solo PDF.
 MINUTOS_FACTURA_REPETIDA = 10
 MAX_COMPROBANTES = 100
@@ -115,7 +114,9 @@ class ZaCasoCierre(models.Model):
         ``material``: la cotización, el pago o la factura que pidió el cliente (cuenta para el ritmo del QR, pero en un
         chat vivo no espera; ver ``dcasa_conversaciones/models/ritmo_qr.py``). Las fotos del catálogo, no."""
         caso = self._za_caso_para(caso_id, bloquear=True)
-        caso = self._za_como(caso, usuario, brian_accion)
+        # Lo que la guardia avise o quite se le dice a quien envió (``aviso_guardia``).
+        avisos_guardia = AvisosDeLaGuardia()
+        caso = self._za_como(caso, usuario, brian_accion).with_context(**{CLAVE_AVISOS_GUARDIA: avisos_guardia})
         env = caso.env
         Conversacion = env['dcasa.conversacion']
         if env['dcasa.za.ajustes'].obtener().pausada:
@@ -179,7 +180,8 @@ class ZaCasoCierre(models.Model):
                          'programado_para': enviado.get('programado_para'),
                          'conversacion_id': enviado.get('conversacion_id')}
         caso.invalidate_recordset()
-        resultado.update({'ya_estaba': False, 'caso': caso._za_fila(self._za_contacto_de(caso), usuario)})
+        resultado.update({'ya_estaba': False, 'caso': caso._za_fila(self._za_contacto_de(caso), usuario),
+                          'aviso_guardia': avisos_guardia[0] if avisos_guardia else None})
         return resultado
 
     @api.private
@@ -225,7 +227,7 @@ class ZaCasoCierre(models.Model):
     def za_enviar_cotizacion(self, caso_id, orden_id=None, texto=None):
         """Manda la cotización en PDF por el QR, con todos los frenos (ver el contrato arriba)."""
         usuario = self._za_quien(escribe=True)
-        return self._za_enviar_cotizacion(caso_id, orden_id, texto, usuario)
+        return self._za_escrito_a_mano(texto)._za_enviar_cotizacion(caso_id, orden_id, texto, usuario)
 
     @api.private
     @api.model
@@ -266,6 +268,7 @@ class ZaCasoCierre(models.Model):
         orden = orden.with_env(caso.env)
         if orden.state == 'draft':
             orden.action_quotation_sent()
+        self.env['dcasa.envio.reglas']._ya_se_mando(orden)
         orden.message_post(body=self.env._('Enviada en PDF por la Zona (%(quien)s) por el WhatsApp de seguimiento.',
                                            quien=usuario.name), subtype_xmlid='mail.mt_note')
         if orden.opportunity_id:
@@ -285,7 +288,7 @@ class ZaCasoCierre(models.Model):
     def za_enviar_foto_catalogo(self, caso_id, producto_id, fotos=None, texto=None):
         """Manda las fotos de un producto publicado, con su pie (nombre, precio + ITBMS, medidas y enlace)."""
         usuario = self._za_quien(escribe=True)
-        return self._za_enviar_foto_catalogo(caso_id, producto_id, fotos, texto, usuario)
+        return self._za_escrito_a_mano(texto)._za_enviar_foto_catalogo(caso_id, producto_id, fotos, texto, usuario)
 
     @api.private
     @api.model
@@ -378,9 +381,17 @@ class ZaCasoCierre(models.Model):
             numero=numero, minimo=f'{minimo:,.2f}', aviso=AVISO_COMPROBANTE), [f'${minimo:,.2f}']
 
     @api.model
-    def za_enviar_pago(self, caso_id, orden_id, como):
-        """Le dice al cliente cómo pagar (``como``: web · tarjeta · yappy · abono), por el QR."""
+    def za_enviar_pago(self, caso_id, orden_id, como, confirmado=False):
+        """Le dice al cliente cómo pagar (``como``: web · tarjeta · yappy · abono), por el QR. Si va a una zona sin
+        tarifa no sale nada: ``confirmar`` trae el aviso y se vuelve a llamar con ``confirmado=True``."""
         usuario = self._za_quien(escribe=True)
+        if como in FORMAS_DE_PAGO:
+            orden = self._za_orden_del_caso(self._za_caso_para(caso_id), orden_id, estados=ESTADOS_PARA_COBRAR)
+            if confirmado is True:
+                self.env['dcasa.envio.reglas']._confirmar_aparte(orden, usuario)
+            sin_tarifa = '' if confirmado is True else self.env['dcasa.enlace.pago']._aviso_sin_tarifa(orden)
+            if sin_tarifa:
+                return {'enviado': False, 'ya_estaba': False, 'confirmar': sin_tarifa}
         return self._za_enviar_pago(caso_id, orden_id, como, usuario)
 
     @api.private
@@ -396,6 +407,12 @@ class ZaCasoCierre(models.Model):
         if orden.currency_id.compare_amounts(orden.amount_total, 0) <= 0:
             raise UserError(self.env._('La venta %s no tiene nada que cobrar.', orden.name))
         self._za_exigir_que_no_sea_ajena(caso, orden)
+        if orden._dcasa_uno_express_por_confirmar():
+            raise UserError(self.env._('%s va por Uno Express y todavía no tiene precio: pónselo en «🚚 ¿Cómo se '
+                                       'entrega?» antes de decirle al cliente cómo pagar.', orden.name))
+        if orden._dcasa_aparte_por_confirmar():
+            raise UserError(self.env._('%s Una persona tiene que confirmarlo antes: no se mandó nada.',
+                                       self.env['dcasa.enlace.pago']._aviso_sin_tarifa(orden)))
         cuerpo, esencial = self._za_texto_de_pago(orden, como)
 
         def armar_texto(caso_, sigue):
@@ -403,6 +420,8 @@ class ZaCasoCierre(models.Model):
 
         self._za_marcar_venta(caso, orden)
         resultado = self._za_mandar(caso_id, armar_texto, usuario, None, brian_accion, esencial)
+        if como != 'abono':
+            self.env['dcasa.envio.reglas']._tiene_el_enlace(orden)
         if not resultado['ya_estaba']:
             caso = self._za_como(self._za_caso_para(caso_id), usuario, brian_accion)
             caso.env['dcasa.za.evento']._anotar(
@@ -423,7 +442,7 @@ class ZaCasoCierre(models.Model):
     def za_enviar_factura(self, caso_id, factura_id, texto=None):
         """Manda la factura publicada del cliente en PDF por el QR (la misma puerta de siempre)."""
         usuario = self._za_quien(escribe=True)
-        return self._za_enviar_factura(caso_id, factura_id, texto, usuario)
+        return self._za_escrito_a_mano(texto)._za_enviar_factura(caso_id, factura_id, texto, usuario)
 
     @api.private
     @api.model
@@ -494,76 +513,27 @@ class ZaCasoCierre(models.Model):
     @api.model
     def _za_enviar_comprobante_a_caja(self, caso_id, mensaje_id, orden_id, forma, usuario, brian_accion=None):
         mensaje_id = _entero(mensaje_id, 'mensaje_id', minimo=1)
-        if forma is not None and forma not in dict(FORMAS_DE_COMPROBANTE):
-            raise UserError(self.env._('«forma» es una de estas: %s.', ', '.join(dict(FORMAS_DE_COMPROBANTE))))
         caso = self._za_caso_para(caso_id, bloquear=True)
         caso = self._za_como(caso, usuario, brian_accion)
         caso._za_exigir_turno(usuario)
         env = caso.env
         mensaje = env['dcasa.mensaje'].browse(mensaje_id).exists()
         chats = caso.conversacion_id | caso.conversacion_oficial_id
-        if not mensaje or mensaje.conversacion_id not in chats or mensaje.autor != 'cliente' \
-                or mensaje.tipo != 'mensaje' or not mensaje.adjunto_ids:
-            raise UserError(env._('Ese no es un mensaje del cliente con un comprobante (una foto o un archivo).'))
-        orden = self._za_orden_del_caso(caso, orden_id, estados=ESTADOS_PARA_COBRAR)
-        if orden.currency_id.compare_amounts(orden.amount_total, 0) <= 0:
-            raise UserError(env._('La venta %s no tiene nada que cobrar.', orden.name))
-        self._za_exigir_que_no_sea_ajena(caso, orden)
-        Comprobante = env['dcasa.za.comprobante']
-        existente = Comprobante.search([('mensaje_id', '=', mensaje.id), ('estado', '!=', 'rechazado')], limit=1)
-        if existente:
-            return {'comprobante': existente._como_dict(), 'ya_estaba': True}
-        falta = self._za_lo_que_falta_para_entregar(orden)
-        if falta:
-            # Plan pago → chofer (2026-12-18): sin esto Bodega la deja en «Sin definir» y no le cae a ningún chofer.
-            # Desde el 2026-12-19, a domicilio también hace falta la ubicación exacta (``entrega_obligatoria.py``).
-            raise UserError(env._('Antes de mandar el comprobante a Caja, %s', falta))
-        self._za_marcar_venta(caso, orden)
-        # El comprobante es sensible desde que se manda a Caja: ningún agente lo ve (ni su texto).
-        mensaje.adjunto_ids.write({'dcasa_sensible': True})
-        mensaje.with_context(**{CLAVE_SISTEMA: True}).write({'tiene_sensible': True})
-        comprobante = Comprobante.create({
-            'caso_id': caso.id, 'orden_id': orden.id, 'mensaje_id': mensaje.id, 'forma': forma or False,
-            'adjunto_ids': [(6, 0, mensaje.adjunto_ids.ids)], 'enviado_por': usuario.id})
-        factura = comprobante._factura_para_cobrar()
-        comprobante.write({
-            'factura_id': factura.id or False,
-            'monto_esperado': factura.amount_residual if factura else orden.amount_total})
-        caso._za_avisar_a_caja(comprobante)
-        env['dcasa.za.evento']._anotar(
-            caso, 'nota', env['dcasa.conversacion']._za_canal_de(usuario),
-            env._('Mandó a Caja el comprobante de %s.', orden.name), usuario,
-            datos={'comprobante_id': comprobante.id, 'orden_id': orden.id})
-        return {'comprobante': comprobante._como_dict(), 'ya_estaba': False}
+        Reglas = env['dcasa.comprobante.reglas']
+        Reglas._exigir_comprobante(mensaje, chats)
+        orden = self._za_orden_del_caso(caso, orden_id, estados=ESTADOS_PARA_COBRAR).with_env(env)
+        return Reglas._mandar(orden, mensaje, chats, forma, usuario, 'zona', caso)
 
-    def _za_avisar_a_caja(self, comprobante):
-        """Avisa a Caja, con lo mínimo (quién, qué pedido y cuánto; nada del comprobante): por Telegram y, si a nadie le
-        llegó, con una tarea en el pedido. Nunca falla."""
-        self.ensure_one()
-        grupo = self.env.ref('dcasa_base.group_caja')
-        # Texto ⚠6: solo personas reales de Caja (ni agentes de IA ni el usuario técnico).
-        cajas = self.env['res.users'].sudo().search([('all_group_ids', 'in', grupo.ids), ('share', '=', False)])
-        cajas = cajas.filtered(lambda u: not u._is_superuser() and not u._brian_es_agente())
-        orden = comprobante.sudo().orden_id
-        texto = self.env._(
-            '💵 Comprobante por validar: %(cliente)s, pedido %(orden)s, esperado $%(monto)s. Ábrelo en Facturación › '
-            'Clientes › Comprobantes de la Zona.', cliente=self.partner_id.display_name, orden=orden.name,
-            monto=f'{comprobante.sudo().monto_esperado:,.2f}')
-        enviados = self._za_avisar_a(cajas, texto)
-        if enviados:
-            return enviados
-        try:
-            with self.env.cr.savepoint():
-                for caja in cajas[:3]:
-                    # Texto ⚠7: sin el correo automático «le acaba de asignar la siguiente actividad».
-                    orden.sudo().with_context(mail_activity_quick_update=True).activity_schedule(
-                        'mail.mail_activity_data_todo', user_id=caja.id, summary=self.env._(
-                            'Validar el comprobante de %s', self.partner_id.display_name)[:200],
-                        note=self.env._('La Zona mandó un comprobante de pago: míralo en Facturación › Clientes › '
-                                        'Comprobantes de la Zona.'))
-        except Exception:   # noqa: BLE001 — el aviso es un extra
-            _logger.warning('Zona de Ataque: no se pudo dejar la tarea para Caja.', exc_info=True)
-        return 0
+    @api.model
+    def za_es_comprobante(self, caso_id, mensaje_id, es):
+        """La persona dice si la foto del cliente es un comprobante de pago («No es un comprobante» en una cédula, o «Sí
+        es un comprobante» si Juan se confundió). De las dos formas queda sensible: ningún agente la ve."""
+        self._za_quien(permitir_agente=False)
+        caso = self._za_caso_para(caso_id, abierto=False)
+        mensaje = self.env['dcasa.mensaje'].sudo().browse(_entero(mensaje_id, 'mensaje_id', minimo=1)).exists()
+        if not mensaje or mensaje.conversacion_id not in caso.conversacion_id | caso.conversacion_oficial_id:
+            raise UserError(self.env._('Ese mensaje no es de este cliente.'))
+        return self.env['dcasa.comprobante.reglas']._marcar(mensaje, es is True)
 
     @api.model
     def za_proponer_comprobante(self, comprobante_id, cuadra, nota=None):
@@ -590,9 +560,9 @@ class ZaCasoCierre(models.Model):
         env = comprobante.env
         dice = env._('cuadra') if cuadra else env._('no cuadra')
         env['dcasa.za.evento']._anotar(
-            comprobante.caso_id, 'nota', env['dcasa.conversacion']._za_canal_de(usuario),
+            comprobante.caso_id or None, 'nota', env['dcasa.conversacion']._za_canal_de(usuario),
             env._('Propuso que el comprobante de %(orden)s %(dice)s.', orden=comprobante.orden_id.name, dice=dice),
-            usuario, datos={'comprobante_id': comprobante.id, 'cuadra': cuadra})
+            usuario, datos={'comprobante_id': comprobante.id, 'cuadra': cuadra}, cliente=comprobante.partner_id)
         return {'comprobante': comprobante._como_dict()}
 
     @api.model
@@ -605,9 +575,14 @@ class ZaCasoCierre(models.Model):
         if estado != 'todos' and estado not in dict(ESTADOS_DE_COMPROBANTE):
             raise UserError(self.env._('«estado» es uno de estos: todos, %s.', ', '.join(dict(ESTADOS_DE_COMPROBANTE))))
         limite = _entero(limite, 'limite', minimo=1, maximo=MAX_COMPROBANTES)
-        dominio = [] if estado == 'todos' else [('estado', '=', estado)]
+        dominio = Domain.TRUE if estado == 'todos' else Domain('estado', '=', estado)
         if caso_id is not None:
-            dominio.append(('caso_id', '=', self._za_caso_para(caso_id, abierto=False).id))
+            # También los de sus chats que se mandaron desde Conversaciones, sin caso: el estado se ve en su foto.
+            caso = self._za_caso_para(caso_id, abierto=False)
+            chats = caso.conversacion_id | caso.conversacion_oficial_id
+            dominio &= Domain('caso_id', '=', caso.id) | Domain('mensaje_id.conversacion_id', 'in', chats.ids)
+        elif self._za_solo_agente(self.env.user):
+            dominio &= Domain('caso_id', '!=', False)      # un agente solo trabaja lo de la cola
         filas = self.env['dcasa.za.comprobante'].sudo().search(dominio, limit=limite)
         return {'comprobantes': [fila._como_dict() for fila in filas], 'estado': estado}
 

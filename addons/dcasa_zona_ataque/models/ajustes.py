@@ -43,11 +43,12 @@ def es_gerencia(usuario):
 
 
 def es_persona(usuario):
-    return usuario.has_group(GRUPO_PERSONA)
+    """Vacío es «no»: una venta puede no tener vendedora y ``has_group`` sobre un usuario vacío falla."""
+    return bool(usuario) and usuario.has_group(GRUPO_PERSONA)
 
 
 def es_agente(usuario):
-    return usuario.has_group(GRUPO_AGENTE)
+    return bool(usuario) and usuario.has_group(GRUPO_AGENTE)
 
 
 class ZaAjustes(models.Model):

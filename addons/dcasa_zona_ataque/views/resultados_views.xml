@@ -9,6 +9,7 @@
             <xpath expr="//sheet" position="inside">
                 <group string="Resultados">
                     <field name="inicio_en"/>
+                    <field name="venta_propia_desde" readonly="1"/>
                     <div class="text-muted" colspan="2">Se llena sola cuando el primer cliente pasa a la Zona. De aquí hacia
                         adelante es «con la Zona»; lo anterior, «antes». Corrígela solo si el primer caso fue una prueba.</div>
                 </group>
@@ -28,6 +29,7 @@
                 <field name="partner_id"/>
                 <field name="canal_de_compra" widget="badge"/>
                 <field name="forma"/>
+                <field name="motivo" optional="show"/>
                 <field name="persona_id"/>
                 <field name="vendedora_id" optional="show"/>
                 <field name="neto" sum="Total"/>
@@ -57,6 +59,7 @@
                             <field name="pagada_el"/>
                             <field name="canal_de_compra"/>
                             <field name="via"/>
+                            <field name="motivo"/>
                             <field name="neto"/>
                             <field name="devuelto"/>
                             <field name="neto_final"/>
@@ -107,6 +110,7 @@
                 <group>
                     <filter name="por_canal" string="Dónde compró" context="{'group_by': 'canal_de_compra'}"/>
                     <filter name="por_persona" string="Persona" context="{'group_by': 'persona_id'}"/>
+                    <filter name="por_motivo" string="Por qué cuenta" context="{'group_by': 'motivo'}"/>
                     <filter name="por_forma" string="Recorrido" context="{'group_by': 'forma'}"/>
                     <filter name="por_dia" string="Día de pago" context="{'group_by': 'pagada_el:day'}"/>
                 </group>
@@ -207,7 +211,10 @@
                             cliente al que la Zona le escribió ANTES de pagar. Se suma: la paga la empresa y no se le quita a
                             la vendedora (su comisión, su bono por meta y sus puntos no cambian).
                             <strong>Bono:</strong> sin techo ni umbral, porque la Zona no tiene salario.</p>
-                        <p>Si la Zona no le escribió al cliente antes de que pagara, no hay comisión. Las ventas del sitio web
+                        <p>También cuenta, sin mensaje, la venta que la persona de la Zona cotizó o de la que es la vendedora
+                            (paga el % de tienda, salvo que se cierre desde un caso de la Zona). Si nadie de la Zona le
+                            escribió, le cotizó ni le vendió al cliente, no hay comisión. Cada venta paga una sola vez.
+                            Las ventas del sitio web
                             no pagan a la Zona aunque haya enlace o mensaje: su comisión es la de siempre y la Zona queda
                             solo como un dato.</p>
                     </div>

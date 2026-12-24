@@ -1,0 +1,321 @@
+// «Mis pedidos»: cuadros limpios. Usa las variables de la marca de la Zona (`--za-*`, `dcasa_zona_ataque/static/src/comun`),
+// que de noche ya traen los grises nativos de Odoo. Plano: sin degradados ni sombras. Sin amarillo: aquí nada va sobre azul
+// más que el texto blanco de los botones.
+
+// La regla fuerte del scroll: el gestor de acciones de Odoo corta lo que no cabe (docs/CONTEXTO_AGENTICO.md).
+.o_web_client > .o_action_manager > .o_mp.o_action {
+    display: block;
+    overflow-y: auto;
+    > * { flex-shrink: 0; }
+}
+
+.o_mp {
+    height: 100%;
+    padding: 28px 32px 40px;
+    background: var(--za-fondo, #F6F5F2);
+    color: var(--za-tinta, #0E1A33);
+    font-family: var(--za-f-cuerpo, "Inter", system-ui, sans-serif);
+
+    h1, h2, p { margin: 0; font-family: inherit; }
+    button { font-family: inherit; }
+    button:focus-visible, select:focus-visible { outline: 3px solid var(--za-foco, #1340B1); outline-offset: 2px; }
+
+    .o_mp_cabeza {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        margin-bottom: 22px;
+        h1 { margin-right: auto; font-size: 28px; font-weight: 700; color: var(--za-marino, #0B1F52); }
+    }
+    .o_mp_persona, .o_mp_buscar {
+        height: 46px;
+        border: 1px solid var(--za-linea-fuerte, #CDD4E2);
+        border-radius: 10px;
+        background-color: var(--za-superficie, #FFFFFF);
+        color: var(--za-tinta, #0E1A33);
+        font-size: 15px;
+    }
+    .o_mp_persona { width: auto; max-width: 240px; padding: 0 36px 0 12px; }
+    .o_mp_buscar {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        width: 260px;
+        margin: 0;
+        padding: 0 14px;
+        &:focus-within { border-color: var(--za-azul, #1340B1); }
+        i { color: var(--za-tinta-2, #44506A); }
+        input {
+            flex: 1;
+            min-width: 0;
+            border: 0;
+            outline: 0;
+            background: transparent;
+            color: inherit;
+            &::placeholder { color: var(--za-tinta-2, #44506A); opacity: 1; }
+        }
+    }
+    .o_mp_lupa {
+        display: none;
+        width: 44px;
+        height: 44px;
+        border: 0;
+        background: transparent;
+        color: var(--za-azul, #1340B1);
+        font-size: 20px;
+    }
+
+    .o_mp_pestanas {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        margin-bottom: 26px;
+        button {
+            min-height: 44px;
+            padding: 0 20px;
+            border: 1px solid var(--za-linea-fuerte, #CDD4E2);
+            border-radius: 999px;
+            background: var(--za-superficie, #FFFFFF);
+            color: var(--za-tinta, #0E1A33);
+            font-size: 15px;
+            font-weight: 600;
+            &[aria-selected="true"] {
+                border-color: var(--za-relleno, #1340B1);
+                background: var(--za-relleno, #1340B1);
+                color: var(--za-en-relleno, #FFFFFF);
+            }
+        }
+    }
+
+    // Las fichas de «lo que toca hacer»: más chicas que las pestañas y sin relleno, para que no compitan con ellas. La
+    // escogida lleva el tinte azul muy claro (de noche, su gris) y el borde de acento.
+    .o_mp_fichas { display: flex; flex-wrap: wrap; gap: 8px; margin: -10px 0 24px; }
+    .o_mp_ficha {
+        display: inline-flex;
+        flex: none;
+        align-items: center;
+        gap: 7px;
+        min-height: 36px;
+        padding: 0 14px;
+        border: 1px solid var(--za-linea-fuerte, #CDD4E2);
+        border-radius: 999px;
+        background: var(--za-superficie, #FFFFFF);
+        color: var(--za-tinta-2, #44506A);
+        font-size: 14px;
+        font-weight: 500;
+        white-space: nowrap;
+        &:hover { border-color: var(--za-azul, #1340B1); }
+        &.o_activa {
+            border-color: var(--za-azul, #1340B1);
+            background: var(--za-azul-suave, #F2F6FE);
+            color: var(--za-azul, #1340B1);
+            font-weight: 600;
+        }
+    }
+    .o_mp_ficha_cuantos { font-weight: 700; }
+
+    .o_mp_seccion {
+        margin-bottom: 28px;
+        h2 { margin-bottom: 12px; font-size: 17px; font-weight: 700; color: var(--za-tinta, #0E1A33); }
+    }
+    .o_mp_cuantos { margin-left: 5px; font-size: 15px; font-weight: 600; color: var(--za-tinta-2, #44506A); }
+    .o_mp_cuadros { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 14px; }
+    .o_mp_vacio { padding: 10px 0; color: var(--za-tinta-2, #44506A); }
+
+    .o_mp_cuadro {
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+        padding: 16px;
+        border: 1px solid var(--za-linea, #E4E8F0);
+        border-radius: 14px;
+        background: var(--za-superficie, #FFFFFF);
+        cursor: pointer;
+        &:hover { border-color: var(--za-azul-borde, #C3D2F6); }
+    }
+    .o_mp_arriba { display: flex; align-items: center; gap: 13px; margin-bottom: 14px; }
+    .o_mp_foto {
+        display: flex;
+        flex: none;
+        align-items: center;
+        justify-content: center;
+        width: 54px;
+        height: 54px;
+        overflow: hidden;
+        border-radius: 10px;
+        background: var(--za-perla, #EEF1F6);
+        color: var(--za-marino, #0B1F52);
+        font-size: 24px;
+        img { width: 100%; height: 100%; object-fit: cover; }
+    }
+    .o_mp_datos { flex: 1; min-width: 0; }
+    .o_mp_renglon { display: flex; align-items: baseline; gap: 10px; }
+    .o_mp_cliente {
+        flex: 1;
+        min-width: 0;
+        padding: 0;
+        overflow: hidden;
+        border: 0;
+        background: transparent;
+        color: var(--za-tinta, #0E1A33);
+        font-size: 16px;
+        font-weight: 600;
+        text-align: left;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        // Tocar cualquier parte del cuadro es tocar el nombre: abre el chat.
+        &::after { content: ""; position: absolute; inset: 0; border-radius: 14px; }
+        &:focus-visible { outline: 0; }
+        &:focus-visible::after { outline: 3px solid var(--za-foco, #1340B1); outline-offset: 2px; }
+    }
+    .o_mp_monto { flex: none; font-size: 16px; font-weight: 700; }
+    .o_mp_linea { overflow: hidden; color: var(--za-tinta-2, #44506A); font-size: 14px; text-overflow: ellipsis; white-space: nowrap; }
+
+    .o_mp_boton {
+        position: relative;     // encima del toque que abre el chat
+        z-index: 1;
+        width: 100%;
+        min-height: 44px;
+        margin-top: auto;
+        border: 0;
+        border-radius: 9px;
+        background: var(--za-relleno, #1340B1);
+        color: var(--za-en-relleno, #FFFFFF);
+        font-size: 15px;
+        font-weight: 600;
+        &:hover { background: var(--za-relleno-2, #0F3591); }
+        &:disabled { opacity: 0.7; }
+    }
+    .o_mp_estado {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        margin-top: auto;
+        padding-top: 13px;
+        border-top: 1px solid var(--za-linea, #E4E8F0);
+        font-size: 14px;
+        font-weight: 500;
+    }
+    .o_mp_punto { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--za-azul, #1340B1); }
+    .o_mp_entregado { color: var(--za-bien, #0F6B3C); }
+
+    .o_mp_problema {
+        border-color: var(--za-mal-linea, #F0B8B8);
+        &:hover { border-color: var(--za-mal, #A61B1B); }
+        .o_mp_foto { background: var(--za-mal-fondo, #FDECEC); color: var(--za-mal, #A61B1B); }
+        .o_mp_motivo { display: -webkit-box; overflow: hidden; font-size: 14px; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+    }
+
+    .o_mp_mas {
+        display: block;
+        min-width: 260px;
+        min-height: 46px;
+        padding: 0 20px;
+        border: 1px solid var(--za-linea-fuerte, #CDD4E2);
+        border-radius: 9px;
+        background: var(--za-superficie, #FFFFFF);
+        color: var(--za-tinta, #0E1A33);
+        font-size: 15px;
+        font-weight: 600;
+        &:hover { border-color: var(--za-azul, #1340B1); }
+    }
+
+    @include media-breakpoint-down(md) {
+        padding: 14px 16px 28px;
+        .o_mp_cabeza {
+            flex-wrap: wrap;
+            gap: 8px 10px;
+            margin-bottom: 14px;
+            h1 { font-size: 22px; }
+        }
+        .o_mp_lupa { display: block; }
+        .o_mp_buscar { display: none; order: 3; width: 100%; }
+        .o_mp_buscar input::-webkit-search-cancel-button { display: none; }   // la «×» de arriba ya cierra el buscador
+        .o_mp_persona { order: 4; width: 100%; max-width: none; }
+        &.o_mp_buscador_abierto .o_mp_buscar { display: flex; }
+        .o_mp_pestanas { gap: 8px; margin-bottom: 20px; button { padding: 0 16px; } }
+        // En el celular las fichas van en un solo renglón que se corre con el dedo (la página no se mueve de lado).
+        .o_mp_fichas {
+            flex-wrap: nowrap;
+            margin: -6px -16px 18px;
+            padding: 3px 16px;
+            overflow-x: auto;
+            scrollbar-width: none;
+            &::-webkit-scrollbar { display: none; }
+        }
+        .o_mp_ficha { min-height: 44px; padding: 0 16px; }
+        .o_mp_cuadros { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+        .o_mp_mas { width: 100%; }
+    }
+}
+
+// Fuera de la página también: las ventanas de los botones cuelgan del cuerpo del panel.
+.o_mp_motivo { color: var(--za-mal, #A61B1B); font-weight: 600; }
+.o_mp_aviso {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 14px;
+    .o_mp & { margin-bottom: 18px; }
+    padding: 11px 14px;
+    border: 1px solid;
+    border-radius: 10px;
+    font-size: 14px;
+    &.o_mp_error { border-color: var(--za-mal-linea, #F0B8B8); background: var(--za-mal-fondo, #FDECEC); color: var(--za-mal, #A61B1B); }
+    &.o_mp_exito { border-color: var(--za-bien-linea, #BFE0CC); background: var(--za-bien-fondo, #E6F4EC); color: var(--za-bien, #0F6B3C); }
+    .o_mp_avisar { color: inherit; font-weight: 700; text-decoration: underline; }
+}
+
+.o_mp_ventana {
+    .o_mp_fotos { display: flex; flex-wrap: wrap; gap: 10px; max-height: 320px; margin-bottom: 16px; padding: 3px; overflow-y: auto; }
+    .o_mp_foto_chat {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        width: 128px;
+        padding: 6px;
+        border: 2px solid var(--za-linea, #E4E8F0);
+        border-radius: 10px;
+        background: var(--za-superficie, #FFFFFF);
+        color: var(--za-tinta-2, #44506A);
+        &[aria-checked="true"] { border-color: var(--za-azul, #1340B1); background: var(--za-azul-suave, #F2F6FE); }
+        img, .o_mp_archivo { width: 100%; height: 118px; border-radius: 6px; object-fit: cover; }
+        .o_mp_archivo { display: flex; align-items: center; overflow: hidden; font-size: 13px; overflow-wrap: anywhere; }
+    }
+    .o_mp_no_es { margin-bottom: 12px; border: 0; padding: 0; min-height: 32px; background: none; color: var(--za-azul, #1340B1); font-size: 14px; font-weight: 600; text-decoration: underline; }
+    .o_mp_formas {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+        button {
+            min-height: 40px;
+            padding: 0 16px;
+            border: 1px solid var(--za-linea-fuerte, #CDD4E2);
+            border-radius: 999px;
+            background: var(--za-superficie, #FFFFFF);
+            color: var(--za-tinta, #0E1A33);
+            font-weight: 600;
+            &[aria-checked="true"] { border-color: var(--za-relleno, #1340B1); background: var(--za-relleno, #1340B1); color: var(--za-en-relleno, #FFFFFF); }
+        }
+    }
+    .o_mp_opciones { display: grid; gap: 12px; }
+    .o_mp_opcion {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        padding: 14px 16px;
+        border: 1px solid var(--za-linea-fuerte, #CDD4E2);
+        border-radius: 12px;
+        background: var(--za-superficie, #FFFFFF);
+        color: var(--za-tinta, #0E1A33);
+        text-align: left;
+        &:hover { border-color: var(--za-azul, #1340B1); background: var(--za-azul-suave, #F2F6FE); }
+        i { width: 26px; color: var(--za-azul, #1340B1); font-size: 22px; text-align: center; }
+        strong, small { display: block; }
+        small { color: var(--za-tinta-2, #44506A); font-size: 13px; }
+    }
+    .o_mp_campo { display: block; margin-top: 12px; span { display: block; margin-bottom: 6px; } }
+    .o_mp_aviso { margin: 14px 0 0; }
+}

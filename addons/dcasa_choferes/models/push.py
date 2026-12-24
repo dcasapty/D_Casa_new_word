@@ -180,7 +180,9 @@ class DcasaChoferPush(models.Model):
         """Los celulares de los choferes que pueden recibir ofertas: activos, con su PIN y sin suspender (menos
         ``excluir``, el que acaba de soltar el pedido)."""
         celulares = self.sudo().search([('chofer_id.active', '=', True), ('chofer_id.estado', '=', 'activo')])
-        return celulares.filtered(lambda c: c.chofer_id._puede_entrar() and c.chofer_id != excluir)
+        # Desde el 23 dic 2026, solo a los que están «Disponible» (quien dijo «No estoy» no recibe avisos).
+        return celulares.filtered(
+            lambda c: c.chofer_id._puede_entrar() and c.chofer_id.disponible and c.chofer_id != excluir)
 
     @api.model
     def _tomar_de_la_cola(self, limite):

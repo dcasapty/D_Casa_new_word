@@ -36,6 +36,8 @@ TIPOS = [
     ('retira', 'Gerencia la quitó de la lista de los choferes'),
     # Deshacer «Entregado» (20 dic 2026): Gerencia corrige un «Entregado» marcado por error; la fila «Entregada» queda.
     ('deshace', 'Se deshizo la entrega'),
+    # Disponibilidad (23 dic 2026): el chofer dejó un pedido con el que ya había salido; lo regresa a la tienda.
+    ('regresa', 'El chofer lo regresa a la tienda'),
 ]
 ORIGENES = [('chofer', 'El chofer'), ('gerencia', 'Gerencia'), ('zona', 'La Zona de Ataque'), ('sistema', 'El sistema'),
             ('bodega', 'Bodega'), ('tienda', 'Ventas de la tienda')]

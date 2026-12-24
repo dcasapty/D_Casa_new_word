@@ -103,7 +103,7 @@ jobs:
           cache: pip
           cache-dependency-path: vendor/odoo/requirements.txt
       - name: Dependencias del sistema
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libldap2-dev libsasl2-dev libpq-dev postgresql-client
+        run: sudo rm -f /etc/apt/sources.list.d/microsoft*.list && sudo apt-get update && sudo apt-get install -y --no-install-recommends libldap2-dev libsasl2-dev libpq-dev postgresql-client
       - name: Dependencias de Odoo
         run: pip install -r vendor/odoo/requirements.txt -r docker/requirements-dcasa.txt
       # Como en producción, dcasa_sesiones se carga como módulo de todo el servidor
@@ -201,7 +201,7 @@ jobs:
           cache: npm
           cache-dependency-path: juan/package-lock.json
       - name: Dependencias del sistema
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libldap2-dev libsasl2-dev libpq-dev postgresql-client
+        run: sudo rm -f /etc/apt/sources.list.d/microsoft*.list && sudo apt-get update && sudo apt-get install -y --no-install-recommends libldap2-dev libsasl2-dev libpq-dev postgresql-client
       - name: Dependencias de Odoo
         run: pip install -r vendor/odoo/requirements.txt -r docker/requirements-dcasa.txt
       - name: Dependencias del Worker juan
@@ -280,7 +280,7 @@ jobs:
           python-version: "3.12"
       - name: S3 local en lugar de R2
         run: |
-          sudo apt-get update && sudo apt-get install -y --no-install-recommends stunnel4
+          sudo rm -f /etc/apt/sources.list.d/microsoft*.list && sudo apt-get update && sudo apt-get install -y --no-install-recommends stunnel4
           pip install "moto[server]>=5,<6" boto3
           .github/scripts/s3_local.sh "$RUNNER_TEMP/s3" 9100 dcasa-ci
       - name: Arrancar la imagen con su base interna vacía
@@ -487,7 +487,7 @@ jobs:
             .github
       - name: PostgreSQL 16, pgBackRest y stunnel
         run: |
-          sudo apt-get update
+          sudo rm -f /etc/apt/sources.list.d/microsoft*.list && sudo apt-get update
           sudo apt-get install -y --no-install-recommends postgresql-16 postgresql-client-16 pgbackrest stunnel4
           # El clúster que instala apt no se usa: el simulacro levanta los suyos.
           sudo systemctl stop postgresql || true

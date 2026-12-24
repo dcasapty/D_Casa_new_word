@@ -100,6 +100,8 @@ export function isBlockedPath(pathname: string): boolean {
  * - `/u/` y `/entrega/`: el enlace de un solo uso para que el cliente marque su punto de entrega y la página del
  *   chofer (el QR del comprobante; addons/dcasa_ubicacion, docs/UBICACION.md). El secreto va en la ruta, la página
  *   cambia al usarse o al vencer y lleva datos del cliente: jamás se guardan. Odoo además responde `no-store`.
+ * - `/mi-compra/`: el enlace donde el cliente completa los datos de su pedido y pasa a pagar (addons/dcasa_zona_ataque,
+ *   docs/ZONA_DE_ATAQUE.md). La firma va en la ruta: jamás se guarda ni se registra. Odoo además responde `no-store`.
  * - `/payment/yappy/`: el arranque del pago (`/iniciar`, JSON-RPC del navegador) y el aviso del servidor de Yappy
  *   (`/ipn`, un GET abierto con la orden, el estado y la firma; addons/dcasa_pago_yappy). Llevan el resultado de un pago:
  *   jamás se guardan, ni el GET del aviso ni la respuesta del arranque (que trae un token de un solo pago). Son públicas a
@@ -125,6 +127,7 @@ const NEVER_CACHE_PREFIXES = [
   "/payment/yappy/",
   "/u/",
   "/entrega/",
+  "/mi-compra/",
   "/previsualiza-tu-cuarto",
   "/choferes",
   "/mi-cuenta/google",
@@ -459,6 +462,8 @@ const ENLACE_CHOFERES = /^\/envios\/choferes\/[^/]+/;
 /** La ubicación de entrega (`/u/<secreto>[/zona|/buscar|/guardar]`, `/entrega/<secreto>`): tampoco. */
 const ENLACE_UBICACION = /^\/u\/[^/]+/;
 const ENLACE_ENTREGA = /^\/entrega\/[^/]+/;
+/** La compra del cliente (`/mi-compra/<id>/<firma>[/estado|/datos|/entrega|/mal|/pagar]`): ni el id ni la firma. */
+const ENLACE_COMPRA = /^\/mi-compra\/[^/]+/;
 /** El pedido de un chofer (`/choferes/entrega/<código>[/tomar|/marcar|/fachada]`): el código no va al registro. */
 const ENLACE_PEDIDO_CHOFER = /^\/choferes\/entrega\/[^/]+/;
 // La clave de una vista de «Previsualiza tu cuarto» (abre la foto del cuarto de un cliente).
@@ -471,6 +476,7 @@ export function rutaParaRegistro(pathname: string): string {
   if (rutasDeOdoo(pathname).some((ruta) => ENLACE_CHOFERES.test(ruta))) return "/envios/choferes/:token";
   if (rutasDeOdoo(pathname).some((ruta) => ENLACE_UBICACION.test(ruta))) return "/u/:token";
   if (rutasDeOdoo(pathname).some((ruta) => ENLACE_ENTREGA.test(ruta))) return "/entrega/:token";
+  if (rutasDeOdoo(pathname).some((ruta) => ENLACE_COMPRA.test(ruta))) return "/mi-compra/:token";
   if (rutasDeOdoo(pathname).some((ruta) => ENLACE_PEDIDO_CHOFER.test(ruta))) return "/choferes/entrega/:codigo";
   const cuarto = rutasDeOdoo(pathname)
     .map((ruta) => ENLACE_CUARTO.exec(ruta))

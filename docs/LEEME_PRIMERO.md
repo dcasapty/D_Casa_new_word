@@ -126,11 +126,156 @@ La receta completa, la que se usó en los despliegues 31 a 47, está en un solo 
 
 ## Bitácora de sesiones
 
+### 2026-12-23 (noche, 00:18 UTC del 24): FACTURAS DE PROVEEDOR + ENTREGAS PENDIENTES + PAGO A CHOFERES EN PRODUCCIÓN `d915c4d59d60` (PR #186, squash `222a5165`, Desplegar 51469142922)
+
+- **Qué subió:** guardar por segunda vez una factura de proveedor ya no da «El estado de pago de una factura no se escribe a mano»;
+  el dibujo de lista vacía de «Entregas pendientes» ya no tapa el panel de la derecha; el cierre semanal de choferes y el aviso al
+  deshacer un «Entregado». Que el chofer vea su pago sube **apagado**.
+- **Pruebas:** CI 51368881317 sobre `d915c4d5`: 12,878 pruebas, 0 fallas. Staging sano antes de subir. Solo cambió Odoo.
+- **Documentación (otra sesión, el mismo día; solo documentos):** guía nueva [ENLACES_DE_PAGO.md](ENLACES_DE_PAGO.md) para llevar los
+  enlaces a otra tienda; [PRIORIDADES.md](PRIORIDADES.md) más corto, con lo viejo en [historico/](historico/README.md);
+  [VERSIONES_ESTABLES.md](VERSIONES_ESTABLES.md) con las últimas versiones de producción; los relevos archivados sin nombres ni
+  celulares de clientes y choferes.
+- **Trampa:** quien traiga `main` a su rama con `git merge -s ours` borra lo que otra sesión haya unido entre medio. Si `main` trae
+  algo que no es el squash propio, va con un merge normal.
+
+### 2026-12-23: pago semanal a los choferes (en producción desde esa noche, `d915c4d59d60`, PR #186)
+
+- **Decisión del dueño:** todo el envío que paga el cliente es del chofer; se paga por semana; el chofer puede ver su pago en
+  `/choferes` (cambia el «sin dinero» del 10 dic). En producción ya está encendido `dcasa_envios` (cuenta 2550000, diario ACH,
+  «chofer de siempre» vacío a propósito).
+- **Qué entró** (`dcasa_choferes_cuentas` 19.0.1.1.0 y ganchos en `dcasa_choferes`): la clave `pago` en la lista blanca del chofer
+  («Te pagan B/. X», «Por pagarte», «Pagado el dd/mm», «Sin envío cobrado») y «Esta semana: B/. X por cobrar · B/. Y ya pagado»
+  en el Historial; **Envíos › Cierre semanal de choferes** (por chofer y semana, filtros, pivote, gráfica, exportable por
+  Gerencia) con **«Marcar pagada la semana»** (el flujo de «Pagar al chofer», envío por envío); el aviso «Esto le quita el viaje
+  (y el pago) a …» al deshacer un «Entregado»; dos fichas de la Guía. Detalle en `docs/CHOFERES.md` › «Pago semanal a los
+  choferes».
+- **Apagado de fábrica:** «El chofer ve lo que se le paga» (Envíos › Ajustes de los choferes). **Hay que encenderlo a mano**
+  después de desplegar, con el sí del dueño (ya lo dio de palabra). Los otros ajustes quedan con el valor de hoy: semana de
+  lunes a domingo, sin día fijo de pago, viaje fallido «lo decide Gerencia».
+- **Lo que el dueño NO quiso:** una pantalla para cargar los envíos de antes de encender la cuenta. Esos pocos se anotan a mano
+  en contabilidad. Un envío por pagar no se puede crear a mano en el sistema (lista sin «Nuevo», permiso de solo lectura).
+- **Trampas:** `export_data` de una lista que no está en `dcasa_base/models/exportar.py` da «solo administradores» aunque
+  Gerencia tenga el permiso de exportar: las dos vistas nuevas se abren con `_dcasa_exigir_que_se_puede_exportar` en su propio
+  modelo (contabilidad sin Gerencia sigue sin exportar). `button_validate` en un `odoo shell` como superusuario abre el
+  asistente de SMS: para datos de captura va con `skip_sms=True`. El panel escribe «$» y la aplicación del chofer «B/.» (así lo
+  pidió el dueño para el chofer); es la misma cifra.
+- **Pendiente:** capturas al dueño; decidir fallido/devuelto, envío gratis y día de pago; revisión adversarial antes de
+  producción (toca dinero); la cabecera de «Disponibles» se sale 4 px a 360 px de ancho (ya venía así, no es de esta rama).
+
+### 2026-12-23: la aplicación de los choferes por pestañas y la disponibilidad mínima (en producción desde el 23 dic, `caf9940a924b`, PR #185)
+
+- **Qué entró** (aprobado por el dueño con maquetas): `/choferes` pasó de una página larga a **cinco pestañas con barra fija**
+  (Disponibles · Mías · Ruta · Historial · Cuenta), vista **por zona** y **orden por chofer**, tarjeta corta con peaje, detalle
+  con la **ruta al centro de la zona** (nunca a la casa), pedido tomado paso a paso, historial por día (ajuste de días), modo
+  oscuro gris y celulares de 320 px. Encima, la **disponibilidad mínima**: interruptor «Disponible / No estoy», última vez que
+  abrió la app, push solo a los disponibles, aviso al momento si no hay nadie, tres avisos de «trabado» por Telegram (ajustes en
+  horas), dejar con motivos de un toque, «regresa a la tienda» y la línea «Choferes hoy» del tablero. Todo en `docs/CHOFERES.md`
+  › «La aplicación por pestañas» y «Disponibilidad mínima».
+- **Sin dinero**: no se muestra ningún pago al chofer (espera la decisión del dueño). Sin script nuevo; misma CSP.
+- **Es un cambio de diseño**: se le enseñan las capturas al dueño antes de staging. **Para producción falta**: CI completo,
+  staging con su cuenta de chofer y su «sí». Al desplegar, la base se actualiza sola (campos nuevos con valor de fábrica:
+  todos «Disponible», 7 días de historial, avisos en 5/2/4 horas).
+- **Ojo al probar**: los avisos de «trabado» salen por Telegram desde el primer cron después de desplegar para lo que ya lleve
+  más de esas horas (una vez por entrega). Si no se quiere, poner los tres ajustes en 0 antes.
+
 > Más reciente arriba. Cada entrada: fecha, qué quedó en producción (con el commit), qué quedó solo en staging, qué
 > sigue. Se guardan las diez más recientes; las viejas se resumen en una línea abajo y su texto completo pasa a
 > [historico/BITACORA_ANTERIOR.md](historico/BITACORA_ANTERIOR.md).
 
-### 2026-12-22: conexión con Chatman, preparada y APAGADA (rama `claude/dreamy-thompson-qfibzd`; NO desplegado)
+### 2026-12-23: arrastrar pagos en «Pagos por validar» (en producción desde el 23 dic, `caf9940a924b`, PR #185)
+
+- **Pedido del dueño:** «así como yo puedo mover en el panel de envíos el estado de un pedido, me gustaría poder también
+  arrastrar así el estado de un pago validado en el panel de validar pagos».
+- **Auditoría:** un comprobante tiene «Por validar», «Validado», «Rechazado» y «Ya pagado»; todas las transiciones salen de
+  «Por validar». Validar registra un pago (y, si hace falta, confirma la venta y publica la factura). **No existe ninguna
+  reversa** de un validado ni de un rechazado.
+- **Qué cambió:** en la tarjeta del Inicio, interruptor **Lista · Columnas** (solo en la computadora). Arrastrar a
+  «Validados» es «Sí entró» y a «Rechazados» es «No entró», con la misma confirmación y los mismos métodos del servidor
+  (ninguno nuevo que escriba). `_para_inicio` trae además lo resuelto de hoy, sin fotos. Lo resuelto no se arrastra.
+  Detalle en [WHATSAPP_INTERNO.md](WHATSAPP_INTERNO.md).
+- **Qué sigue:** capturas al dueño; preguntar a él y a la contadora si quieren poder devolver un validado y cómo.
+
+### 2026-12-23 (12:01 UTC, 7:01 a. m. Panamá): CHOFERES POR PESTAÑAS + DISPONIBILIDAD + MIS PEDIDOS + PAGOS EN COLUMNAS EN PRODUCCIÓN `caf9940a924b` (PR #185, squash `0ee4eb0a`, Desplegar 51324356688)
+
+- Qué subió: el botón «Ya voy en camino» que no se veía (blanco sobre blanco), la aplicación de choferes por pestañas con
+  modo oscuro, la disponibilidad mínima («Disponible / No estoy», «Choferes hoy», dejar el pedido con motivos, avisos a
+  Gerencia a las 5/2/4 horas), «Mis pedidos» con filtros y «Pagos por validar» en columnas con arrastrar.
+- Pruebas: CI 51300177193 sobre `caf9940a`: 12,851 pruebas, 0 fallas, 0 líneas ERROR. Staging sano antes de subir. Solo
+  cambió Odoo; Juan no se desplegó. Con el sí del dueño («súbelo lo antes posible», aunque cayera de mañana).
+- Sin comprobar: la aplicación en un teléfono real y el envío real por Telegram (en las pruebas va simulado).
+- Sigue pendiente (sin construir): que el chofer vea su pago, el cierre semanal por chofer, el estado de pago del envío
+  por pedido (caso Yappy) y el aviso al mover una entrega ya entregada en el Tablero.
+
+### 2026-12-22 (noche, 23:41 UTC): PAQUETE DE AVALON + ENLACE HÍBRIDO + WHATSAPP INTERNO EN PRODUCCIÓN `ec1c970d0d4d` (PR #184, squash `03b3f324`, Desplegar 51197347788, Juan 51200316707)
+
+- **Qué subió:** las ramas `enlace-hibrido`, `ultima-tanda`, `envio-avalon` y el WhatsApp interno por el QR, juntas. CI 51170183242
+  sobre `ec1c970d`: 12,778 pruebas, 0 fallas, 0 líneas ERROR. Staging sano antes de subir. Con el sí del dueño («sube el gran
+  despliegue, todo lo que tenemos pendiente»). Imagen `sha256:c444b526…` (el `DIGEST:` del trabajo de staging).
+- **Auditoría previa (tres revisores, solo lectura):** nada que frene. Ensayo de actualización de `main` a la rama con 41 módulos: limpio.
+- **Llega APAGADO:** `qr_interno_activo`, `qr_solo_interno`, `pagos_inicio_activo`, `pagos_wa_activo`, `envio_vendedoras`,
+  `enlace_pago_vendedoras`, `caja_conversaciones`, `cliente_completa_datos`.
+- **Llega ENCENDIDO (ojo):** `enlace_pago_horas` (8) y `enlace_pago_frenar_agotados`. Ese día había 93 productos en 0 o menos en
+  Odoo: un enlace nuevo no los deja pagar. El dueño decide si lo apaga en CRM › Configuración › Zona de Ataque › Ajustes.
+  También entran sin interruptor: comisión de la Zona por ventas propias, «Solo un abono: falta completarlo» y «Mis pedidos».
+- **Salud de Juan tras subir:** versión nueva y ajustes leídos de Odoo; avisa de un mensaje que Meta no dejó salir (131070: otra
+  aplicación tiene el control de ese chat). No es de la subida.
+- **Sigue:** el dueño escanea el QR con el número interno y se prueba el WhatsApp interno según `docs/WHATSAPP_INTERNO.md`
+  (primero él, luego Jorge y Hillary). Para la siguiente ronda: enlaces viejos sin vencimiento, «venció» en pedidos pagados en
+  Caja, aviso falso de `_sin_tarifa`, cancelar filas `enviando` al apagar, texto largo en `entregarInterno`, velocidad de «Mis pedidos».
+
+### 2026-12-22: el cliente completa sus datos y paga con un solo enlace (rama `enlace-hibrido`, en producción desde el 2026-12-22 noche, `ec1c970d0d4d`)
+
+- El enlace de pago sale aunque falten datos: el cliente los pone, dice cómo se entrega, ve el total y paga. **Apagado**
+  (`cliente_completa_datos`). Lo guardado lo ve tapado y no lo cambia; un correo u otra dirección son solo para ese pedido.
+- «Copiar datos» y «Mandar al cliente» en la ventana del enlace y en la ficha: siempre en la Zona, sin saludo.
+- Cédula, pasaporte y RUC con una sola revisión; el pasaporte ya no frena a un extranjero.
+- Sigue: que el dueño vea las capturas y decida cuándo encenderlo.
+
+### 2026-12-22: la línea del pedido y «Mandar a Caja» en Conversaciones (rama `ultima-tanda`, en producción desde el 2026-12-22 noche, `ec1c970d0d4d`)
+
+- Una sola tira arriba del chat (pedido, Pago → Bodega → Chofer, cómo se entrega) en la Zona y en Conversaciones, con el mismo
+  paso de «Mis pedidos». «Mandar a Caja» y «Mandar al chofer» en Conversaciones, **apagados** (`caja_conversaciones`).
+- Comprobantes sin caso de la Zona; las cédulas ya no piden «Mandar a Caja»; Uno Express como transportista en «Mis pedidos».
+- Sigue: que el dueño vea las capturas `docs/capturas/linea_pedido_*.png` y decida cuándo encenderlo.
+
+### 2026-12-22: el envío de Juan para las personas (rama `envio-avalon`, en producción desde el 2026-12-22 noche, `ec1c970d0d4d`)
+
+- La Zona y Conversaciones: tarjeta de la ubicación en el chat, «¿Cómo se entrega?», «¿A la misma casa?» y «🚚 Envío» también en
+  Conversaciones, con una sola regla (`dcasa.envio.reglas`). Para las vendedoras, **apagado** (`envio_vendedoras`).
+- Sigue: que el dueño vea las capturas `docs/capturas/envio_*.png`, unirla al despliegue conjunto y que diga la tarifa de Uno
+  Express (hoy «Tarifa por confirmar» y la persona pone el precio a mano).
+
+### 2026-12-22: el enlace de pago vence y no cobra lo agotado (en producción desde el 2026-12-22 noche, `ec1c970d0d4d`, PR #184)
+
+- **Por qué:** una clienta cotizó la King Beige 6877 cuando había, le sacaron el enlace de pago, la última se vendió en
+  tienda a las 4:41 p. m. del 21 y pagó a la medianoche. Una cotización no aparta, todos los productos llevan
+  `allow_out_of_stock_order` y ni Tilopay ni Yappy miraban existencias al pagar.
+- **Qué trae** (`dcasa_zona_ataque/models/enlace_pago_vigencia.py`, `controllers/enlace_vigencia.py`): cada enlace
+  (Zona, vendedoras y Ventas › ⚙ › «Generar un enlace de pago») guarda `dcasa_enlace_vence` = ahora + Ajustes de la Zona ›
+  «Horas que dura el enlace de pago» (8 de fábrica, 1 a 72). La página del pedido muestra la cuenta regresiva junto al
+  botón de pagar; vencido, dice «pídele uno nuevo a tu vendedora» y no deja pagar (`_has_to_be_paid` y la ruta
+  `/transaction`). Con «No cobrar en línea lo que se agotó» (encendido) una cotización con enlace no abre el pago si
+  falta existencia libre, y avisa a la vendedora (o Gerencia) con nota, actividad y Telegram en su propia conexión.
+  Una venta sin enlace no cambia nada.
+- **Cómo quedó todo junto:** [ENLACES_DE_PAGO.md](ENLACES_DE_PAGO.md).
+  La tienda web (carrito) sigue dejando comprar sin existencias: decisión aparte del dueño.
+
+### 2026-12-21: semana de la Zona cerrada; la rama queda para el despliegue de la noche (NO desplegada por esta sesión)
+
+- **En producción hoy:** `92963edc239c` (PR #179: tablero de choferes para Gerencia y «Deshacer entregado») y luego
+  `8ffda6f51b96` (PR #180: «Entradas por mes», cuentas de una persona, «Respondió» por el oficial). Desplegar
+  50707181522 y 50724037123.
+- **Tropiezo:** el primer Desplegar (50706879443) falló con `IMAGE_REGISTRY_DOESNT_CONTAIN_IMAGE` porque se pasó como
+  `app_version` el sha del squash de `main`; la imagen se etiqueta con el sha PROBADO de la rama. No tocó producción.
+  Además el título del squash no llevaba `[skip ci]` y corrieron dos CI repetidas sobre `main` (se cancelaron).
+- **Datos:** cuentas de Hillary unidas (`hillary-hark` → su cuenta de persona), se le debe $108.65.
+- **En la rama, sin desplegar** (el dueño: «súbelo, pero no lo lleves a producción… otro agente va a hacer ese
+  despliegue»): la cola de la Zona sin tope de 3000 (incidente de una clienta) y el enlace de pago para vendedoras,
+  apagado. Todo en [RELEVO_2026-12-21.md](historico/RELEVO_2026-12-21.md).
+- **Sigue:** CI de la rama, desplegar de noche con el trabajo contable de choferes; decisiones abiertas en el relevo §7.
+
+### 2026-12-22: conexión con Chatman, preparada y APAGADA (PR #181, unido a `main` el 2026-12-24 con el sí del dueño; sigue apagada)
 
 - **Qué es:** Chatman es el lugar común donde los sistemas hermanos se comparan y sus agentes se dejan lo aprendido.
 - **Qué entró:** la regla «Chatman» en `CLAUDE.md` y el flujo `.github/workflows/chatman-ficha.yml`, que manda nombres
@@ -332,7 +477,7 @@ La receta completa, la que se usó en los despliegues 31 a 47, está en un solo 
 ### 2026-12-13 (madrugada): la ronda 2 ya está en producción — relevo
 - **En producción: `2aba0cc569cb`** (PR #160, squash `095ed255`; Desplegar 49080649417 lanzado a las 07:13 UTC = 2:13 a. m. de Panamá, sano a las
   07:28; Juan 49081979604). Imagen `sha256:1db19476…` del CI 49068914495 (todo verde y staging sano; «Tests de Odoo» tardó 1 h 58 min). El
-  puente de WhatsApp **no** se desplegó (número bloqueado). Detalle de lo que trae: [RELEVO_RONDA_2.md](RELEVO_RONDA_2.md) §2.
+  puente de WhatsApp **no** se desplegó (número bloqueado). Detalle de lo que trae: [RELEVO_RONDA_2.md](historico/RELEVO_RONDA_2.md) §2.
 - **Cómo se llegó:** la sesión original se quedó sin crédito y dejó el relevo. El relevo canceló la corrida 49054708715 creyendo que «Tests
   de Odoo» estaba colgado, y no lo estaba: el registro de un trabajo en curso llega a saltos (CONTEXTO_AGENTICO › Flakes). A la sesión
   original le había pasado igual con la 49043340888. La corrida siguiente (49060108620) falló en 3 pruebas de olas de contactos que solo

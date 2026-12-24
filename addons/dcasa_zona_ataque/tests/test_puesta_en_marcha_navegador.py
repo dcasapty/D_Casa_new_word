@@ -320,7 +320,7 @@ class TestElAvisoEnLaPantallaDeTrabajo(PuestaCase):
     def test_gerencia_ve_el_aviso_con_enlace_y_se_puede_ocultar(self):
         self.cliente('Cliente del aviso', persona=self.persona)
         self.puesta("""
-            await verTodos();   // Gerencia abre en «Míos» y no tiene casos suyos
+            await verTodos();
             await esperar(() => tarjetas().length === 1, 'la tarjeta');
             const aviso = await esperar(() => document.querySelector('.o_za_aviso_puesta'), 'el aviso de la puesta en marcha');
             if (!/Te falt(a|an) \\d+ cosas? para que la Zona funcione del todo/.test(texto(aviso))) { throw new Error('Aviso: ' + texto(aviso)); }
@@ -334,7 +334,7 @@ class TestElAvisoEnLaPantallaDeTrabajo(PuestaCase):
     def test_el_enlace_lleva_a_la_pantalla(self):
         self.cliente('Cliente del enlace', persona=self.persona)
         self.puesta("""
-            await verTodos();   // Gerencia abre en «Míos» y no tiene casos suyos
+            await verTodos();
             await esperar(() => tarjetas().length === 1, 'la tarjeta');
             const aviso = await esperar(() => document.querySelector('.o_za_aviso_puesta'), 'el aviso');
             aviso.querySelector('.o_za_aviso_puesta_ver').click();
@@ -345,7 +345,7 @@ class TestElAvisoEnLaPantallaDeTrabajo(PuestaCase):
     def test_sin_nada_en_falta_no_hay_aviso_y_la_persona_nunca_lo_ve(self):
         self.cliente('Cliente sin aviso', persona=self.persona)
         self.puesta("""
-            await verTodos();   // Gerencia abre en «Míos» y no tiene casos suyos
+            await verTodos();
             await esperar(() => tarjetas().length === 1, 'la tarjeta');
             await esperar(() => za().puesta, 'que llegue la puesta en marcha');
             za().puesta = { ...za().puesta, faltan: 0 };
@@ -353,7 +353,7 @@ class TestElAvisoEnLaPantallaDeTrabajo(PuestaCase):
             sinErrores();
         """, url=URL)
         self.puesta("""
-            await verTodos();   // Gerencia abre en «Míos» y no tiene casos suyos
+            await verTodos();
             await esperar(() => tarjetas().length === 1, 'la tarjeta');
             await pausa(800);
             if (document.querySelector('.o_za_aviso_puesta') || za().puesta) { throw new Error('La persona no ve la puesta en marcha'); }
@@ -367,7 +367,7 @@ class TestElAvisoEnLaPantallaDeTrabajo(PuestaCase):
         # La falla es a propósito: el servidor deja una línea ERROR en «odoo.http» y scripts/test.sh la contaría como un fallo.
         with patch.object(type(self.Caso), 'za_puesta_en_marcha', api.model(rota)), mute_logger('odoo.http'):
             self.puesta("""
-                await verTodos();   // Gerencia abre en «Míos» y no tiene casos suyos
+                await verTodos();
                 await esperar(() => tarjetas().length === 1, 'la tarjeta');
                 await pausa(800);
                 if (document.querySelector('.o_za_aviso_puesta')) { throw new Error('Sin datos no hay aviso'); }

@@ -15,14 +15,14 @@
 //   POST /tienda/v1/mensaje           → Brian de la tienda, el chat de dcasapty.com (CORS + pase de Odoo: tienda/rutas.ts)
 //   POST /tienda/v1/voz               → sus notas de voz: el audio entra, solo sale el texto (tienda/voz.ts)
 
-import { atiendeEntrante, canalActivo, CONFIG_POR_DEFECTO, type Config } from "./config";
+import { atiendeEntrante, canalActivo, CONFIG_POR_DEFECTO, esTrabajador, qrSinConfigurar, type Config } from "./config";
 import { adaptadorPorRuta } from "./canales";
 import { crudoDe, prepararEntrante } from "./canales/preparar";
 import { validarPlantilla } from "./canales/plantillas";
 import { EnvioRechazadoError, TODOS_LOS_CANALES, type AdaptadorCanal, type CanalId, type Entrante, type EventoCanal, json } from "./canales/tipos";
 import type { Env } from "./env";
 import { entregarEventos } from "./eventos";
-import type { RespuestaEventos } from "./odoo/cliente";
+import type { CuerpoInterno, RespuestaEventos } from "./odoo/cliente";
 import type { ResultadoIngest, ResultadoPlantilla, ResultadoSeguimiento, SolicitudEnviar, SolicitudPlantilla, SolicitudSeguimiento } from "./motor/conversacion";
 import { nombreDeConversacion, verificarUrlMedio } from "./motor/mediosUrl";
 import { rutasDelPanel } from "./odoo-panel";
@@ -59,6 +59,8 @@ export interface DepsRutas {
   esperarDespues(trabajo: Promise<unknown>): void;
   /** Palomitas y reacciones a Odoo, en una tanda (`POST /eventos`). Sin esto (pruebas viejas) se ignoran. */
   eventos?(eventos: EventoCanal[]): Promise<RespuestaEventos>;
+  /** Lo que escribió un trabajador por el QR, a Odoo (docs/WHATSAPP_INTERNO.md). `false` = ya no es de un trabajador. */
+  interno?(cuerpo: CuerpoInterno): Promise<boolean>;
   /** Pausa entre reintentos de los eventos (las pruebas la ponen en 0). */
   dormir?(ms: number): Promise<void>;
   /** Brian de la tienda: su gasto del mes y los mensajes de hoy, para /salud (su propio contador; no suma en el de Juan). */
@@ -81,11 +83,31 @@ const esCanal = (v: unknown): v is CanalId => typeof v === "string" && (TODOS_LO
 const esObjeto = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
 const error = (mensaje: string, status: number) => json({ ok: false, error: mensaje }, status);
 
+/**
+ * El WhatsApp interno: lo que escribe un trabajador por el QR va directo a Odoo. No pasa por el Durable Object ni por la IA: no se
+ * transcribe, no se mira ninguna foto y no abre un chat. Si Odoo no contesta, lanza: el puente lo entrega otra vez (nunca le cae a Juan).
+ */
+async function entregarInterno(e: Entrante, d: DepsRutas): Promise<boolean> {
+  if (!d.interno) throw new Error("este Worker no entrega mensajes internos");
+  return d.interno({
+    id_externo: e.id_externo,
+    id_mensaje: e.id_mensaje,
+    tipo: e.adjuntos.length > 0 || e.ubicacion || e.ubicacion_omitida ? "archivo" : "texto",
+    ...(e.texto ? { texto: e.texto } : {}),
+    propio: e.propio === true,
+    reenviado: !!e.reenviado,
+    ts: new Date(e.ts).toISOString(),
+  });
+}
+
 async function entregar(e: Entrante, d: DepsRutas): Promise<void> {
   // Un canal apagado en Odoo no atiende ni registra: el webhook responde 200 y listo. (Un mensaje de Meta que ya se guardó crudo
   // y aquí no pasa — canal apagado o configuración desconocida — lo decide el rescate del Durable Object: ver `guardarAntes`.)
   // Un comentario de una publicación: con los interruptores de «Comentarios» (apagados de fábrica).
   const cfg = await d.config();
+  // Sin configuración no se sabe si escribió un trabajador, y lo suyo nunca le cae a Juan: el puente lo guarda y lo entrega otra vez.
+  if (qrSinConfigurar(cfg, e.canal)) throw new Error("sin la configuración de Odoo no se sabe de quién es este mensaje del QR");
+  if (esTrabajador(cfg, e.canal, e.id_externo) && (await entregarInterno(e, d))) return;
   if (!atiendeEntrante(cfg, e)) return;
   const listo = await prepararEntrante(e);
   await d.conversacion(listo.canal, listo.id_externo).ingest(listo);
@@ -348,6 +370,8 @@ async function odoo(ruta: string, req: Request, env: Env, d: DepsRutas): Promise
           canal,
           id_externo: idExterno,
           ...(autor ? { autor } : {}),
+          // Un aviso a un trabajador: no se guarda en la memoria de Juan (ver `enviarVendedora`).
+          ...(cuerpo.interno === true && canal === "whatsapp_qr" ? { interno: true as const } : {}),
           ...(respondeA ? { responde_a: respondeA } : {}),
           texto,
           adjuntos: adjuntos.map((a) => ({

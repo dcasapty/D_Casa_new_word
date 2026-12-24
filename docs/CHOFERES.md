@@ -13,7 +13,8 @@ toman uno y marcan cómo salió. Sin facturas, sin chats, sin ventas y sin diner
 |---|---|---|
 | 1 | Reparto **mixto**: se ofrece a todos los choferes; **Gerencia** y la **persona de la Zona de Ataque** pueden asignar, soltar o volver a ofrecer. Una vendedora no asigna. | `dcasa.chofer.entrega`: `_asignar`, `_soltar`, `_reofrecer` (`exigir_asignador`) y la ventana «Asignar a un chofer» |
 | 2 | Avisos **push** con app instalable (sin Play Store ni App Store) | `/choferes/avisos`, `sw.js` y el manifiesto: ver «Avisos en el celular» |
-| 3 | Antes de tomar: **zona, km y qué lleva, sin dinero**; dirección y teléfono solo al tomarlo | `_vista_disponible` y `_vista_tomada` (lista blanca en `motor/reglas.py`) |
+| 3 | Antes de tomar: **zona, km y qué lleva, sin dinero**; dirección y teléfono solo al tomarlo. **23 dic 2026 (el dueño): el chofer sí puede ver lo que se le paga por el viaje** (solo esa cifra, también antes de tomar), con el ajuste «El chofer ve lo que se le paga», apagado de fábrica | `_vista_disponible` y `_vista_tomada` (lista blanca en `motor/reglas.py`); el pago: ver «Pago semanal a los choferes» |
+| 10 | (23 dic 2026, el dueño) **Todo el envío que paga el cliente es del chofer; D'CASA no se queda nada. Se paga por semana.** | `dcasa_choferes_cuentas`: Envíos › Cierre semanal de choferes. Ver «Pago semanal a los choferes» |
 | 4 | Viaje fallido: **Gerencia decide caso por caso** con una nota | «No estuvo en casa» exige nota; «Volver a ofrecer» lo decide Gerencia o la Zona; el pago no se toca |
 | 5 | «Se devolvió»: **solo avisa a Bodega y a Gerencia** (no inventario, no dinero) | `_avisar_devuelta` |
 | 6 | Al entregar: **nota y foto opcionales** | `_marcar` |
@@ -45,8 +46,108 @@ toman uno y marcan cómo salió. Sin facturas, sin chats, sin ventas y sin diner
    - Entregado: nota y foto opcionales.
    - No estuvo en casa / Se devolvió: la **nota es obligatoria** (mínimo 3 letras: Gerencia y Bodega necesitan saber por qué).
    La foto pasa por el mismo limpiador del QR (`casa.procesar_foto`): sin EXIF ni GPS.
-7. Lo que cerró queda en «Lo que cerraste hace poco» (3 días) **sin dirección ni teléfono**: al cerrar, al soltarlo o al
-   reasignarlo, el chofer deja de ver esos datos.
+7. Lo que cerró queda en su pestaña **«Historial»** (7 días de fábrica; antes «Lo que cerraste hace poco», 3 días) **sin
+   dirección ni teléfono**: al cerrar, al soltarlo o al reasignarlo, el chofer deja de ver esos datos.
+
+### La aplicación por pestañas (rediseño, tanda 1, 23 dic 2026)
+
+El dueño pidió rehacer la pantalla del chofer («no sé dónde estoy», «scrolleo demasiado», «ver este pedido muestra lo mismo»). La
+página única se partió en **cinco pestañas con una barra fija abajo**, cada una con su título grande y la pestaña de ahora marcada:
+
+| Pestaña | Dirección | Qué trae |
+|---|---|---|
+| **Disponibles** | `/choferes/disponibles` | Lo que se puede tomar. En **lista** o **por zona**, y en el orden que escoja el chofer. Se actualiza sola cada minuto |
+| **Mías** | `/choferes/mias` | Lo que lleva: «En camino» y «Por salir», con Waze, Llamar y «Ya voy» / «Cerrar» a un toque |
+| **Ruta** | `/choferes/ruta` | Las paradas en el orden sugerido (como antes) |
+| **Historial** | `/choferes/historial` | Lo que cerró, por día y con su hora, y cuántos entregó hoy y en la semana |
+| **Cuenta** | `/choferes/cuenta` | Avisos, instalar la app, cambiar el PIN, llamar a la tienda y salir |
+
+- **`/choferes/entregas` sigue funcionando** (es la dirección de la app instalada, de los favoritos y de las redirecciones): ya no
+  pinta nada, lleva a «Mías» si el chofer lleva algo y, si no, a «Disponibles». **El aviso push** ahora abre
+  `/choferes/disponibles` (`static/src/sw.js`; sin sesión, el servidor lleva a entrar). Un service worker viejo sigue abriendo
+  `/choferes`, que también sirve.
+- **Los numeritos** de «Disponibles» y «Mías» en la barra cuentan lo disponible y lo que lleva (dos conteos por página; de 100 en
+  adelante dice «99+»). Las páginas de «no está» y de «muchos intentos» también llevan la barra (la segunda, sin contar nada).
+- **Lista o por zona, y el orden.** Son enlaces (`?vista=lista|zona`, `?orden=tienda|cerca|lejos|antiguo`), sin script. Lo que
+  escoge queda en **su ficha** (`dcasa.chofer.vista_lista` y `orden_propio`), así que vale la próxima vez y en sus otros celulares.
+  «Sugerido» (`tienda`) es el ajuste «Orden de la lista del chofer» de Gerencia y es el de entrada; «Más cerca», «Más lejos» y «Más
+  antiguo» usan las mismas llaves de siempre (`motor/reglas.py::clave_de_orden`). «Por zona» agrupa sin cambiar el orden: cada zona
+  sale donde aparece su primer pedido, con su título (barrio · distrito · km · cuántos · peaje) y **«Marcar los N»**
+  (`?marcar=<zona>`: solo deja las casillas marcadas; no toma nada).
+- **La tarjeta corta** (antes de tomar): zona, km desde la tienda, qué lleva en una o dos líneas, piezas, «llegó hace…», el
+  número, la fecha prometida si la hay y **«Pasa por peaje»** si el catálogo de lugares de envío lo dice (`dcasa.envio.lugar.peaje`).
+- **Marcar varios.** Cada tarjeta o fila trae su casilla y, al marcar alguna, sale la franja azul con «Marcados: N» y el botón
+  amarillo **«Tomar los marcados»**. La cuenta es un contador de CSS y la franja se muestra con `:has()`: **no hay script**. Cada
+  toma pasa por la regla de siempre. Si alguno de los marcados ya no estaba, la pantalla **dice cuál**: junto a cada casilla viaja
+  el número que el chofer ve (`numero_<código>`) y el servidor repite ese número (solo si tiene forma de `ENT-…`), **sin buscar en
+  la base un pedido que el chofer no puede ver**: así un código ajeno y uno inventado siguen dando la misma respuesta. Los que otro
+  chofer gana en el mismo instante sí se nombran con su número de verdad (eran disponibles para él).
+- **El detalle antes de tomar** ya no repite la tarjeta: todos los productos, **la ruta de la tienda al centro de la zona**
+  (Google Maps; el punto es el del catálogo de lugares, `lat`/`lon`, **nunca el de la casa**, y solo si el lugar es un barrio o un
+  corregimiento: un edificio o un «lugar conocido» son un punto demasiado preciso, `motor/reglas.py::punto_de_zona`), si pasa por
+  peaje y la lista **«Al tomarlo vas a ver»** (nombre, dirección, teléfono, ruta puerta a puerta y foto). Las dos claves nuevas de
+  la lista blanca son `peaje` y `ruta_zona` (de la zona, no del cliente).
+- **Un pedido tomado**: paso a paso arriba (**Tomado → Salir → Entregar**), la ficha «Adónde» con **Waze / Google Maps / Llamar /
+  Ya llegué** pegados a ella, y **un solo botón amarillo en la franja azul**: «Ya voy en camino» y, cuando ya salió, «Cerrar la
+  entrega» (baja a «¿Cómo salió?», que sigue siendo los tres desplegables de siempre). **«No puedo llevarlo: dejar el pedido»** va
+  aparte, al final, con su motivo y sin tono de castigo («No pasa nada: el pedido vuelve a la lista…»).
+- **Historial**: por día («Hoy · miércoles 23», «Ayer…»), con la hora de Panamá y cómo salió; arriba, «Entregados hoy» y «Entregados
+  esta semana» (desde el lunes). Los días que se ven son un **ajuste de Gerencia** (Envíos › Ajustes de los choferes, «Días de
+  historial que ve el chofer»: 7 de fábrica, de 1 a 31) y a lo más 100 filas. Solo cambia lo que ve el chofer: no se borra nada.
+- **Estados vacíos con salida**: «No hay pedidos disponibles ahora: te avisamos por notificación…» con «Ver los que llevas» y
+  «Revisar mis avisos»; lo mismo en Mías, Ruta e Historial.
+- **Modo claro y oscuro** según el celular (`prefers-color-scheme`): el oscuro es **gris** (no azul marino) y la franja azul con el
+  botón amarillo es igual en los dos. El amarillo sigue solo sobre el azul. La barra respeta el borde de abajo del teléfono
+  (`viewport-fit=cover` y `env(safe-area-inset-bottom)`); en celulares de 320 px las etiquetas caben con aire y, en pantallas
+  bajitas (menos de 620 px de alto), la franja azul se queda en lo justo; con el teclado abierto se esconden la franja y la barra.
+- **Dinero: solo lo que se le paga por el viaje, y solo si Gerencia lo enciende** (decisión del dueño, 23 dic 2026; antes,
+  «sin dinero»). Con el ajuste apagado (de fábrica) no sale ninguna cifra ni símbolo. Ver «Pago semanal a los choferes».
+- **Lo que no cambió**: sesión, CSRF, topes, CSP sin `script-src`, `Permissions-Policy: geolocation=()` (no se pide la ubicación
+  del chofer), el mismo 404 para un pedido ajeno y uno inventado, y la lista blanca.
+- **No entró en esta tanda** (anotado): cerrar la entrega en pantalla propia; «Abrir toda la ruta en Google
+  Maps» con varias paradas; que la lista no se recargue entera cada minuto (pide script); que el aviso abra el pedido concreto.
+
+### Disponibilidad mínima (23 dic 2026)
+
+Aprobada por el dueño con maquetas («más minimalista»): sin horarios, sin «hasta cuándo» y sin lugar preferido. Código:
+`models/disponibilidad.py`, la ruta `POST /choferes/disponible` y las plantillas; pruebas en `tests/test_disponibilidad.py`.
+
+- **En la ficha del chofer** (Envíos › Choferes): **«Disponible»** (sí de fábrica: nada cambia al desplegar; Gerencia lo puede mover
+  por él), **«Última vez que abrió la aplicación»** (se anota a lo más una vez por minuto, con un `UPDATE` directo y sin llenar
+  el rastro) y **«Sin aplicación»** (un chofer sin PIN: Gerencia le asigna y marca por él).
+- **En `/choferes`**: un interruptor chico en la cabecera de «Disponibles» y de «Mías», con una palabra: «Disponible» (punto
+  verde) o «No estoy» (punto gris). Es un formulario con CSRF, sin script. Apagado, la pantalla dice «No te estamos avisando de
+  pedidos nuevos.» y, solo si lleva pedidos, «Llevas N pedido(s): entrégalo o déjalo.» con enlace a «Mías». **«No estoy» no le
+  cierra nada**: ve la lista y puede tomar; **al tomar un pedido vuelve solo a «Disponible»** (decisión del dueño) y el aviso
+  lo dice («Volviste a «Disponible».»).
+- **Avisos push de pedido nuevo: solo a los disponibles** (y con PIN): `dcasa.chofer.push._celulares_para`. **Si entra un
+  pedido y no hay NINGÚN chofer disponible, Gerencia se entera al momento** (`_avisar_si_nadie_esta_disponible`, enganchado al
+  libro: todo camino a «disponible»). El pedido se queda en la lista igual.
+- **Cuenta**: tres renglones (Avisos de pedidos nuevos, Cambiar mi PIN, Llamar a la tienda), «Salir» como enlace discreto y la
+  línea «La tienda ve si estás disponible y cuándo abriste la app. No ve dónde estás.» (Instalar la app está en «Avisos».)
+- **Dejar el pedido** tiene su pantalla (`GET|POST /choferes/entrega/<código>/dejar`): cinco motivos de un toque (No puedo ir ·
+  Carro dañado · No cabe · El cliente pidió otro día · Otro, este con un campo de una línea), un botón y sin tono de castigo. El
+  motivo queda en el libro. **Si ya había tocado «Ya voy en camino»** la pantalla dice «Regrésalo a la tienda; Bodega lo
+  recibe.» y el pedido **no vuelve a «Disponibles»**: pasa a «esperando» con el tipo `regresa` en el libro y la marca
+  `regresa_a_tienda_el`; la sincronía no lo ofrece, en el Tablero sale en **«Devuelto: falta recibir en bodega»** y vuelve a la
+  lista cuando Bodega o Gerencia tocan **«Recibido en bodega»** (`_recibir_en_bodega`). No toca inventario ni dinero.
+- **Tablero de entregas**: arriba, una línea **«Choferes hoy»** con una ficha por chofer («● Nombre · disponible · lleva N»,
+  «· sin app», «· no está»; al pasar el ratón, hace cuánto abrió la aplicación). Si nadie está disponible y hay pedidos
+  esperando, empieza con la ficha ámbar **«Nadie disponible · N esperan · Asignar a mano»** (abre las entregas que esperan,
+  donde está «Asignar a un chofer»). La arma `dcasa.chofer.choferes_hoy` (solo para quien ve los envíos; los choferes no son
+  usuarios de Odoo y nunca la ven).
+- **Avisos a Gerencia cuando algo se traba** (Envíos › Ajustes de los choferes, **en horas, 0 = apagado**; de fábrica los que dio
+  el dueño): nadie lo toma en **5 h**, lo tomó y no sale en **2 h**, va en camino y no cierra en **4 h**. Cada uno sale **una
+  sola vez por entrega** (una marca por motivo, puesta con `UPDATE … WHERE marca IS NULL`); los revisa el cron de cada 5 minutos
+  (`_avisar_trabados`). **Por dónde** (`_avisar_a_gerencia`): un mensaje en la salida de bodega con su bandeja (como «pedido sin
+  tomar»), el **Telegram de Gerencia** que ya usa el sistema (`sale.order._dcasa_telegram_despues`, el bot de Brian, después del
+  commit) y, **si la venta es de la Zona de Ataque** (`dcasa_za_caso_id`), **también el bot de la Zona**
+  (`_za_mandar_a_la_zona`). Sin Telegram vinculado queda la bandeja. El texto solo lleva el número de la entrega, la zona y qué
+  pasa. **Un aviso que falla nunca rompe la entrega** (savepoint y `try`, con registro en nivel de advertencia).
+- **«Mandar al chofer» con un solo chofer con PIN**: se le asigna directo **solo si está «Disponible»**. Si dijo «No estoy», el
+  pedido queda en la lista, Gerencia recibe el aviso de «nadie disponible» y **no sale el correo «va en camino»** al cliente.
+- **No entró** (a propósito, versión mínima): horarios, «hasta cuándo», días y lugar preferido, «sin señales», motivos de lista
+  en «no estuvo» y «se devolvió», «dejar todos», y que «El cliente pidió otro día» pase solo a reprogramar (hoy es un motivo más).
 
 ### Viajes por lote y «Mi ruta» (tanda 2, 2026-12-11)
 
@@ -143,7 +244,7 @@ los íconos de `static/src/img/`.
 
 - **La app instalable (PWA).** `/choferes` se instala en Android (Chrome: «Instalar aplicación») y en iPhone (Safari: Compartir ›
   «Agregar a pantalla de inicio») y queda con su ícono (azul de la marca, plano; `scripts/generar_iconos_choferes.py` los vuelve a
-  hacer). Los pasos están en la propia pantalla **Avisos de pedidos nuevos** (`/choferes/avisos`, enlace al pie de cada pantalla del
+  hacer). Los pasos están en la propia pantalla **Avisos de pedidos nuevos** (`/choferes/avisos`, desde la pestaña «Cuenta» del
   chofer). Manifiesto: `/choferes/manifest.webmanifest` (`start_url` y `scope` `/choferes`).
 - **Quién recibe.** Cada **celular** se registra ligado **a la ficha del chofer** (`dcasa.chofer.push`), no a un usuario de Odoo (el
   Web Push de Odoo, `mail.push.device`, exige uno y el chofer no lo es). El registro (`POST /choferes/avisos/suscribir`) solo lo abre quien
@@ -166,7 +267,7 @@ los íconos de `static/src/img/`.
   y el libro dice lo mismo. Un celular que falla no frena a los demás. Respuestas del servicio de aviso: 404 o 410 → el celular se
   **olvida**; 400/401/403 → se cuenta un rechazo y a los 3 seguidos se olvida; el resto (429, 5xx, red caída) no castiga.
 - **Apagado sin claves.** Sin las tres variables de entorno de abajo (o si no son un par) **no se encola ni se manda nada**, la pantalla
-  de Avisos dice que «todavía no están encendidos» y la lista del chofer sigue **refrescándose sola cada minuto**. Nada se rompe.
+  de Avisos dice que «todavía no están encendidos» y «Disponibles» sigue **refrescándose sola cada minuto**. Nada se rompe.
 - **Sin dependencias nuevas.** El cifrado del mensaje y la firma VAPID son los de Odoo (`mail/tools/web_push.py` y `mail/tools/jwt.py`),
   que usan `cryptography` (ya está en la imagen: `requirements.txt` de Odoo). No se agregó `pywebpush` ni nada a
   `docker/requirements-dcasa.txt` ni al `Dockerfile`. Se manda con `Urgency: high` (para que Android no lo retrase) y `TTL` de 10 minutos.
@@ -265,16 +366,87 @@ agregó `llego` y `piezas`; sigue sin ver facturas, chats, ventas, vendedoras ni
 Plan «del pago al chofer» que aprobó el dueño el 18 dic. El ajuste «Qué pedidos ven los choferes» quedó en «Todos los
 listos y pagados»: en cuanto Caja valida (o el cliente paga en la web), el pedido cae solo en la lista de los choferes.
 
-- **Pestaña «Entregas»** en la pantalla de la Zona (`za_mis_entregas`, `static/src/zona/js/entregas_zona.js`): las
-  ventas de la Zona de los últimos 45 días y en qué paso va cada una: Caja tiene que validar, falta el pago completo,
-  falta decir cómo se entrega, Bodega lo alista, pagado y listo, esperando chofer, en camino (con quién), el chofer no
-  pudo, retira en la tienda o entregado. Arriba lo que pide algo. La persona ve las de sus casos; Gerencia, todas. Sin
-  dinero ni dirección. Para una venta sin método: «Retira en la tienda» (`za_marcar_retiro`).
+- ~~Pestaña «Entregas» de la Zona~~: desde el 22 dic 2026 es la página **«Mis pedidos»** (sección siguiente).
 - **Envío o retiro obligatorio**: en «Cerrar venta» hay «Retira en la tienda» al lado de «Cotizar envío»
   (`za_cotizar(envio={'retiro': True})`: quita el envío y pone el método de retiro). Un comprobante no se manda a Caja
   si la venta no tiene envío ni método de entrega. Solo se exige si existe un método marcado «Es retiro en la tienda».
 - Caja ya recibía un Telegram por cada comprobante nuevo (`_za_avisar_a_caja`). Pendiente: el recordatorio si pasa 1
   hora sin validar.
+
+### «Mis pedidos»: la página de la persona de la Zona (22 dic 2026)
+
+Diseño de Avalon aprobado el 21 dic (punto 7 del encargo). Página propia (`/odoo/mis-pedidos`, tag `dcasa_choferes.mis_pedidos`)
+con su entrada en el menú lateral, entre CRM (la Zona) y Envíos. **Reemplaza a la pestaña «Entregas» de la Zona**, que se quitó
+para no tener dos pantallas con lo mismo. Lo que hacía «Entregas» sigue: los mismos pasos, «Retira en la tienda» (ahora dentro de
+«Elegir entrega», `za_marcar_retiro`) y con quién va o qué falta (al pasar el puntero por el estado y en la franja del chat). En
+el celular, el atajo de la barra de abajo de la Zona se queda y abre la página.
+
+**Cada cuadro** lleva foto, cliente, producto y destino, monto y abajo UNA cosa: un botón si le toca a ella o dónde está si lo
+tiene otro. Sin número, barra de pasos, hora ni botón de chat: tocar el cuadro abre el chat (la Zona si el pedido o el cliente
+tiene su caso abierto; si no, o si el caso ya se cerró, Conversaciones; si nunca escribió, la venta).
+
+| Paso | Quién actúa | Botón |
+|---|---|---|
+| **Caja lo rechazó** (en rojo, con el motivo) | la persona | «Pedir otra foto» ᶜ |
+| **El chofer no pudo entregarlo** (en rojo) | la persona | «Volver a mandarlo» |
+| **Se devolvió** (en rojo) | la persona; Gerencia y Bodega lo reciben | «Escribirle al cliente» (Gerencia: «Recibido en bodega») |
+| Falta el pago / el cliente mandó su comprobante | la persona | «Mandar a Caja» ᶜ |
+| Falta decir cómo se entrega | la persona | «Elegir entrega» ᶜ |
+| Pagado y listo (también lo reprogramado cuyo día llegó) | la persona | «Mandar al chofer» |
+| Salió de bodega hace más de un mes y nadie dijo «Entregado» | la persona | «Marcar entregado» |
+| Esperando otra foto del cliente | el cliente | — |
+| Caja revisa el pago | Caja | — |
+| Bodega todavía no tiene la salida / Bodega lo está alistando | Bodega | — |
+| Esperando que un chofer lo tome / Con el chofer / En camino | el chofer | — |
+| Reprogramado para un día / Listo para retirar en la tienda | el cliente | — |
+| Entregado, con su hora | nadie | — |
+
+ᶜ Hoy solo existe con un caso de la Zona abierto: si el pedido no lo tiene, el botón abre el chat del cliente.
+
+- **Qué pedidos entran**: los de sus casos y los que vendió sin caso (ella, otra cuenta suya o su agente de IA los armó o es la
+  vendedora). Es pedido una venta confirmada o una cotización cuyo cliente ya mandó su comprobante (un archivo que el asistente
+  marcó como sensible, después de la cotización). Lo activo sale completo: **sin tope de días ni de filas**.
+- **Entregados**: «Entregados hoy» es el día de Panamá; «Ver días anteriores» trae 30 por vez, agrupados por día; el buscador
+  encuentra cualquiera por cliente o número. Nada se borra. Un retiro o Ferguson se entrega al validar la salida; a domicilio,
+  cuando el chofer (o alguien a mano) lo dice.
+- **Quién la ve**: la persona de la Zona, lo suyo; Gerencia y administradores, lo de todas, con un selector de persona, y pueden
+  hacer lo que toca si ella no está. Las vendedoras de tienda, solo con «Las vendedoras de tienda usan «Mis pedidos»» (Envíos ›
+  Ajustes de los choferes; **apagado de fábrica**; lo cambian Gerencia y administradores). Un agente de IA, nunca.
+- **Por dentro**: `motor/mis_pedidos.py` (los pasos y sus palabras), `models/mis_pedidos_paso.py` (`_pasos`: UNA función para toda
+  la página, sin una consulta por cuadro; hay una prueba con 500 pedidos) y `models/mis_pedidos.py` (`panel`, `dias_anteriores`,
+  `buscar`, `chat`, `accion`). `accion` vuelve a mirar el paso antes de hacer nada y llama a lo que ya existía.
+- Capturas (datos inventados): `docs/capturas/mis_pedidos_*.png`.
+
+**Desde la última tanda (22 dic 2026, rama `ultima-tanda`):**
+
+- **Sin caso de la Zona también se resuelve ahí mismo.** «Pedir otra foto» sale por Conversaciones, «Elegir entrega» pone «Retira
+  en la tienda» y «Mandar al chofer» funciona como siempre. «Mandar a Caja» necesita el interruptor `caja_conversaciones`
+  (Ajustes de la Zona); apagado, abre el chat como antes.
+- **«Elegir entrega» respeta el freno del envío** (`dcasa.envio.reglas._decidir`): con un pago en curso no cambia nada.
+- **Uno Express es un transportista**, igual que Ferguson: con lo que sale de bodega queda entregado y el cuadro dice su nombre.
+- **Una cédula no pide «Mandar a Caja».** En la ventana de las fotos está «La que escogí no es un comprobante».
+- El mismo paso y el mismo botón salen en **la línea del pedido** arriba del chat ([ZONA_DE_ATAQUE.md](ZONA_DE_ATAQUE.md),
+  última sección).
+
+**Filtrar por lo que toca hacer y el chat de un caso cerrado (23 dic 2026):**
+
+- **Las fichas de arriba.** En «Activos», una fila de fichas con su contador: «Todos» y una por cada cosa que toca, en el mismo
+  orden de la página: los problemas («Caja lo rechazó»…), «Mandar a Caja», «Elegir entrega», «Mandar al chofer», «Marcar
+  entregado» y lo que está en manos de otros («Caja revisa el pago», «En camino»…). Solo salen las que tienen algún pedido.
+  Tocar una ficha deja solo esos cuadros; tocarla otra vez o tocar «Todos» los muestra todos. Lo escogido se recuerda mientras
+  dure la sesión del navegador (`sessionStorage`); si la ficha recordada ya no tiene pedidos, se ven todos. La pestaña «Activos»
+  sigue contando todo. En el celular las fichas van en un renglón que se corre con el dedo.
+- **Por dentro.** No hay pasos nuevos: cada ficha sale de `motor.PASOS` (`motor.filtro`: lo que le toca a la persona se agrupa
+  por su botón, y por eso «Mandar a Caja» junta «Falta el pago» y «El cliente mandó su comprobante»; lo demás, por lo que dice
+  el cuadro). El paso no es una columna de la base (lo decide `_pasos` en memoria), así que los contadores no pueden salir de un
+  `GROUP BY`: `panel` los cuenta del mismo lote que ya calculó (`filtros`), sin una consulta más (la prueba de los 500 pedidos lo
+  mira). Como lo activo llega siempre completo, filtrar es escoger entre los cuadros que ya están en la pantalla (`filtro` de
+  cada cuadro); el día que lo activo se pagine, el filtro tiene que pasar al servidor.
+- **Un caso cerrado ya no lleva a un chat donde no se puede escribir.** Cuando el cliente ya compró, su caso de la Zona se
+  cierra y la pantalla de la Zona dice «Este caso ya está cerrado». Ahora, si el caso está cerrado y quien mira puede abrir un
+  chat de ese cliente (sin `sudo`: con sus propios permisos), tocar el cuadro abre ese chat en Conversaciones, donde se le
+  contesta si la ventana de 24 horas de WhatsApp sigue abierta. Con el caso abierto todo sigue igual, y sin un chat que pueda
+  abrir se abre el caso cerrado como antes.
 
 ### Orden de la lista del chofer (12 dic 2026)
 
@@ -616,8 +788,10 @@ foto del chofer, ni las notas del libro, ni el número o el código de la entreg
 
 ## Lo que el chofer nunca ve
 
-Precios, totales, facturas, pagos, **el número de la venta**, la vendedora, conversaciones, correo, cédula, otras direcciones
-y su propio **saldo**; tampoco los pedidos de otro chofer. Se garantiza en capas:
+Precios, totales, facturas, pagos del cliente, **el número de la venta**, la vendedora, conversaciones, correo, cédula y otras
+direcciones; tampoco los pedidos ni el pago de otro chofer. **Desde el 23 dic 2026 (el dueño) sí puede ver lo que se le paga por
+cada viaje suyo** (el envío, nada más), si Gerencia enciende el ajuste: es la clave `pago` de la lista blanca, con forma fija
+(`reglas.pago_limpio`: estado, monto y frase). Se garantiza en capas:
 
 1. **No es usuario de Odoo**: su sesión (`dcasa_chofer`: la ficha y la «huella» de su PIN) no abre el panel, ni `/my`, ni
    `call_kw` (probado: sigue siendo el usuario público).
@@ -637,7 +811,7 @@ y su propio **saldo**; tampoco los pedidos de otro chofer. Se garantiza en capas
   de choferes). **Candado**: 5 fallos seguidos, 15 minutos; 10, un día; Gerencia desbloquea.
 - **PIN temporal**: lo dicta Gerencia; con él el chofer no ve nada hasta elegir el suyo. Cambiar el PIN **cierra las demás
   sesiones** (la huella cambia). **Suspender** corta la sesión en la siguiente petición y suelta lo que llevaba.
-- **CSRF** en todos los formularios; **sin `<script>`**; CSP con nonce (`default-src 'none'`); `Cache-Control: no-store`,
+- **CSRF** en todos los formularios (también «Ya voy» desde la tarjeta, «Tomar los marcados» y «Salir» en Cuenta); **sin `<script>`** (la vista, el orden y «Marcar los N» son enlaces; la cuenta de marcados es CSS); CSP con nonce (`default-src 'none'`); `Cache-Control: no-store`,
   `noindex`, `Referrer-Policy: no-referrer`; sin estilos en línea. Topes por IP (la red /64 en IPv6): 10 entradas por minuto y 120
   peticiones por minuto; la foto, de a dos a la vez.
 - **Borde** (`edge/`): `/choferes` en `NEVER_CACHE_PREFIXES`; `/choferes/entrar` y `/choferes/pin` con el freno «acceso»; el código del
@@ -653,6 +827,7 @@ y su propio **saldo**; tampoco los pedidos de otro chofer. Se garantiza en capas
 | **Mandar al chofer** y el aviso por WhatsApp | sí | sí | no | no | no |
 | Ajustes de los choferes (qué pedidos ven, orden de la lista, tope, aviso a Bodega, correo «va en camino») | sí | no | no | no | no |
 | Envíos › **Tablero de entregas** | ve | ve | la jefatura de Inventario ve (Caja no) | no | no |
+| **Mis pedidos** (su propia página) | lo de todas, con selector | lo suyo | no | la vendedora, lo suyo y solo con el interruptor (apagado) | no |
 | **Reprogramar** y «Mandar al chofer» desde el tablero | sí | sí | no | no | no |
 | **Recibido en bodega** | sí | no | la jefatura de Inventario sí | no | no |
 | Escribir estado o chofer por RPC | nadie | nadie | nadie | nadie | nadie |
@@ -673,7 +848,7 @@ lee un administrador (`groups='base.group_system'`). Los métodos públicos nuev
   entrega trae también «Mandar al chofer» (si espera), «Reprogramar» y «Recibido en bodega», y muestra el día acordado.
 - **Envíos › Ajustes de los choferes** (Gerencia y administradores): una sola ficha con **qué pedidos ven los choferes** (solo los que
   manda la Zona o Gerencia, de fábrica, o todos los listos y pagados), si con un solo chofer se le asigna directo, el **orden de la
-  lista** del chofer («Por zona; dentro de cada zona, el más antiguo primero», de fábrica), los minutos del aviso «pedido sin tomar» (20 de fábrica; 0 apaga), el tope de pedidos a la vez (0 = sin tope, de fábrica) y si se avisa por correo al cliente cuando su pedido va en camino (encendido de fábrica). Sin botones: es un formulario común y el
+  lista** del chofer («Por zona; dentro de cada zona, el más antiguo primero», de fábrica), los minutos del aviso «pedido sin tomar» (20 de fábrica; 0 apaga), el tope de pedidos a la vez (0 = sin tope, de fábrica), los **días de historial que ve el chofer** (7 de fábrica) y si se avisa por correo al cliente cuando su pedido va en camino (encendido de fábrica). Sin botones: es un formulario común y el
   permiso lo da el ACL; cada cambio queda en el rastro.
 - La Guía (`guia.json`) trae «Dar de alta a un chofer y darle su PIN», «Ver, asignar o soltar los pedidos que llevan los choferes»,
   «Mandar un pedido al chofer y avisarle por WhatsApp», «Elegir qué pedidos ven los choferes y en qué orden»,
@@ -732,12 +907,91 @@ decidir, ya pagados, sin chofer de la pantalla, **fecha del viaje** y **fecha de
 propio); agrupa por chofer (de entrada), situación o mes. La fecha del viaje es cuando el chofer lo marcó «Entregado» o, si todavía
 no, cuando Bodega lo despachó.
 
-**El chofer nunca lo ve**: no es usuario de Odoo, el ACL de la cuenta y de la deuda es de contabilidad y Gerencia
-(`account.group_account_user`), y las pantallas de `/choferes` no llevan ningún dato nuevo (probado con centinelas: monto, deuda,
-venta y su contacto de pago no aparecen en sus páginas ni por el RPC de Odoo).
+**El chofer no ve esta pantalla**: no es usuario de Odoo y el ACL de la cuenta y de la deuda es de contabilidad y Gerencia
+(`account.group_account_user`). Con el ajuste «El chofer ve lo que se le paga» apagado (de fábrica), las pantallas de
+`/choferes` no llevan ningún dato de dinero (probado con centinelas: monto, deuda, venta y su contacto de pago no aparecen en
+sus páginas ni por el RPC de Odoo). Encendido, ve solo el envío de sus viajes: ver «Pago semanal a los choferes».
 
 **Para volver atrás**: desinstalar `dcasa_choferes_cuentas` (quita la pantalla, el campo «Contacto para pagarle» y la propuesta;
 `dcasa_envios` y `dcasa_choferes` quedan como estaban) o sacarlo de `ODOO_MODULES`.
+
+## Pago semanal a los choferes (23 dic 2026)
+
+Decisión del dueño: **todo el envío que paga el cliente es del chofer que lo entregó; D'CASA no se queda nada; se paga por
+semana**, y el chofer puede ver su pago en `/choferes`. No hay tarifa nueva: el monto es el del envío por pagar
+(`dcasa.envio.por.pagar`, lo que la factura llevó a la cuenta de los envíos, sin ITBMS). Todo vive en `dcasa_choferes_cuentas`.
+
+**Ajustes** (Envíos › Ajustes de los choferes, bloque «Pago semanal a los choferes»; `models/ajustes.py`). Lo que el dueño
+todavía no contestó queda como ajuste con el valor que el sistema ya tenía:
+
+| Ajuste | De fábrica | Qué cambia |
+|---|---|---|
+| El chofer ve lo que se le paga | **apagado** | su aplicación muestra el envío de cada viaje y lo de la semana |
+| La semana de pago empieza el | lunes (lunes a domingo) | cómo se agrupa el cierre y qué es «esta semana» para el chofer |
+| Día en que se les paga | vacío (sin día fijo) | el chofer lee «Se paga los …»; no paga nada solo |
+| Pagar también «No estuvo en casa» y «Se devolvió» | **apagado** (lo decide Gerencia, caso por caso) | encendido, cuentan como por pagar |
+
+Con **envío gratis** por promoción el chofer recibe cero (la promoción anula el envío en la factura y no nace deuda). No es un
+ajuste: pagarle algo en ese caso pide una cuenta de gasto, y eso lo decide la contadora.
+
+**Lo que ve el chofer** (`models/pago_chofer.py`; solo con el ajuste encendido y la cuenta de los envíos por pagar puesta):
+
+| Dónde | Qué lee |
+|---|---|
+| Disponibles y el detalle antes de tomar | «Te pagan **B/. 15.00**». Nunca nombre, dirección ni teléfono del cliente (regla de siempre) |
+| Mías y el pedido tomado | «Te pagan **B/. 15.00**» |
+| Historial, arriba | «Esta semana: **B/. X** por cobrar · **B/. Y** ya pagado»; si quedó algo de semanas anteriores, también lo dice |
+| Historial, cada viaje | «**B/. 15.00** · Por pagarte» o «**B/. 15.00** · Pagado el 23/12» |
+| Viaje «No estuvo en casa» o «Se devolvió» | «Lo decide la tienda», sin cifra (salvo el ajuste) |
+| La venta no cobró envío, o salió gratis | «Sin envío cobrado» (nunca «B/. 0.00») |
+| Se cobró envío pero no está en los envíos por pagar (facturado antes de encender la cuenta, u otro viaje de la misma venta) | «Pago por confirmar con la tienda», sin cifra |
+| Se le pagó a un contacto que no es el suyo | «Pagado a otro contacto: habla con la tienda» |
+
+Antes de que nazca la deuda (Bodega no ha validado), la cifra es lo que la factura ya llevó a los envíos por pagar o, sin
+factura, el envío de la venta sin ITBMS (`_envio_cobrado`): es lo mismo que llegará. La cifra del chofer y la de Gerencia salen
+de la misma fuente; la prueba `TestLosDosLadosVenLoMismo` compara los totales de una semana y cada viaje.
+
+**Cierre semanal** (Envíos › Cierre semanal de choferes; contabilidad y Gerencia; `dcasa.chofer.semana`, vista SQL de solo
+lectura). Una fila por chofer y por semana: envíos entregados, por pagarle, por decidir, ya pagado y estado. Suma las mismas
+filas de «Cuenta por chofer» (`cuenta.SQL_BASE`). La semana es la del día en que el chofer marcó «Entregado», en la hora de
+Panamá. Filtros: por pagar, por decidir, pagadas y semana; agrupa por semana (de entrada), chofer o estado; tiene pivote y
+gráfica. **Para exportar a Excel** se usa la exportación de siempre de la lista; el detalle pedido por pedido («Ver envíos», o
+Envíos › Cuenta por chofer) trae chofer, pedido, cliente, fecha del viaje, semana, monto, situación, fecha del pago y quién lo
+marcó pagado.
+
+**«Marcar pagada la semana»** (`action_pagar_semana`): paga, uno por uno, los envíos «Por pagar» de ese chofer en esa semana con
+el flujo de «Pagar al chofer» (la misma acción sensible `pagar_envio_al_chofer`, confirmada por quien toca el botón): mismo
+diario, al **contacto para pagarle** del chofer, **una factura de proveedor y un pago por envío**.
+
+* **Antes de pagar, una ventana dice a quién, de qué semana y cuánto** (`dcasa.chofer.semana.pago`). El botón manda lo que la
+  persona tenía en pantalla (chofer, semana y monto) y el servidor lo compara dos veces, al abrir la ventana y al pagar: si
+  algo cambió (el número de la fila es de una vista y puede pasar a ser de otro chofer, o entró otro envío), **no paga nada**
+  y dice «Esto cambió desde que abriste la pantalla…».
+* **Nunca dos veces**: cada envío tiene su candado y lo ya pagado no entra. Tocar el botón otra vez no hace nada.
+* **Sin contacto para pagarle** o sin diario: no paga nada y dice qué falta.
+* Un envío cuya factura cambió después del despacho **se salta** y se nombra en el aviso; los demás se pagan.
+* Lo «por decidir» (en camino, fallido) no se paga aquí.
+* Cada pago se confirma por separado (como hoy): si uno falla, los anteriores quedan hechos y el aviso dice cuál no.
+* **Solo una persona** de contabilidad o Gerencia. Un agente de IA nunca (se comprueba en el servidor y la herramienta de
+  Brian ya lo bloquea); **no es una herramienta de Brian ni del MCP**.
+
+**Pagado a otro contacto.** Si contabilidad le pagó el envío a un contacto distinto del que el chofer tiene ligado, **no
+cuenta como «Ya pagado» del chofer**: va en la columna «Pagado a otro contacto» (`monto_pagado_otro`), la semana queda en
+«Pagado a otro contacto: revisar» (no en «Pagada») y el chofer lo lee igual en su viaje y no lo ve sumado arriba.
+
+**Un envío por pagar no se puede crear a mano**: la lista de Envíos › Envíos por pagar no deja crear y el permiso es de solo
+lectura. Lo entregado antes de encender la cuenta (23 dic 2026) se anota a mano en contabilidad, fuera del sistema (decisión
+del dueño).
+
+**Mover una entrega ya entregada** (tablero o ficha): la ventana de «Deshacer entregado» dice en rojo **«Esto le quita el
+viaje (y el pago) a <chofer>. Queda escrito que lo hiciste tú.»** y la fila del libro lo repite («Le quita el viaje (y el pago)
+a …», con quién lo hizo). Solo cuando de verdad pierde el viaje (a «Mandado, sin tomar» o a «Cliente no estaba»): a «En camino»
+lo conserva y no se avisa. «(y el pago)» solo se dice si la tienda lleva los envíos por pagar. **Si el envío ya se le pagó, no
+se deshace** (regla del 20 dic, `_pagado_al_chofer`): primero lo resuelve contabilidad. La nota de por qué se deshace sigue
+siendo obligatoria (decisión del 20 dic). Un error al calcular el pago nunca tumba la pantalla del chofer: sale sin esa línea
+y queda en el registro (`_con_pago`).
+
+Pruebas: `dcasa_choferes_cuentas/tests/test_pago_semanal.py`. Capturas: `docs/capturas/choferes_pago_*.png`.
 
 ## Lo que falta (anotado, no hecho)
 
@@ -848,7 +1102,15 @@ nombre completo; (4) el número de días de la página del QR es el que ya dice 
 
 ## Pruebas
 
-`addons/dcasa_choferes/tests/` (todo con datos inventados): reglas y lista blanca (`test_reglas`), ficha, PIN y candado (`test_ficha`),
+`addons/dcasa_choferes/tests/` (todo con datos inventados): la disponibilidad (`test_disponibilidad`: la ficha y la última vez,
+el interruptor, tomar en «No estoy», el push solo a los disponibles, el aviso de «nadie disponible» por la bandeja, por el
+Telegram de Gerencia y por el de la Zona, que un aviso caído no rompe nada, los tres avisos de trabado una sola vez, dejar con
+motivos, regresar a la tienda y «Recibido en bodega», mandar al único chofer que no está y la línea «Choferes hoy»), el rediseño por pestañas (`test_rediseno`: las reglas nuevas y la
+lista blanca, cada pestaña con su título y sin script, la dirección de siempre, los numeritos, la tarjeta con el peaje, la vista
+por zona y el orden por chofer, «Marcar los N», que «Tomar los marcados» dice cuál ya no estaba sin buscar pedidos ajenos, la ruta
+al centro de la zona y nunca a la casa, el paso a paso, Mías, el historial por día y su ajuste, Cuenta, los estados vacíos, que
+ninguna pantalla trae dinero, que la lista hace las mismas consultas con dos pedidos que con diez y, en Chrome, la barra fija, el
+celular de 320 px y el modo oscuro gris), reglas y lista blanca (`test_reglas`), ficha, PIN y candado (`test_ficha`),
 cuándo queda disponible, el candado de dos choferes, cómo sale un viaje, «se devolvió», asignar, el libro y las reglas de registro
 (`test_entrega`), el aviso «pedido sin tomar» y sus ajustes (`test_aviso_sin_tomar`), la ruta sugerida, el tope y el motivo de dejar un pedido como reglas puras (`test_ruta`), tomar varios juntos, dejar un pedido, el tope y sus
 ajustes en el modelo (`test_lotes`) y por HTTP (`test_lotes_rutas`), las rutas por HTTP con dos choferes, CSRF, topes y sesión (`test_rutas`), el celular a 390 px con Chrome

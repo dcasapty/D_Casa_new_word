@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <!-- «🚚 Envío» en Conversaciones (2026-12-22): ver envio_chat.js. El panel es el de la Zona; ``o_za`` le da sus tokens. -->
+    <t t-name="dcasa_zona_ataque.EnvioChat">
+        <div class="o_dcj_capa o_dcj_envio_capa" t-on-click.self="cerrar">
+            <div class="o_dcj_hoja o_dcj_envio_hoja" t-ref="hoja" role="dialog" aria-modal="true" aria-labelledby="o_za_panel_envio_titulo">
+                <div class="o_dcj_hoja_cuerpo o_za o_dcj_envio_cuerpo">
+                    <ZaPanelEnvio puedeEscribir="true" llamar.bind="llamar" ponerTexto.bind="ponerTexto" cerrar.bind="cerrar"
+                                  alEnviar.bind="alEnviar" alCambiar.bind="alCambiar"/>
+                </div>
+            </div>
+        </div>
+    </t>
+
+    <t t-inherit="dcasa_conversaciones.Caja" t-inherit-mode="extension">
+        <xpath expr="//button[@t-on-click='abrirCotizacion']" position="after">
+            <button t-if="hayEnvio" type="button" class="o_dcj_herramienta o_dcj_herramienta_envio"
+                    title="Envío: el precio a un lugar, pedirle la ubicación o pegar su enlace" aria-label="Envío" t-att-disabled="esNota" t-on-click="abrirEnvio">
+                <i class="fa fa-truck" aria-hidden="true"/><span class="o_dcj_solo_lector">Envío</span>
+            </button>
+        </xpath>
+    </t>
+
+    <t t-inherit="dcasa_conversaciones.Hilo" t-inherit-mode="extension">
+        <xpath expr="//header[hasclass('o_dcj_hilo_cabecera')]" position="after">
+            <DcComoSeEntrega t-if="envio" t-key="'entrega_' + almacen.seleccionadaId" datos="envio" puerta="puertaDelEnvio" puede="!!envio.puede"/>
+        </xpath>
+        <xpath expr="//Burbuja" position="after">
+            <DcTarjetaUbicacion t-if="e.m and e.m.ubicacion" t="e.m.ubicacion" puerta="puertaDelEnvio"/>
+        </xpath>
+    </t>
+
+    <t t-inherit="dcasa_conversaciones.Conversaciones" t-inherit-mode="extension">
+        <xpath expr="//DialogoCotizacion" position="after">
+            <DcEnvioChat t-if="almacen.panel === 'envio'" almacen="almacen"/>
+        </xpath>
+    </t>
+</templates>

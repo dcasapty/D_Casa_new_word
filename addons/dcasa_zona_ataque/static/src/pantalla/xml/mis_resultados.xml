@@ -125,6 +125,7 @@
                             <p t-if="comisionConfigurada" class="o_za_mr_venta_comision">
                                 Comisión <strong t-esc="dolares(v.comision_zona + v.bono_zona)"/> · <t t-esc="v.comision_estado_nombre"/>
                             </p>
+                            <p t-if="v.motivo_nombre" class="o_za_mr_venta_motivo">Cuenta porque: <t t-esc="v.motivo_nombre.toLowerCase()"/></p>
                         </li>
                     </ul>
                 </section>

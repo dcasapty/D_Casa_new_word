@@ -155,6 +155,7 @@ describe("las herramientas de Odoo", () => {
     ]);
     await m.deps.herramientas(); // la lista de herramientas ya estaba en caché cuando Odoo se cayó
     await m.escribir("cama?");
+    await m.config(); // la configuración ya se conocía: sin ella Juan no contesta por el QR
     m.odoo.caido = true; // se cae después de registrar el mensaje
     await m.pasar(16_000);
     expect(guion.prompts()[1]).toContain("No pude consultar el sistema ahora");
@@ -213,6 +214,7 @@ describe("el re-chequeo con Odoo justo antes de enviar", () => {
     await m.deps.herramientas();
     await m.escribir("hola");
     await m.pasar(1_000);
+    await m.config(); // la configuración ya se conocía: sin ella Juan no contesta por el QR
     m.odoo.caido = true;
     await m.pasar(16_000);
     expect(m.canal.textos.join("\n")).toContain("Aquí estoy.");

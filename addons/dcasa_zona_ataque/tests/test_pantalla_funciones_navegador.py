@@ -307,7 +307,8 @@ class TestCerrarVentaEnElNavegador(FuncionesCase):
             await esperar(() => aqui('.o_za_msg', 'pagarlo directo en nuestro sitio'), 'el enlace de pago en el chat');
             await clic('.o_za_cv_pago[data-forma=tarjeta]');
             await esperar(() => document.querySelector('.o_za_cv_pago[data-forma=tarjeta]').disabled, 'que la tarjeta se apague');
-            const motivo = texto(document.querySelector('.o_za_cv_no_disponibles'));
+            // (el botón también se apaga mientras el servidor contesta: el motivo sale después)
+            const motivo = texto(await esperar(() => document.querySelector('.o_za_cv_no_disponibles'), 'el motivo'));
             if (!motivo.includes('no está habilitado todavía')) { throw new Error('Falta el motivo: ' + motivo); }
             if (/transferencia/i.test(motivo)) { throw new Error('El motivo ya no manda a transferir: ' + motivo); }
             if (document.querySelector('.o_za_cv_pago[data-forma=web]').disabled) { throw new Error('Una forma que sí sale no se apaga'); }
@@ -329,6 +330,32 @@ class TestCerrarVentaEnElNavegador(FuncionesCase):
         """, timeout=240)
         self.assertTrue(any(factura.name in e['texto'] or 'actura' in e['texto'] for e in self.envios_al_worker()))
 
+    def test_una_zona_sin_tarifa_avisa_en_la_pantalla_antes_de_decir_como_pagar(self):
+        caso = self.caso_con_chat('Gina Sin Tarifa')
+        caso.partner_id.sudo().write({'vat': '8-111-2222', 'street': 'Calle 1, Barriada El Prado',
+                                      'street2': 'Casa 3', 'city': 'La Chorrera'})
+        self.cotizada(caso)
+        reglas = type(self.env['dcasa.enlace.pago'])
+        with patch.object(reglas, '_aviso_sin_tarifa', lambda self_, orden: 'Este envío se cotiza aparte.'):
+            self.js("""
+                await abrirCierre('Gina Sin Tarifa');
+                await clic('.o_za_cv_pago[data-forma=web]');
+                const aviso = await esperar(() => document.querySelector('.o_za_cv_sin_tarifa'), 'el aviso');
+                if (!texto(aviso).includes('se cotiza aparte')) { throw new Error('Aviso: ' + texto(aviso)); }
+                if (document.querySelector('.o_za_cv_exito')) { throw new Error('No debía decir que salió'); }
+                await clic('.o_za_cv_no_mandar');
+                if (document.querySelector('.o_za_cv_sin_tarifa')) { throw new Error('No se fue el aviso'); }
+                sinErrores();
+            """, timeout=240)
+            self.assertFalse([e for e in self.envios_al_worker() if 'pagarlo directo' in e['texto']], 'no salió nada')
+            self.js("""
+                await abrirCierre('Gina Sin Tarifa');
+                await clic('.o_za_cv_pago[data-forma=web]');
+                await clic('.o_za_cv_mandar_asi');
+                await esperar(() => aqui('.o_za_msg', 'pagarlo directo en nuestro sitio'), 'ya leído, sí sale');
+                sinErrores();
+            """, timeout=240)
+
     def test_el_comprobante_se_manda_a_caja_con_el_pedido_y_su_estado_se_ve_sin_la_imagen(self):
         caso = self.caso_con_chat('Hilda Comprobante')
         orden = self.confirmada_y_facturada_de(caso)
@@ -337,13 +364,12 @@ class TestCerrarVentaEnElNavegador(FuncionesCase):
             await abrirCierre('Hilda Comprobante');
             // El mensaje con la foto trae su botón; la imagen no se repite en ningún otro lado
             const boton = await esperar(() => document.querySelector('.o_za_mandar_comprobante'), 'el botón de mandar a Caja');
-            if (!texto(boton).includes('Mandar comprobante a Caja')) { throw new Error('Botón: ' + texto(boton)); }
+            if (!texto(boton).includes('Mandar a Caja')) { throw new Error('Botón: ' + texto(boton)); }
             boton.click();
             const formulario = await esperar(() => document.querySelector('.o_za_comprobante_caja'), 'el recuadro para mandar a Caja');
-            if (!texto(formulario).includes('Caja lo valida o lo rechaza: tú no confirmas pagos')) { throw new Error('Falta decir quién valida: ' + texto(formulario)); }
-            const orden = formulario.querySelector('.o_za_comprobante_orden');
-            if (orden.options.length !== 1) { throw new Error('Con un solo pedido va preseleccionado: ' + orden.options.length); }
-            await poner(formulario.querySelector('.o_za_comprobante_forma'), 'transferencia', 'change');
+            if (formulario.querySelector('.o_za_comprobante_orden') || !/S\\d+/.test(texto(formulario))) { throw new Error('Con un solo pedido se dice cuál, sin elegir: ' + texto(formulario)); }
+            if (document.querySelector('.o_za_mandar_comprobante')) { throw new Error('El botón no se repite con el recuadro abierto'); }
+            formulario.querySelector('.o_dcf_forma[data-forma=transferencia]').click();
             await clic('.o_za_comprobante_mandar');
             await esperar(() => !document.querySelector('.o_za_comprobante_caja'), 'que se cierre el recuadro');
             const estado = await esperar(() => document.querySelector('.o_za_msg_comprobante .o_za_comprobante_estado'), 'el estado del comprobante');
@@ -353,8 +379,10 @@ class TestCerrarVentaEnElNavegador(FuncionesCase):
             const enPanel = await esperar(() => document.querySelector('.o_za_cv_comprobante'), 'el comprobante en el panel');
             if (!texto(enPanel).includes('Por validar') || enPanel.querySelector('img')) { throw new Error('Panel: ' + texto(enPanel)); }
             // La franja del pedido (rediseño de Hillary): el pago por validar y bodega esperando
-            const franja = await esperar(() => document.querySelector('.o_za_franja'), 'la franja del pedido');
-            if (!texto(franja).startsWith('Pedido S')) { throw new Error('Franja: ' + texto(franja)); }
+            const linea = await esperar(() => document.querySelector('.o_dce'), 'la línea del pedido');
+            if (!texto(linea).startsWith('Pedido S')) { throw new Error('Línea: ' + texto(linea)); }
+            linea.querySelector('.o_dce_pasos').click();
+            const franja = await esperar(() => document.querySelector('.o_dce_panel .o_za_franja'), 'el detalle del pedido');
             if (franja.querySelector('.o_za_paso_pago').dataset.estado !== 'por_validar' || !texto(franja).includes('Por validar')) { throw new Error('Pago: ' + texto(franja)); }
             if (franja.querySelector('.o_za_paso_bodega').dataset.estado !== 'espera' || franja.querySelector('.o_za_avisar_bodega')) { throw new Error('Bodega espera el pago: ' + texto(franja)); }
             sinErrores();
@@ -370,6 +398,7 @@ class TestCerrarVentaEnElNavegador(FuncionesCase):
             // La venta ya pasó a ventas: el panel lo dice y no deja mandar el comprobante otra vez
             if (document.querySelector('.o_za_mandar_comprobante')) { throw new Error('Un comprobante validado no se manda otra vez'); }
             // La franja: pagado por Caja y bodega avisada sola (o por avisar, si la venta no tiene salida que alistar)
+            await clic('.o_dce_pasos');
             const franja = await esperar(() => document.querySelector('.o_za_franja .o_za_paso_pago[data-estado=pagado]') && document.querySelector('.o_za_franja'), 'el pago en la franja');
             if (!texto(franja.querySelector('.o_za_paso_pago')).includes('Pagado')) { throw new Error('Pago: ' + texto(franja)); }
             if (franja.querySelector('.o_za_paso_bodega').dataset.estado === 'espera') { throw new Error('Bodega ya no espera: ' + texto(franja)); }
@@ -423,6 +452,7 @@ class TestCerrarVentaEnElNavegador(FuncionesCase):
             await abrirCierre('Julia A Mano', CASO);
             await esperar(() => document.querySelector('.o_za_cv_pago_caja'), 'la sección de pago');
             if (document.querySelector('.o_za_cv_cerrar_mano')) { throw new Error('Ya cerrada por el pago: no hay cerrar a mano'); }
+            await clic('.o_dce_pasos');
             await esperar(() => document.querySelector('.o_za_franja .o_za_paso_pago[data-estado=pagado]'), 'el pago en la franja');
             sinErrores();
         """.replace('CASO', str(caso.id)), timeout=240)
@@ -872,6 +902,8 @@ class TestMisResultadosEnElNavegador(FuncionesCase):
             const venta = document.querySelector('.o_za_mr_venta');
             if (!texto(venta).includes('Nora Vendida')) { throw new Error('Venta: ' + texto(venta)); }
             if (!texto(document.querySelector('.o_za_mr_vendido .o_za_mr_cifra')).includes('$300.00')) { throw new Error('Vendido: ' + texto(document.querySelector('.o_za_mr_vendido'))); }
+            // Por qué esa venta cuenta para la comisión, con sus palabras.
+            if (!/Cuenta porque: \\S+/.test(texto(venta))) { throw new Error('No dice por qué cuenta: ' + texto(venta)); }
             // Se puede abrir el cliente desde la venta
             await clic('.o_za_mr_cliente');
             await esperar(() => texto(document.querySelector('.o_za_detalle h2')).includes('Nora Vendida'), 'el cliente de la venta');
@@ -899,7 +931,7 @@ class TestLasSeisFunciones(FuncionesCase):
         self.js("""
             await esperar(() => tarjetas().length === 1, 'la cola');
             // (``mandar_chofer`` la enchufa dcasa_choferes cuando está instalado: no es una de las seis de la Zona)
-            const ids = za().funciones.map((f) => f.id).filter((id) => id !== 'mandar_chofer' && id !== 'entregas').sort().join();
+            const ids = za().funciones.map((f) => f.id).filter((id) => id !== 'mandar_chofer' && id !== 'mis_pedidos').sort().join();
             // «Nuevo cliente» y «Ráfaga» ya no están en la pantalla (pedido del dueño, 2026-12-20); el servidor las conserva.
             const esperadas = ['cerrar_venta', 'lote', 'resultados', 'tres_versiones'].join();
             if (ids !== esperadas) { throw new Error('Funciones: ' + ids); }

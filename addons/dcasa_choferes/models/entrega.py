@@ -26,11 +26,12 @@ from markupsafe import Markup, escape
 
 from odoo import api, fields, models
 from odoo.addons.dcasa_barras.models.bodega import LIMITE_BUSQUEDA, dominio_pendientes
-from odoo.addons.dcasa_envios.motor.tarjeta import TIENDA
+from odoo.addons.dcasa_envios.motor.tarjeta import TIENDA, url_ruta
 from odoo.addons.dcasa_invoice.models.entrega_facil import texto_cantidad
 from odoo.addons.dcasa_ubicacion.controllers.publico import buscar_en_google_maps
 from odoo.addons.dcasa_ubicacion.motor import casa
-from odoo.exceptions import AccessError, UserError
+from odoo.exceptions import AccessError, ConcurrencyError, UserError
+from odoo.service.model import PG_CONCURRENCY_EXCEPTIONS_TO_RETRY
 
 from ..motor import reglas, ruta
 
@@ -59,10 +60,11 @@ GRUPO_VENDEDORA = 'sales_team.group_sale_salesman'
 
 
 def por_transportista(salida, pedido):
-    """¿Va por un transportista que el cliente retira en su sucursal (Ferguson)? Ahí validar la salida es dárselo al
-    transportista: no hay chofer que marque «Entregado»."""
+    """¿Va por un transportista de afuera (Ferguson, donde el cliente lo retira en su sucursal, o Uno Express)? Ahí
+    validar la salida es dárselo al transportista: no hay chofer que marque «Entregado»."""
     metodo = salida.carrier_id or pedido.carrier_id
-    return bool(metodo and 'dcasa_ferguson' in metodo._fields and metodo.dcasa_ferguson)
+    return bool(metodo and any(marca in metodo._fields and metodo[marca]
+                               for marca in ('dcasa_ferguson', 'dcasa_uno_express')))
 
 
 def puede_asignar(env):
@@ -174,6 +176,13 @@ class DcasaChoferEntrega(models.Model):
     def _km_valor(self):
         return self._destino().dcasa_ubic_lugar_id.km or 0.0
 
+    def _ruta_zona_url(self):
+        """El enlace de Google Maps de la tienda al **centro de la zona** (el punto del catálogo de lugares de envío),
+        o ``''``. Nunca el punto de la casa: es lo único de ruta que se enseña antes de tomar el pedido."""
+        lugar = self._destino().dcasa_ubic_lugar_id
+        punto = reglas.punto_de_zona(lugar.lat, lugar.lon, lugar.tipo) if lugar else ''
+        return url_ruta(punto) if punto else ''
+
     def _clave_de_cercania(self):
         """Con qué se ordena en la lista del chofer: lo más cerca de la tienda primero y la misma zona junta (la misma
         zona y los mismos km que ya ve el chofer; ``motor/reglas.py::clave_de_cercania``). El empate lo desempata el
@@ -243,16 +252,43 @@ class DcasaChoferEntrega(models.Model):
     # Lo que ve el chofer (la lista blanca de ``motor/reglas.py``)
     # ------------------------------------------------------------------------
 
+    def _pago_del_viaje(self):
+        """Lo que se le paga al chofer por este viaje, para su pantalla (``reglas.pago_limpio``). Aquí, nada: lo llena
+        ``dcasa_choferes_cuentas`` con el envío que cobró la venta, y solo si Gerencia encendió que el chofer lo vea."""
+        return {}
+
+    def _con_pago(self, datos):
+        """Suma la clave ``pago`` si hay algo que decir. Un error al calcularla nunca tumba la pantalla del chofer:
+        queda en el registro y la página sale sin esa línea."""
+        try:
+            pago = reglas.pago_limpio(self._pago_del_viaje())
+        except (ConcurrencyError, *PG_CONCURRENCY_EXCEPTIONS_TO_RETRY):
+            raise
+        except Exception:  # noqa: BLE001 - el pago es un dato de más: el pedido se muestra igual
+            _logger.exception('Choferes: no se pudo calcular el pago del viaje %s.', self.name)
+            pago = None
+        if pago:
+            datos['pago'] = pago
+        return datos
+
+    def _envios_por_pagar_encendidos(self):
+        """¿La empresa de esta entrega lleva los envíos por pagar al chofer? (La cuenta de ``dcasa_envios`` puesta.)"""
+        self.ensure_one()
+        return bool(self.sudo().company_id.dcasa_envio_cuenta_pasivo_id)
+
     def _vista_disponible(self):
-        """La vista previa que ve cualquier chofer: número, zona, kilómetros, qué lleva y la fecha prometida. Nunca
-        dirección, teléfono, nombre, precios ni la venta."""
+        """La vista previa que ve cualquier chofer: número, zona, kilómetros, qué lleva, la fecha prometida, si pasa por
+        peaje y la ruta hasta el centro de la zona. Nunca dirección, teléfono, nombre, precios ni la venta."""
         self.ensure_one()
         datos = {
             'codigo': self.codigo, 'numero': self.name, 'zona': self._zona_txt(),
             'km': reglas.km_txt(self._km_valor()), 'productos': self._lineas_de_productos(),
             'fecha': self._fecha_prometida_txt(), 'llego': self._llego_txt(), 'piezas': self._piezas_txt(),
+            # De la ZONA (el catálogo de lugares de envío), no del cliente: si el camino pasa por peaje y la ruta de
+            # la tienda al centro del barrio.
+            'peaje': bool(self._destino().dcasa_ubic_lugar_id.peaje), 'ruta_zona': self._ruta_zona_url(),
         }
-        return reglas.recortar(datos, reglas.CLAVES_DISPONIBLE)
+        return reglas.recortar(self._con_pago(datos), reglas.CLAVES_DISPONIBLE)
 
     def _vista_tomada(self):
         """Lo que ve el chofer que la tomó: lo anterior más a dónde llevarla y a quién avisarle. Reutiliza la página del
@@ -303,6 +339,8 @@ class DcasaChoferEntrega(models.Model):
             'sin_punto': '' if punto else buscar_en_google_maps(ficha),
             'foto_casa': bool(ficha['tiene_foto_fachada']),
             'tomada_el': fields.Datetime.to_string(self.tomada_el) if self.tomada_el else '',
+            'tomada_hace': reglas.hace_txt((fields.Datetime.now() - self.tomada_el).total_seconds())
+            if self.tomada_el else '',
         })
         return reglas.recortar(datos, reglas.CLAVES_TOMADA)
 
@@ -322,7 +360,7 @@ class DcasaChoferEntrega(models.Model):
         datos = {'codigo': self.codigo, 'numero': self.name, 'zona': self._zona_txt(), 'estado': self.estado,
                  'estado_texto': reglas.NOMBRES.get(self.estado, ''),
                  'cuando': fields.Datetime.to_string(cuando) if cuando else ''}
-        return reglas.recortar(datos, reglas.CLAVES_HISTORIAL)
+        return reglas.recortar(self._con_pago(datos), reglas.CLAVES_HISTORIAL)
 
     def _fachada_jpeg(self):
         """Los bytes de la foto de la casa (solo la ve quien la tomó: el controlador lo comprueba)."""
@@ -481,6 +519,10 @@ class DcasaChoferEntrega(models.Model):
                     'zona': entrega._zona_txt(), 'desempate': entrega.id} for entrega in self.sudo()]
         por_id = {entrega.id: entrega for entrega in self.sudo()}
         return self.sudo().browse([por_id[i].id for i in ruta.ordenar_paradas(paradas, origen)])
+
+    def _regresa_a_la_tienda(self):
+        """¿Un chofer la dejó cuando ya había salido y Bodega todavía no la recibe? (``models/disponibilidad.py``.)"""
+        return bool(self._fields.get('regresa_a_tienda_el') and self.regresa_a_tienda_el)
 
     def _ya_no_hace_falta(self):
         """¿La salida o la venta se cancelaron? (Si es así se cierra la entrega y no se toma.)"""
@@ -820,7 +862,7 @@ class DcasaChoferEntrega(models.Model):
                 if not solo_lo_que_se_manda:
                     Entrega._crear_de(salida)
             elif entrega.estado == 'pendiente' and (not solo_lo_que_se_manda or entrega.mandada_el) \
-                    and not entrega._reprogramada_a_futuro():
+                    and not entrega._reprogramada_a_futuro() and not entrega._regresa_a_la_tienda():
                 # (Lo reprogramado para otro día no se ofrece antes de ese día: el cliente no estará.)
                 entrega._transicion('disponible', 'pendiente', tipo='ofrece', origen='sistema')
         # Lo que ya no está listo.

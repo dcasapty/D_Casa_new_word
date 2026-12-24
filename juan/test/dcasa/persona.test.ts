@@ -120,6 +120,7 @@ describe("«persona» siempre pasa a una vendedora", () => {
     const m = crearMundo();
     m.guion([{ texto: "x" }]);
     await m.escribir("persona");
+    await m.config(); // la configuración ya se conocía: sin ella Juan no contesta por el QR
     m.odoo.caido = true;
     await m.pasar(3_000);
     expect(m.canal.textos.join("\n")).toMatch(/pasé tu consulta a una vendedora|dejé tu consulta/);

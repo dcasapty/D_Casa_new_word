@@ -10,6 +10,9 @@ class ResPartner(models.Model):
         """«Cédula» (persona, p. ej. 2-723-510) o «RUC» (empresa o con DV)."""
         self.ensure_one()
         ficha = self.commercial_partner_id
+        # Con dcasa_contactos, la ficha dice si el número es un pasaporte (2026-12-22): no se imprime como «RUC».
+        if 'dcasa_tipo_id' in ficha._fields and ficha.dcasa_tipo_id == 'pasaporte':
+            return 'Pasaporte'
         return formato.etiqueta_identificacion(ficha.vat, ficha.l10n_pa_dv, ficha.is_company)
 
     def _dcasa_lineas_direccion(self):

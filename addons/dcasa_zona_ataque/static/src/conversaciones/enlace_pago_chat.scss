@@ -1,0 +1,26 @@
+// «🔗 Enlace de pago» en Conversaciones (2026-12-21): la ventana de la Zona con las fichas del panel (--dc-*), que ya
+// tienen su noche gris en dcasa_interfaz (oscuro/tokens.dark.scss). Plano, sin sombras; nada amarillo sobre blanco.
+.o_dcj .o_dcj_pago_chat {
+    display: contents;
+
+    .o_za_pago_hoja { max-width: 520px; }
+    .o_za_pago_campo { display: flex; flex-direction: column; gap: 4px; font-weight: 600; }
+    .o_za_pago_faltan {
+        border: 1px solid var(--dc-falta-linea, #E8C77A);
+        border-radius: var(--dc-r-sm, 8px);
+        padding: 10px 12px;
+        background: var(--dc-falta-fondo, #FFF8E6);
+        color: var(--dc-tinta, #0E1A33);
+        ul { margin: 6px 0 0; padding-left: 18px; list-style: disc; }
+        li { padding: 1px 0; }
+    }
+    .o_za_pago_entrega { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; p { flex: 1 1 100%; margin: 0; } }
+    .o_za_pago_avisos { margin: 0; padding-left: 18px; list-style: disc; color: var(--dc-tinta-2, #44506A); font-size: .86rem; }
+    .o_za_pago_listo {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        .fa-check-circle { color: var(--dc-bien, #16794C); }
+    }
+    .o_za_pago_url { font-family: var(--font-monospace, monospace); font-size: .82rem; }
+}

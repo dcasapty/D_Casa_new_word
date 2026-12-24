@@ -72,6 +72,7 @@ from .conversacion import (
     ESCRITO_A_MANO,
     MOTIVO_ZONA,
     PERMISO_DE_LA_ZONA,
+    AvisosDeLaGuardia,
     ProgramadoPor,
 )
 from .evento import CLAVE_ACCION_DE_BRIAN
@@ -80,7 +81,12 @@ _logger = logging.getLogger(__name__)
 
 LIMITE_COLA = 200
 LIMITE_COLA_POR_DEFECTO = 100
-MAX_CASOS_EN_LA_COLA = 3000
+# NO es un tope: la cola, sus conteos, el buscador y la ráfaga miran TODOS los casos abiertos. Hasta el 2026-12-21
+# era ``limit=3000`` y, con más de 6,000 abiertos tras los «acumulados», los casos más viejos desaparecían de la cola,
+# de sus conteos y del buscador (``_order = 'id desc'`` dejaba solo los 3,000 más nuevos: «Mary Perdomo» estaba en la
+# Zona y no salía). Pasado este número solo queda un aviso en el log: la cola se pone lenta, pero no esconde a nadie.
+MAX_CASOS_EN_LA_COLA = 20000
+
 # Lo que ``za_cola`` lee de cada caso abierto para filtrar y ordenar (y lo que usan sus cálculos): el resto de las
 # columnas del caso solo se trae para las filas de la página.
 CAMPOS_DE_LA_COLA = ('abierto', 'etapa', 'motivo_ingreso', 'persona_id', 'reclamado_por', 'reclamado_hasta',
@@ -91,6 +97,14 @@ LIMITE_HILO_POR_DEFECTO = 50
 MAX_NOTA = 300
 SEGUNDOS_DOBLE_ENVIO = 60
 MAX_MINUTOS_TOMAR = 7 * 24 * 60
+
+
+def avisar_si_son_muchos(casos, donde):
+    """Los mismos ``casos``, con un aviso en el log (nunca un corte) si son más que ``MAX_CASOS_EN_LA_COLA``."""
+    if len(casos) > MAX_CASOS_EN_LA_COLA:
+        _logger.warning('%s cargó %s casos abiertos (más de %s): la cola de la Zona se está poniendo lenta.',
+                        donde, len(casos), MAX_CASOS_EN_LA_COLA)
+    return casos
 
 
 def _entero(valor, nombre, minimo=None, maximo=None, permitir_nulo=False):
@@ -375,7 +389,7 @@ class ZaCasoApi(models.Model):
         dominio = Domain(self._za_dominio_de_la_cola())
         if rangos is not None:
             dominio &= Domain('id', 'in', list(rangos))
-        abiertos = self.sudo().search_fetch(dominio, CAMPOS_DE_LA_COLA, limit=MAX_CASOS_EN_LA_COLA)
+        abiertos = avisar_si_son_muchos(self.sudo().search_fetch(dominio, CAMPOS_DE_LA_COLA), 'za_cola')
         ahora = fields.Datetime.now()
         # Todo en lote (una búsqueda de cotizaciones, una de apartados): no depende de cuántos casos haya.
         puntos = {c.id: c.puntuacion for c in abiertos}
@@ -421,8 +435,8 @@ class ZaCasoApi(models.Model):
         if rangos is None:
             esperan = len(abiertos.filtered('espera_respuesta'))
         else:
-            esperan = len(self.sudo().search_fetch([('abierto', '=', True)], CAMPOS_DE_LA_COLA,
-                                                   limit=MAX_CASOS_EN_LA_COLA).filtered('espera_respuesta'))
+            esperan = len(self.sudo().search_fetch([('abierto', '=', True)], CAMPOS_DE_LA_COLA)
+                          .filtered('espera_respuesta'))
         # El orden del dueño (2026-12-20, «Super CRM de ventas»): arriba quienes escribieron desde que entraron a la
         # Zona, el que escribió más reciente primero; dentro, primero los que todavía esperan respuesta. Se quedan
         # arriba aunque ya se les contestó, hasta que salen con «Completado» o «Perdió interés». Después, los que
@@ -568,10 +582,20 @@ class ZaCasoApi(models.Model):
         caso = self._za_caso_para(caso_id)
         adjuntos = caso._za_adjuntos_de_la_caja(adjuntos_ids, usuario)
         cita = caso._za_mensaje_a_citar(responde_a)
-        # Lo escribió a mano en la caja: si es una persona, la guardia le avisa en vez de quitarle oraciones y, si la
-        # guardia no contesta, sale igual (como en Conversaciones). Un agente sigue con todos los frenos.
+        # (la llave va siempre, también si solo manda archivos: contestar con una foto es contestar)
         a_mano = self.with_context(**{CLAVE_A_MANO: ESCRITO_A_MANO})
         return a_mano._za_enviar(caso_id, texto, programar_para, usuario, adjuntos=adjuntos, cita=cita)
+
+    @api.private
+    @api.model
+    def _za_escrito_a_mano(self, texto):
+        """``self`` con la llave de «lo escribió a mano» si trae un ``texto`` propio (la
+        cotización, la foto o la factura con el mensaje cambiado): si es una persona, la guardia le
+        avisa en vez de quitarle oraciones y, si la guardia no contesta, sale igual (como en Conversaciones). Un agente
+        sigue con todos los frenos (``_za_a_mano_de_persona`` lo vuelve a mirar). Solo desde la puerta por donde entra
+        el texto de quien llama, nunca con un texto del sistema."""
+        propio = isinstance(texto, str) and bool(texto.strip())
+        return self.with_context(**{CLAVE_A_MANO: ESCRITO_A_MANO}) if propio else self
 
     @api.private
     @api.model
@@ -588,7 +612,7 @@ class ZaCasoApi(models.Model):
         caso = self._za_caso_para(caso_id, bloquear=True)
         contexto_de_brian = {CLAVE_ACCION_DE_BRIAN: brian_accion} if brian_accion else {}
         # Lo que la guardia de salida le quite al mensaje se le dice a quien envió (``aviso_guardia``).
-        avisos_guardia = []
+        avisos_guardia = AvisosDeLaGuardia()
         # (el sudo conserva a ``usuario`` como autor)
         caso = caso.with_user(usuario).sudo().with_context(**contexto_de_brian,
                                                            **{CLAVE_AVISOS_GUARDIA: avisos_guardia})
@@ -625,9 +649,6 @@ class ZaCasoApi(models.Model):
                 '%s ya es cliente (ya compró): la Zona no le hace seguimiento. Atiéndelo por ventas.',
                 caso.partner_id.display_name))
         if sigue_la_conversacion:
-            if not escribio:
-                # Insistirle a quien no ha contestado es seguimiento, no contestar: la guardia estricta de siempre.
-                Conversacion = Conversacion.with_context(**{CLAVE_A_MANO: None})
             if texto:
                 texto = Conversacion._za_revisar_texto(caso, texto, usuario=usuario)   # los frenos y la guardia
             else:   # solo archivos: la guardia lee textos; los frenos se vuelven a mirar igual
@@ -643,10 +664,9 @@ class ZaCasoApi(models.Model):
             resultado = {'mensaje': mensaje._como_dict(), 'enviado': mensaje.estado_envio == 'enviado',
                          'programado': bool(cuando), 'programado_para': _iso(cuando), 'conversacion_id': chat.id}
         else:
+            # El PRIMER mensaje también sale completo si lo escribió a mano una persona (la llave ``CLAVE_A_MANO`` sigue
+            # en el contexto; aprobado el 2026-12-22): la guardia solo avisa. Los frenos del QR no cambian.
             contexto = {CLAVE_PROGRAMAR: ProgramadoPor(cuando)} if cuando else {}
-            # El PRIMER mensaje por el QR (escribirle primero a alguien) sigue con la guardia estricta, también a una
-            # persona: en Conversaciones nadie escribe primero por el QR y es lo que cuida el número.
-            contexto[CLAVE_A_MANO] = None
             resultado = Conversacion.with_context(**contexto)._dcasa_iniciar_en_qr(
                 caso.partner_id, texto, MOTIVO_ZONA, origen=caso.conversacion_oficial_id or None,
                 adjuntos=adjuntos or None)

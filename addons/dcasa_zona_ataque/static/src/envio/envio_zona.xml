@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="dcasa_zona_ataque.ZaComoSeEntrega">
+        <DcComoSeEntrega t-if="state.datos and state.datos.pedidos.length" datos="state.datos" puerta="props.puerta" puede="!!state.datos.puede and props.puedeEscribir">
+            <!-- Al tocar los tres pasos: la hora, avisar a Bodega y lo del chofer (franja_pedido.js). -->
+            <t t-set-slot="detalle" t-slot-scope="s">
+                <ZaFranjaPedido t-key="s.orden.id" casoId="props.casoId" ordenId="s.orden.id" yaEsta="s.accion ? s.accion.clave : ''" ponerTexto="props.ponerTexto" alCambiar="() => this.cargar()"/>
+            </t>
+        </DcComoSeEntrega>
+    </t>
+
+    <!-- En el detalle del cliente: la línea del pedido, debajo de la cabecera; la tarjeta, debajo de su mensaje. -->
+    <t t-inherit="dcasa_zona_ataque.Detalle" t-inherit-mode="extension">
+        <xpath expr="//div[hasclass('o_za_linea_del_pedido')]" position="replace">
+            <ZaComoSeEntrega t-if="tarjeta and hayComoSeEntrega" t-key="'entrega_' + props.casoId" casoId="props.casoId" puerta="puertaDelEnvio"
+                             puedeEscribir="puedeEscribir" senal="senalDeEntrega" ponerTexto.bind="ponerTexto"/>
+        </xpath>
+        <xpath expr="//t[@t-foreach='hiloQr']//ZaMensaje" position="after">
+            <DcTarjetaUbicacion t-if="e.m.ubicacion" t="e.m.ubicacion" puerta="puertaDelEnvio"/>
+        </xpath>
+    </t>
+    <t t-inherit="dcasa_zona_ataque.DetalleOficial" t-inherit-mode="extension">
+        <xpath expr="//t[@t-foreach='hiloOficial']//ZaMensaje" position="after">
+            <DcTarjetaUbicacion t-if="e.m.ubicacion" t="e.m.ubicacion" puerta="puertaDelEnvio"/>
+        </xpath>
+    </t>
+</templates>

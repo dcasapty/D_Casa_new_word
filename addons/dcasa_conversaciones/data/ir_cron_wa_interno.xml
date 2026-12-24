@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Cada minuto (y en cuanto hay algo nuevo): manda los avisos pendientes del WhatsApp interno, de a uno y con el
+         ritmo del QR. Con «WhatsApp interno» apagado (de fábrica) no hay nada que mandar. -->
+    <record id="ir_cron_wa_interno" model="ir.cron">
+        <field name="name">WhatsApp interno: mandar los avisos a los trabajadores</field>
+        <field name="model_id" ref="model_dcasa_wa_interno_mensaje"/>
+        <field name="state">code</field>
+        <field name="code">model._cron_enviar()</field>
+        <field name="interval_number">1</field>
+        <field name="interval_type">minutes</field>
+        <field name="active" eval="True"/>
+    </record>
+</odoo>
