@@ -17,8 +17,9 @@ Auditoría de las 31 ramas (pedido del dueño: «nada puede quedar suelto»): to
 (1) **Instagram por inicio de sesión envía a `<user_id>/messages`** (venía del PR #183, cerrado sin unir): ya está en la rama
 `claude/merge-rama-to-main-ty3koz`, con `tsc` limpio y 2.867 pruebas de Juan en verde. **No está en producción**: sube con la
 próxima entrega y pide desplegar Juan. No cambia nada en vivo (D'CASA va por la página; esa puerta está apagada) y no se probó
-contra Meta. (2) **El envío de la ficha a Chatman** (PR #181, borrador de otra sesión): espera la decisión del dueño; sin él,
-`que_me_falta` de Chatman no puede comparar D'CASA con las hermanas. Borrar ramas remotas no se puede desde las sesiones (403):
+contra Meta. (2) **El envío de la ficha a Chatman** (PR #181): **unido a `main` el 2026-12-24** con el sí del dueño (squash `d43aedd9`,
+solo el flujo, la regla de `CLAUDE.md` y notas; nada que desplegar). Sigue **apagado** hasta que el dueño ponga la variable
+`CHATMAN_URL` y el secreto `CHATMAN_LLAVE` en GitHub; hasta entonces `que_me_falta` de Chatman no compara D'CASA con las hermanas. Borrar ramas remotas no se puede desde las sesiones (403):
 lo hace el dueño; la lista de las 25 borrables está en la conversación del 24 dic.
 
 ## Estado al 2026-12-23 (noche): producción en `d915c4d59d60` (PR #186)
@@ -257,7 +258,8 @@ Queda del Black Friday, anotado y sin bloquear:
         decisiones de la dueña.
       - **Fotos y medidas de los productos:** las sube Marketing.
 
-00. **Messenger e Instagram para todos los clientes** (la dueña, 2026-11-12, con el diagnóstico de un amigo y de otro
+00. **RESUELTO para los mensajes (2026-12-22):** Messenger e Instagram ya contestan a clientes reales. De lo que sigue solo queda
+    por revisar lo de los **comentarios**. Texto original: **Messenger e Instagram para todos los clientes** (la dueña, 2026-11-12, con el diagnóstico de un amigo y de otro
     Claude: los mensajes de clientes reales nunca llegan; solo los de cuentas con papel en la app). Plan:
     - **Messenger:** el único camino es la revisión de la app de Meta (acceso avanzado de `pages_messaging`,
       `pages_manage_metadata`, «Business Asset User Profile Access») con el **negocio verificado**, y la app «En vivo».

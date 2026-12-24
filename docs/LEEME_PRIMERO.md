@@ -283,6 +283,14 @@ La receta completa, la que se usó en los despliegues 31 a 47, está en un solo 
   apagado. Todo en [RELEVO_2026-12-21.md](historico/RELEVO_2026-12-21.md).
 - **Sigue:** CI de la rama, desplegar de noche con el trabajo contable de choferes; decisiones abiertas en el relevo §7.
 
+### 2026-12-22: conexión con Chatman, preparada y APAGADA (PR #181, unido a `main` el 2026-12-24 con el sí del dueño; sigue apagada)
+
+- **Qué es:** Chatman es el lugar común donde los sistemas hermanos se comparan y sus agentes se dejan lo aprendido.
+- **Qué entró:** la regla «Chatman» en `CLAUDE.md` y el flujo `.github/workflows/chatman-ficha.yml`, que manda nombres
+  técnicos, versiones y huellas (ni código ni datos de clientes) y el documento de contexto agéntico.
+- **Está apagado** hasta que exista la variable `CHATMAN_URL` del repositorio. No toca Odoo, el borde ni el despliegue.
+- **Sigue:** desplegar Chatman, poner `CHATMAN_URL` (variable) y `CHATMAN_LLAVE` (secreto), y correr «Ficha para Chatman».
+
 ### 2026-12-20: Gerencia mueve tarjetas del tablero de entregas (rama `choferes-tablero-gerencia`; NO desplegado)
 
 - **Pedido del dueño:** marcó «Entregado» desde su propia cuenta de chofer y preguntó si el tablero se limpia solo; pidió que

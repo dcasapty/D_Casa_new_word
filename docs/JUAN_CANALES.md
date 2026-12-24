@@ -12,8 +12,8 @@ qué clave falta, abre `https://dcasa-juan.dcasapty.workers.dev/salud`: muestra 
 |---|---|---|
 | **WhatsApp por la API oficial de Meta** (`whatsapp_cloud`) | **En producción desde el 2026-11-02**, con el número de la tienda (+507 6026-1919). Del 9 nov 16:00 al 10 nov no salió ni entró nada (131070): se arregló en Meta con «redireccionar conversación» a «D'CASA Juan», ver §1 «131070» | `/webhooks/whatsapp-cloud` |
 | **Telegram** (`telegram`) | Funciona: canal de pruebas y avisos al equipo | `/webhooks/telegram` |
-| **Messenger** (`messenger`) | **Conectado el 2026-11-09** (página DCASA PTY): probado de punta a punta. Hasta la revisión de Meta solo contesta a quien tiene rol en la app | `/webhooks/meta` |
-| **Instagram** (`instagram`) | **Conectado el 2026-11-10** (por la página DCASA PTY, misma app y misma llave que Messenger; ver §3) | `/webhooks/meta` |
+| **Messenger** (`messenger`) | **Conectado el 2026-11-09** (página DCASA PTY): probado de punta a punta. **Contesta a clientes reales** (comprobado en Odoo el 2026-12-22) | `/webhooks/meta` |
+| **Instagram** (`instagram`) | **Conectado el 2026-11-10** (por la página DCASA PTY, misma app y misma llave que Messenger; ver §3). **Contesta a clientes reales** (comprobado en Odoo el 2026-12-22) | `/webhooks/meta` |
 | **WhatsApp por QR** (`whatsapp_qr`, el puente `puente-wa/`) | Construido y probado; **nunca se desplegó** en producción | `/webhooks/whatsapp-qr` (lo llama el puente) |
 
 ## 1. WhatsApp por la API oficial (el canal principal)
@@ -325,7 +325,12 @@ Telegram **no** les da a los bots «entregado» ni «leído»: en Telegram no ha
 
 ## 3. Messenger e Instagram (Messenger conectado el 2026-11-09; Instagram el 2026-11-10)
 
-> **Corrección (2026-11-12): hoy a los clientes no les llega nada.** Las pruebas del 9 y 10 nov se hicieron con cuentas
+> **HOY FUNCIONAN CON CLIENTES REALES (2026-12-22).** Por esta misma puerta (la página, `/webhooks/meta`), Messenger e
+> Instagram reciben a muchos clientes distintos y Juan les contesta: lo dijo la persona dueña y se comprobó en Odoo. No hay nada
+> que arreglar ni que conectar de otra forma. No quedó escrito qué día se destrabó ni qué cambió en Meta (lo más probable, que
+> la app ya tenga el acceso avanzado; sin comprobar). Lo de abajo es la historia de noviembre: **ya no describe lo que pasa**.
+
+> **Historia (2026-11-12): en esa fecha a los clientes no les llegaba nada.** Las pruebas del 9 y 10 nov se hicieron con cuentas
 > que tienen papel en la app o en el portafolio (los jefes, la agencia), y a esas sí les contesta. La dueña comprobó con
 > otro Claude que los mensajes de clientes de verdad **nunca llegan** al webhook (cero POST a `/webhooks/meta` en los
 > registros de Cloudflare). Es la regla de Meta: mientras la app no tenga la aprobación (acceso avanzado tras la
@@ -453,6 +458,9 @@ cuenta personal y que todo lo haga el jefe»). Juan ya la trae (Desplegar Juan 2
 `INSTAGRAM_APP_SECRET`; mientras tanto, Instagram sigue por la página como antes. La documentación de Meta se contradice
 sobre si basta el acceso estándar para la cuenta propia: lo dice la prueba del último paso. Si no alcanza, el camino es la
 revisión de la app (como Messenger).
+
+> **No hace falta hoy (2026-12-22):** el Instagram de D'CASA ya contesta a clientes reales por la página (§3). Esta puerta queda
+> apagada, como alternativa.
 
 Para que Juan conteste el Instagram de D'CASA (@dcasapty) a **todos** los clientes, no solo a quien tiene un papel en la
 app. Se hace **desde la cuenta propia del jefe** (la de Facebook que es administradora del portafolio DCasa Pty), **no
