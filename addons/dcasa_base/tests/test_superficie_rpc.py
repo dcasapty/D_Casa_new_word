@@ -1755,6 +1755,15 @@ LISTA_BLANCA = {
         ASISTENTE + ' Exige el gerente de Inventario; solo devuelve el PDF del reclamo.',
     ('dcasa_existencias', 'dcasa.merma.reclamo', 'action_marcar_reclamadas'):
         ASISTENTE + ' Exige el gerente de Inventario en el servidor ANTES del sudo que marca las mermas.',
+    # --- dcasa_choferes_cuentas (pago semanal a los choferes, 2026-12-23) -------------------------------------------
+    ('dcasa_choferes_cuentas', 'dcasa.chofer.semana', 'action_pagar_semana'):
+        'Exige contabilidad o Gerencia (puede_pagar) y que no sea un agente de IA ANTES de leer nada; compara lo que '
+        'la persona vio (chofer, semana y monto) y solo abre la ventana que confirma: no paga.',
+    ('dcasa_choferes_cuentas', 'dcasa.chofer.semana.pago', 'action_pagar'):
+        'Exige contabilidad o Gerencia y que no sea un agente de IA ANTES de leer nada; vuelve a comparar el monto y '
+        'paga con la acción sensible de siempre (pagar_envio_al_chofer), como la persona y sin sudo contable.',
+    ('dcasa_choferes_cuentas', 'dcasa.chofer.semana', 'action_ver_envios'):
+        ACCION_VENTANA + ' Solo abre la lista de la cuenta por chofer (ACL de contabilidad); check_access de lectura.',
     # --- dcasa_envios (calculadora de envíos, 2026-11-06) ----------------------------------------------------------
     ('dcasa_envios', 'dcasa.envio.lugar', 'buscar_para_cotizar'): ENVIOS_LECTURA,
     ('dcasa_envios', 'dcasa.envio.lugar', 'datos_de_la_calculadora'): ENVIOS_LECTURA,

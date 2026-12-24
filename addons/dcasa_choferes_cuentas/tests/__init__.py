@@ -1,1 +1,1 @@
-from . import test_cuentas, test_permisos  # noqa: F401
+from . import test_cuentas, test_pago_semanal, test_permisos  # noqa: F401

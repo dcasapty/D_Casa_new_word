@@ -106,6 +106,9 @@
     background: $o-view-background-color;
 
     .o_dc_entregas_izq {
+        // ``position: relative``: el aviso de lista vacía de Odoo (``.o_view_nocontent``) es absoluto y, sin esto, se
+        // centraba en toda la pantalla y se montaba sobre el panel de los choferes.
+        position: relative;
         min-width: 0;
         overflow-x: auto;
     }

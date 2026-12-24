@@ -162,6 +162,9 @@
                 <div class="alert alert-warning" role="status" invisible="pide != 'nota' or deshace">
                     Escribe por qué se devolvió: se avisa a Bodega y a Gerencia para que lo reciban.
                 </div>
+                <div class="alert alert-danger o_dcasa_quita_aviso" role="alert" invisible="not aviso_quita">
+                    <field name="aviso_quita" readonly="1" nolabel="1"/>
+                </div>
                 <div class="alert alert-warning o_dcasa_deshacer_aviso" role="status" invisible="not deshace">
                     Deja de contar como entregado: sale de «Entregado hoy», la escalera de la venta y de Mi cuenta vuelve
                     atrás y la etiqueta «Ya tiene su pedido» o «Completado» que puso el sistema vuelve a «Espera envío». La

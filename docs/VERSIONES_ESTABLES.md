@@ -38,7 +38,8 @@ y agregarlas al botón (pasos al final). Si algo falla, volver a la anterior de 
 
 | Subió | Qué trae | Pruebas | `app_version` | `imagen_digest` |
 |---|---|---|---|---|
-| **2026-12-23, 12:01 UTC** (Desplegar 51324356688, PR #185) | Choferes por pestañas y disponibilidad, «Mis pedidos» con filtros, «Pagos por validar» en columnas. **Falla conocida:** guardar por segunda vez una factura de proveedor da error | CI 51300177193: 12,851, 0 fallas | `caf9940a924bc4e85a1ea770175c27fdf9b94e19` | `sha256:073a7f031a5db2017400b752350560f25efde4fadd3a12efca77676d7d2b8dc0` |
+| **2026-12-24, 00:18 UTC** (23 dic por la noche en Panamá; Desplegar 51469142922, PR #186) | Arreglo de las facturas de proveedor, «Entregas pendientes» sin montarse, pago semanal a los choferes (apagado para el chofer) | CI 51368881317: 12,878, 0 fallas | `d915c4d59d606e9844751ea314e3e272839e2bce` | `sha256:109b173acd2047ae1c49595cf01a4607402a6ba275c81514856aa94b98f77973` |
+| **2026-12-23, 12:01 UTC** (Desplegar 51324356688, PR #185) | Choferes por pestañas y disponibilidad, «Mis pedidos» con filtros, «Pagos por validar» en columnas. **Falla conocida:** guardar por segunda vez una factura de proveedor da error (arreglada en la de arriba) | CI 51300177193: 12,851, 0 fallas | `caf9940a924bc4e85a1ea770175c27fdf9b94e19` | `sha256:073a7f031a5db2017400b752350560f25efde4fadd3a12efca77676d7d2b8dc0` |
 | **2026-12-22, 23:41 UTC** (Desplegar 51197347788, PR #184; Juan 51200316707) | Enlaces de pago que vencen y no cobran lo agotado, el cliente completa sus datos (apagado), WhatsApp interno (apagado) | CI 51170183242: 12,778, 0 fallas | `ec1c970d0d4d17fce647a1304cd54dd123cd6b54` | `sha256:c444b5269f4be4bcb164b135e5a87a88eefdec4f2e633b100115c5df76d1790f` |
 
 ## Las versiones guardadas

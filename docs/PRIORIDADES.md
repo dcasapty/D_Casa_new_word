@@ -1,6 +1,6 @@
 # Prioridades vigentes
 
-Puesto al día el **2026-12-23**. **En producción: `caf9940a924b`** (PR #185, 23 dic, 7:01 a. m. de Panamá). Es el orden en que se
+Puesto al día el **2026-12-23**. **En producción: `d915c4d59d60`** (PR #186, 23 dic, confirmada a las 7:18 p. m. de Panamá). Es el orden en que se
 trabaja: cada sesión lo lee al empezar y lo pone al día al terminar (ver [LEEME_PRIMERO.md](LEEME_PRIMERO.md)). Aquí va el
 estado de hoy; lo que pasó cada día está en la bitácora, y los estados viejos, en
 [historico/PRIORIDADES_HASTA_2026-12-21.md](historico/PRIORIDADES_HASTA_2026-12-21.md).
@@ -10,6 +10,15 @@ Cada cosa nueva pasa por capturas a la dueña, pruebas, staging y, si toca diner
 la producción. Apruébalo y punto.»); la revisión adversarial no se salta (reglas en LEEME_PRIMERO §2).
 **Excepción desde el 2026-11-20: todo cambio de diseño se le muestra en capturas antes/después y espera su «sí»** («antes de cualquier cosa o
 cambio en el diseño me gustaría verlo antes»; ver LEEME_PRIMERO §2).
+
+## Estado al 2026-12-23: pago semanal a los choferes (en producción desde el 23 dic por la noche, `d915c4d59d60`, apagado)
+
+1. Encender «El chofer ve lo que se le paga» en Envíos › Ajustes de los choferes: lo hace una persona. Capturas en
+   `docs/capturas/choferes_pago_*.png`.
+2. Ojo: «Marcar pagada la semana» (Envíos › Cierre semanal de choferes) registra pagos de verdad y no depende de ese ajuste.
+3. Decisiones del dueño que siguen abiertas (hoy son ajustes con el valor de siempre): si un viaje fallido o devuelto se paga,
+   cuánto recibe el chofer con envío gratis (hoy nada; pide decisión de la contadora) y el día de corte y de pago.
+4. Los envíos entregados antes de encender la cuenta se anotan a mano en contabilidad (decisión del dueño): no hay pantalla.
 
 ## Estado al 2026-12-23: arrastrar pagos en «Pagos por validar» (en producción desde el 23 dic, `caf9940a924b`)
 
@@ -22,8 +31,13 @@ cambio en el diseño me gustaría verlo antes»; ver LEEME_PRIMERO §2).
 4. Sin actualización de la base: no hay campos ni modelos nuevos (solo pantalla y una lectura).
 > **23 dic 2026 — Choferes (en producción desde el 23 dic, `caf9940a924b`):** rediseño por pestañas (tanda 1) y
 > disponibilidad mínima, con pruebas.
-> Después: mostrar el pago por viaje (espera su decisión y la regla), cerrar la entrega en pantalla propia y la ruta completa
+> El pago por viaje ya subió (arriba). Después: cerrar la entrega en pantalla propia y la ruta completa
 > en Google Maps. Ver `docs/CHOFERES.md`.
+
+## Estado al 2026-12-23 (mañana): el paquete de choferes subió (`caf9940a924b`, PR #185)
+
+El pago al chofer, el cierre semanal y el aviso al deshacer una entrega ya subieron (arriba). Sigue: (1) línea de tiempo de la
+entrega para el cliente en Mi cuenta (maqueta primero); (2) prueba del WhatsApp interno por QR.
 
 ## Estado al 2026-12-22 (noche): todo lo pendiente está en producción (`ec1c970d0d4d`, PR #184)
 
@@ -74,6 +88,9 @@ antes de trabajar un punto, mirar si ya se hizo.
 - Socios, premios y Camila: las preguntas del 4 de diciembre, en el archivo.
 
 **Por hacer**
+- **Juan y los precios cruzados (23 dic, leído en el código, sin probar):** la guardia `precio_inventado` mira que la cifra exista en
+  lo que devolvieron las herramientas, no de qué producto es; el precio real de una cama dicho para otra pasaría. Probarlo con dos
+  productos en el mismo turno. Baby Caleb ya lo vivió y contó su arreglo en Chatman (tema 16).
 - El bot de la Zona en Telegram: guardar su llave en Cloudflare y conectarlo.
 - El WhatsApp de seguimiento (QR) se desconecta seguido: volver a vincularlo y decidir si se sube el arreglo del puente.
 - Volver a medir los kilómetros de la tabla de envíos sin corredores.
@@ -81,7 +98,7 @@ antes de trabajar un punto, mirar si ya se hizo.
 
 ## Lo que sigue, en orden
 
-> **El orden de hoy está arriba** («Estado al 2026-12-11 (noche)»). Lo que sigue es el orden del 2026-11-20 y puede estar atrasado: antes de actuar sobre un punto, confirmar su estado en la bitácora de LEEME_PRIMERO y en el documento de su tema.
+> **El orden de hoy está arriba** (los estados de diciembre). Lo que sigue es el orden del 2026-11-20 y puede estar atrasado: antes de actuar sobre un punto, confirmar su estado en la bitácora de LEEME_PRIMERO y en el documento de su tema.
 
 **0. SUBIR LA RAMA UNIDA (2026-11-20).** Facturas con «Forma de pago» y Exportar, ventas por día, carrusel y Andrés ampliado, Tilopay y
 la comisión web están en `claude/merge-rama-to-main-ty3koz` con sus revisiones independientes hechas (la de la comisión, segunda
