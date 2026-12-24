@@ -618,6 +618,10 @@ Las pruebas del 9 y 10 nov engañaron justamente por usar cuentas con papel.
 
 #### Bueno saber
 
+- **Por esta puerta Juan envía a `<user_id>/messages`, nunca a `me/messages`** (2026-12-22, arreglo traído de Baby Caleb, donde
+  esta puerta ya contesta a clientes reales). Con `me`, Meta contesta «no es el dueño del hilo» (subcódigo 2534037) aunque la
+  llave sea buena. El número lo da `GET /me` y Juan lo guarda solo; si Meta no lo da, no sale nada y el motivo se ve en «Por
+  qué no salió». **Hace falta la versión de Juan que trae este arreglo desplegada ANTES de pegar las llaves.**
 - Juan solo puede escribir dentro de las **24 horas** del último mensaje del cliente (regla de Meta).
 - Por esta puerta Juan sí puede mandar la **cotización en PDF**; si Instagram no la acepta, manda el enlace, como antes.
 - Un cliente que ya había escrito por la puerta vieja debería seguir en la **misma conversación** de Odoo (Meta dice que

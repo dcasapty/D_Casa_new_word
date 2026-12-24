@@ -3,7 +3,7 @@
  * (`comments` en /webhooks/meta) e Instagram por inicio de sesión de Instagram (`comments` en /webhooks/instagram). Qué se lee de cada
  * aviso, qué se ignora (lo propio, editado, oculto, vacío, en vivo, viejo) y cómo se contesta (forma exacta de las llamadas a Meta).
  */
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { Env } from "../../src/env";
 import { crearMeta } from "../../src/canales/meta";
 import { comentariosDeMeta, traeComentarios, VIDA_DE_UN_COMENTARIO_MS } from "../../src/canales/metaComentarios";
@@ -173,9 +173,10 @@ function graphFalso(respuesta: (c: Llamada) => Response | undefined = () => unde
     if (propia) return propia;
     const u = new URL(c.url);
     if (u.pathname.endsWith("/me") && u.searchParams.get("fields") === "user_id,username") return Response.json({ user_id: CUENTA_IG, username: "dcasapty", id: "26000000000000001" });
-    // La página (META_PAGE_TOKEN): su id y su Instagram (para atender solo los comentarios de D'CASA en /webhooks/meta).
+    // La página (META_PAGE_TOKEN): su id y su Instagram (para atender solo los comentarios del negocio en /webhooks/meta).
     if (u.pathname.endsWith("/me") && u.searchParams.get("fields") === "id,instagram_business_account{id,username}") return Response.json({ id: PAGINA, instagram_business_account: { id: CUENTA_IG, username: "dcasapty" } });
-    if (u.pathname.endsWith("/me/messages")) return Response.json({ recipient_id: IGSID, message_id: "m.privada.1" });
+    // La página envía por `me`; Instagram por inicio de sesión de Instagram, por el `user_id` de la cuenta (nunca `me`).
+    if (u.pathname.endsWith("/me/messages") || u.pathname.endsWith(`/${CUENTA_IG}/messages`)) return Response.json({ recipient_id: IGSID, message_id: "m.privada.1" });
     if (u.pathname.endsWith("/comments") || u.pathname.endsWith("/replies")) return Response.json({ id: "respuesta.publica.1" });
     if (u.searchParams.get("fields")?.startsWith("caption")) return Response.json({ caption: "Sofá Roma en tela gris", permalink: "https://www.instagram.com/p/C0d1g0/", id: "18000000000000001" });
     if (u.searchParams.get("fields")?.startsWith("message")) return Response.json({ message: "Nuevo comedor de 6 puestos", permalink_url: "https://www.facebook.com/dcasapty/posts/pfbid0abc" });
@@ -248,13 +249,25 @@ describe("la respuesta privada (UNA por comentario)", () => {
     expect(JSON.parse(llamadas[0].cuerpo!)).toEqual({ recipient: { comment_id: "777_888" }, message: { text: "Hola, te escribo por tu comentario." } });
   });
 
-  it("por inicio de sesión de Instagram: graph.instagram.com con la llave de Instagram", async () => {
+  it("por inicio de sesión de Instagram: graph.instagram.com/<user_id>/messages (nunca `me`) con la llave de Instagram", async () => {
     const { adaptador, llamadas } = graphFalso();
     await adaptador.comentarios!.privada("instagram", { ...comentarioIg, puerta: "instagram_login" }, "Hola", envIg);
-    const envio = llamadas.find((l) => l.url.endsWith("/me/messages"))!;
-    expect(envio.url).toBe("https://graph.instagram.com/v26.0/me/messages");
+    // Sin la cuenta guardada, primero se le pregunta a /me (el user_id) y después se envía por ella.
+    expect(llamadas.map((l) => new URL(l.url).pathname.replace(/^\/v[\d.]+/, ""))).toEqual(["/me", `/${CUENTA_IG}/messages`]);
+    const envio = llamadas[1];
+    expect(envio.url).toBe(`https://graph.instagram.com/v26.0/${CUENTA_IG}/messages`);
     expect(envio.cabeceras.authorization).toBe(`Bearer ${TOKEN_IG}`);
     expect(JSON.parse(envio.cuerpo!)).toEqual({ recipient: { comment_id: "18100000000000002" }, message: { text: "Hola" } });
+    expect(llamadas.some((l) => l.url.includes("/me/messages"))).toBe(false);
+  });
+
+  it("por inicio de sesión de Instagram, si /me no dice la cuenta: no se responde por `me` y el error lo dice", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const { adaptador, llamadas } = graphFalso((c) => (new URL(c.url).pathname.endsWith("/me") ? Response.json({ error: { message: "Service unavailable", code: 2 } }, { status: 503 }) : undefined));
+    const error = await adaptador.comentarios!.privada("instagram", { ...comentarioIg, puerta: "instagram_login" }, "Hola", envIg).catch((e: Error) => e);
+    expect(String(error)).toContain("no sé el número de la cuenta de Instagram: Meta no contestó /me");
+    expect(llamadas.filter((l) => l.metodo === "POST")).toEqual([]);
+    vi.restoreAllMocks();
   });
 
   it("si Meta la rechaza, lanza con su mensaje y su código (sin la llave)", async () => {
@@ -314,7 +327,7 @@ describe("la publicación comentada (una consulta barata, sin IA)", () => {
 
 // ── Revisión adversarial del 2026-11-13 ──────────────────────────────────
 
-describe("solo los comentarios de D'CASA (revisión del 2026-11-13)", () => {
+describe("solo los comentarios del negocio (revisión del 2026-11-13)", () => {
   it("el enlace se mira como lo mira el navegador: «\\», usuario antes del anfitrión, puerto o espacios no pasan", () => {
     for (const malo of ["https://evil.example\\@www.facebook.com/x", "https://evil.example\\.facebook.com/x", "https://evil.example@www.facebook.com/x", "https://www.facebook.com:8443/x", "https://www.face book.com/x", "https://www.facebook.com/x\n"]) {
       expect(enlaceDeMeta(malo), malo).toBeUndefined();

@@ -3175,3 +3175,13 @@ comprime** en producción (`br`): lo único sin comprimir son las 4 fuentes TTF 
   revisión: se relanza y se dice.
 - **Staging se duerme a los 30 minutos:** «D'CASA está arrancando» en la salud no es un error; se reintenta.
 
+### Instagram por inicio de sesión de Instagram: se envía al `user_id`, no a `me` (2026-12-22)
+
+- **Falla (vista en Baby Caleb, no aquí):** por `graph.instagram.com`, `me/messages` contesta «(#10) … no es el dueño del hilo»
+  (subcódigo 2534037) aunque la llave sea buena. D'CASA tenía el mismo código y no se notó porque esa puerta sigue apagada.
+- **Arreglo:** `PuertaMeta.cuenta()` (`metaComun.ts`): la página devuelve `me` (Messenger no cambia); la de Instagram, el `user_id`
+  de `GET /me`, guardado aparte del `id` de la app. Sin ese número no se envía: nunca cae a `me` ni a `INSTAGRAM_ACCOUNT_ID`.
+- **No se trajo** lo demás que Baby Caleb cambió en esa puerta: firma solo con `INSTAGRAM_APP_SECRET` (aquí todavía se acepta la
+  de Facebook mientras no llegue una de Instagram), el aviso de `standby` en `/salud` y el envío de video.
+- **Al traer pruebas de una copia hermana, revisar los textos de ejemplo:** una respuesta de mentira («Sí, tenemos sofás») la
+  recortó la guardia de Juan de D'CASA y parecía que el envío fallaba.

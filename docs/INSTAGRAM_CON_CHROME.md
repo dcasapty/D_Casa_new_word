@@ -3,7 +3,8 @@
 > **Qué es esto:** la guía que dio resultado con un cliente de un conocido (16 y 17 de octubre de 2026), adaptada a
 > D'CASA. Se usa la misma puerta de Meta, «API de Instagram con inicio de sesión de Instagram», que Juan ya trae lista
 > desde Juan 22, apagada (ver [JUAN_CANALES.md §3b](JUAN_CANALES.md#3b-instagram-por-inicio-de-sesión-de-instagram-la-segunda-puerta-2026-11-12)).
-> **No hay que programar ni desplegar nada:** solo hacer los pasos en Meta y pegar dos claves en Cloudflare.
+> **Antes, desplegar Juan con el arreglo del envío** (2026-12-22, [JUAN_CANALES.md §3b](JUAN_CANALES.md)): sin él entran los
+> mensajes, pero Juan no puede contestar. Con eso en vivo, solo falta hacer los pasos en Meta y pegar dos claves en Cloudflare.
 >
 > **Rescatada el 2026-11-29** desde la rama `claude/focused-galileo-j89010` (commit `c333b75`), que no llegó a `main`.
 > **Es del 2026-11-17 y no se verificó después:** Meta cambia sus pantallas; si algún paso no coincide, no insistas y

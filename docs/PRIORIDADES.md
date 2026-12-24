@@ -11,6 +11,16 @@ la producción. Apruébalo y punto.»); la revisión adversarial no se salta (re
 **Excepción desde el 2026-11-20: todo cambio de diseño se le muestra en capturas antes/después y espera su «sí»** («antes de cualquier cosa o
 cambio en el diseño me gustaría verlo antes»; ver LEEME_PRIMERO §2).
 
+## Estado al 2026-12-24: ramas auditadas; en la rama de trabajo espera el arreglo de Instagram (sin desplegar)
+
+Auditoría de las 31 ramas (pedido del dueño: «nada puede quedar suelto»): todo lo programado está en `main`, salvo dos cosas.
+(1) **Instagram por inicio de sesión envía a `<user_id>/messages`** (venía del PR #183, cerrado sin unir): ya está en la rama
+`claude/merge-rama-to-main-ty3koz`, con `tsc` limpio y 2.867 pruebas de Juan en verde. **No está en producción**: sube con la
+próxima entrega y pide desplegar Juan. No cambia nada en vivo (D'CASA va por la página; esa puerta está apagada) y no se probó
+contra Meta. (2) **El envío de la ficha a Chatman** (PR #181, borrador de otra sesión): espera la decisión del dueño; sin él,
+`que_me_falta` de Chatman no puede comparar D'CASA con las hermanas. Borrar ramas remotas no se puede desde las sesiones (403):
+lo hace el dueño; la lista de las 25 borrables está en la conversación del 24 dic.
+
 ## Estado al 2026-12-23 (noche): producción en `d915c4d59d60` (PR #186)
 
 En producción: el arreglo de las facturas de proveedor, el de «Entregas pendientes» y el pago a choferes con cierre semanal
