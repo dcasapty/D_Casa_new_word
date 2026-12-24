@@ -126,7 +126,21 @@ La receta completa, la que se usó en los despliegues 31 a 47, está en un solo 
 
 ## Bitácora de sesiones
 
-### 2026-12-23: pago semanal a los choferes (rama local `claude/choferes-pago-semanal`; NO desplegado, sin push ni PR)
+### 2026-12-23 (00:19 UTC del 24, 7:19 p. m. Panamá): FACTURAS DE PROVEEDOR + ENTREGAS PENDIENTES + PAGO A CHOFERES (APAGADO) EN PRODUCCIÓN `d915c4d59d60` (PR #186, squash `222a5165`, Desplegar 51469142922)
+
+- **El sí del dueño:** «lo mejor sería esta noche» y «Aprobar pago choferes» (las pantallas). CI 51368881317: 12.878 pruebas,
+  0 fallas, 0 líneas ERROR/CRITICAL. Digest `sha256:109b173a…f77973`. Solo cambió Odoo; Juan, el borde y el puente no.
+- **Qué subió:** (1) guardar una factura de proveedor ya no falla con «El estado de pago… no se escribe a mano»
+  (`cierre_dinero.py`; causa en CONTEXTO_AGENTICO); (2) `.o_dc_entregas_izq { position: relative }` para que el dibujo de lista
+  vacía no tape el panel derecho; (3) pago a choferes y cierre semanal (la entrada de abajo), **apagado** de fábrica.
+- **Comprobado tras subir:** salud `ok`, 7 páginas en 200, ajustes de «Envíos por pagar» intactos (2550000 · ACH Banco
+  Nacional · chofer de siempre vacío a propósito). **No comprobado:** las pantallas del pago en un navegador de producción.
+- **Lo enciende el dueño:** Envíos › Ajustes de los choferes › «El chofer ve lo que se le paga».
+- **Pendiente suyo:** con su agente de Chrome, las dos facturas de $15 (S03453 Alejandro, S04506 Carlos; cuenta 5240000, sin
+  impuesto) y su pago por ACH cuando diga «ya pagué». Faltan sus tres reglas: ¿se paga un viaje fallido?, ¿cuánto recibe el
+  chofer con envío gratis?, ¿qué día se corta y se paga la semana?
+
+### 2026-12-23: pago semanal a los choferes (rama `claude/choferes-pago-semanal`; en producción desde la noche del 23, apagado)
 
 - **Decisión del dueño:** todo el envío que paga el cliente es del chofer; se paga por semana; el chofer puede ver su pago en
   `/choferes` (cambia el «sin dinero» del 10 dic). En producción ya está encendido `dcasa_envios` (cuenta 2550000, diario ACH,

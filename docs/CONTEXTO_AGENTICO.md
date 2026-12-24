@@ -3162,3 +3162,16 @@ comprime** en producción (`br`): lo único sin comprimir son las 4 fuentes TTF 
 - **El worktree no trae `vendor/odoo`**: usar `ODOO_DIR=/home/user/D_Casa_new_word/vendor/odoo` con `scripts/test.sh`.
 - **Una base sin plan de cuentas no factura**: para capturas con datos de ejemplo, cargar el plan (`try_loading`) antes de sembrar.
 
+## Lo que enseñó la noche del 23 dic 2026 (facturas de proveedor y la base local)
+
+- **Una protección de `write` en `account.move` rompe el formulario de facturas.** El formulario manda `tax_totals`;
+  `_inverse_tax_totals` llama a `_compute_amount()` fuera de un recálculo, y ahí `move.amount_residual = …` se vuelve un
+  `write` de usuario. Además `payment_state` va con `force_save="1"`. Arreglo: quitar los campos de pago cuando llegan
+  mezclados con otros, rechazar solo cuando son lo único que se escribe, y recalcular con `sudo()` en `_compute_amount`.
+  La prueba que lo atrapa usa `odoo.tests.Form` y guarda dos veces; una prueba con `write` directo no lo ve.
+- **`psql` y `dropdb` sin `PGPASSWORD=odoo` y `-w` se quedan esperando una clave** y cuelgan el comando entero hasta su
+  límite. Si PostgreSQL local no responde: `service postgresql start`.
+- **El vigilante de una revisión larga muere a las dos horas** (límite de la tarea de fondo). No es un fallo de la
+  revisión: se relanza y se dice.
+- **Staging se duerme a los 30 minutos:** «D'CASA está arrancando» en la salud no es un error; se reintenta.
+
