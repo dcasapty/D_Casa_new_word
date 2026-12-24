@@ -1,5 +1,8 @@
 # Conectar el Instagram de D'CASA a Juan con Claude in Chrome
 
+> **No hace falta hoy (2026-12-22):** el Instagram de D'CASA ya contesta a clientes reales por la página de Facebook. Esta guía
+> queda como alternativa, por si algún día se cambia de puerta.
+>
 > **Qué es esto:** la guía que dio resultado con un cliente de un conocido (16 y 17 de octubre de 2026), adaptada a
 > D'CASA. Se usa la misma puerta de Meta, «API de Instagram con inicio de sesión de Instagram», que Juan ya trae lista
 > desde Juan 22, apagada (ver [JUAN_CANALES.md §3b](JUAN_CANALES.md#3b-instagram-por-inicio-de-sesión-de-instagram-la-segunda-puerta-2026-11-12)).

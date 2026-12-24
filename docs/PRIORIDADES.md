@@ -240,7 +240,8 @@ Queda del Black Friday, anotado y sin bloquear:
         decisiones de la dueña.
       - **Fotos y medidas de los productos:** las sube Marketing.
 
-00. **Messenger e Instagram para todos los clientes** (la dueña, 2026-11-12, con el diagnóstico de un amigo y de otro
+00. **RESUELTO para los mensajes (2026-12-22):** Messenger e Instagram ya contestan a clientes reales. De lo que sigue solo queda
+    por revisar lo de los **comentarios**. Texto original: **Messenger e Instagram para todos los clientes** (la dueña, 2026-11-12, con el diagnóstico de un amigo y de otro
     Claude: los mensajes de clientes reales nunca llegan; solo los de cuentas con papel en la app). Plan:
     - **Messenger:** el único camino es la revisión de la app de Meta (acceso avanzado de `pages_messaging`,
       `pages_manage_metadata`, «Business Asset User Profile Access») con el **negocio verificado**, y la app «En vivo».
