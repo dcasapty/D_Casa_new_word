@@ -1,6 +1,6 @@
 # Documentación de D'CASA
 
-Índice de todo lo que está en `docs/`. Puesto al día el 2026-12-12 (la última revisión completa había sido la del 2026-11-06).
+Índice de todo lo que está en `docs/`. Puesto al día el 2026-12-23.
 
 > **¿Vas a instalar este sistema para otro negocio?** [REPLICAR.md](REPLICAR.md): cómo instalar este sistema para otra
 > empresa, con sus dos anexos: [replicar/VALORES_DE_LA_EMPRESA.md](replicar/VALORES_DE_LA_EMPRESA.md) y
@@ -13,7 +13,7 @@
 | Retomar el trabajo sin empezar de cero (cómo se trabaja, qué necesita mi «sí», bitácora de sesiones) | [LEEME_PRIMERO.md](LEEME_PRIMERO.md) |
 | Saber cómo está todo hoy, qué sigue y en qué orden, y **qué me falta decidir o hacer** | [PRIORIDADES.md](PRIORIDADES.md) |
 | Qué falló antes, por qué y cómo se arregló (incidentes, despliegues, CI, trampas) | [CONTEXTO_AGENTICO.md](CONTEXTO_AGENTICO.md) |
-| A qué versión segura volver si algo se rompe, y cómo (ojo: las dos guardadas son viejas) | [VERSIONES_ESTABLES.md](VERSIONES_ESTABLES.md) |
+| A qué versión segura volver si algo se rompe, y cómo | [VERSIONES_ESTABLES.md](VERSIONES_ESTABLES.md) |
 | Operar el sitio: costos, respaldos, qué hacer si se cae, cómo subir fotos | [OPERACION.md](OPERACION.md) |
 | Usar el Escáner de códigos de barras y las etiquetas | [BARRAS.md](BARRAS.md) |
 | Dar de baja mermas, daños, muestras y regalos; ver la bitácora de bodega; encender las alertas de bodega por Telegram | [EXISTENCIAS.md](EXISTENCIAS.md) |
@@ -30,6 +30,7 @@
 | Medir los anuncios de Meta: el píxel, las ventas que se le reportan y el consentimiento del cliente | [META_EVENTOS.md](META_EVENTOS.md) |
 | Crear en Meta las plantillas del WhatsApp oficial con Claude en Chrome (la instrucción para pegar) | [PLANTILLAS_META_CHROME.md](PLANTILLAS_META_CHROME.md) |
 | La Zona de Ataque: la mesa para dar seguimiento y cerrar ventas (diseño con lo que decidió la dueña y estado actual del código) | [ZONA_DE_ATAQUE.md](ZONA_DE_ATAQUE.md) |
+| **Los enlaces de pago**: cómo se sacan, cuánto duran, qué pasa si algo se agotó y cómo llevarlos a otra tienda | [ENLACES_DE_PAGO.md](ENLACES_DE_PAGO.md) |
 | Los choferes: «Mis entregas» (`/choferes`), viajes por lote, avisos en el celular, cuentas por chofer y qué ve el cliente en Mi cuenta | [CHOFERES.md](CHOFERES.md) |
 | «Web: pago pendiente»: las compras de la tienda en línea sin dinero recibido (tarjeta en Inicio, aviso y vencimiento por horas) | [WEB_PAGO_PENDIENTE.md](WEB_PAGO_PENDIENTE.md) |
 | SEO y analítica: títulos, descripciones, noindex, GA4 y Search Console | [SEO.md](SEO.md) |
@@ -37,7 +38,6 @@
 | El envío deja de contar para comisión y meta desde el 1 de enero de 2027 | [ENVIO_Y_COMISION.md](ENVIO_Y_COMISION.md) |
 | Entrar a Mi cuenta con Google (apagado hasta poner las credenciales) | [MI_CUENTA_GOOGLE.md](MI_CUENTA_GOOGLE.md) |
 | Tema oscuro automático del panel interno (6 p. m. a 6 a. m.) | [TEMA_POR_HORARIO.md](TEMA_POR_HORARIO.md) |
-| Cómo se subió la ronda 2 (relevo del 13 dic 2026; ya en producción, queda como historia) | [RELEVO_RONDA_2.md](RELEVO_RONDA_2.md) |
 | El plazo de entrega a domicilio que ve el cliente en la compra web («máximo 1 o 2 días») y cómo se cambia el texto | [PLAZO_ENTREGA_WEB.md](PLAZO_ENTREGA_WEB.md) |
 | El WhatsApp de seguimiento por QR: cómo se conecta, cómo se cae y qué pasa con lo que no salió | [SEGUIMIENTO_QR.md](SEGUIMIENTO_QR.md) · [JUAN_PUENTE.md](JUAN_PUENTE.md) |
 | Google Analytics tras el aviso de cookies (apagado de fábrica) | [ANALITICA.md](ANALITICA.md) |
@@ -65,7 +65,7 @@
 
 ## Por módulo (`addons/`)
 
-`addons/` tiene **41 módulos**; el contenedor instala 40 (todos menos `dcasa_fe_pa`, a propósito). Resumen de cada uno
+`addons/` tiene **42 módulos**; el contenedor instala 41 (todos menos `dcasa_fe_pa`, a propósito). Resumen de cada uno
 (para qué, dependencias, modelos, menús, herramientas de Brian, qué viene apagado): [MODULOS.md](MODULOS.md).
 
 | Módulo | Documento |
@@ -100,7 +100,7 @@
 | `dcasa_envios` (calculadora de envíos; los datos los carga Gerencia, no están en el repositorio) | [ENVIOS.md](ENVIOS.md) |
 | `dcasa_ubicacion` (punto de entrega, QR del chofer, avisos) | [UBICACION.md](UBICACION.md) |
 | `dcasa_choferes` («Mis entregas»: la pantalla móvil de los choferes, sin usuario de Odoo, con celular y PIN; viajes por lote y avisos push) · `dcasa_choferes_cuentas` (la deuda del envío ligada al chofer) | [CHOFERES.md](CHOFERES.md) |
-| `dcasa_zona_ataque` (la Zona de Ataque: seguimiento y cierre de ventas por el WhatsApp de seguimiento) | [ZONA_DE_ATAQUE.md](ZONA_DE_ATAQUE.md) · [SEGUIMIENTO_QR.md](SEGUIMIENTO_QR.md) |
+| `dcasa_zona_ataque` (la Zona de Ataque: seguimiento y cierre de ventas por el WhatsApp de seguimiento) | [ZONA_DE_ATAQUE.md](ZONA_DE_ATAQUE.md) · [ENLACES_DE_PAGO.md](ENLACES_DE_PAGO.md) · [SEGUIMIENTO_QR.md](SEGUIMIENTO_QR.md) |
 | `dcasa_camila` (Camila, la asistente del mail marketing; las campañas salen por Resend con su propia clave) | [CAMILA.md](CAMILA.md) |
 | `dcasa_comision_web` (comisión por las ventas del sitio web: mide el sitio como una sucursal, libro, liquidaciones; sin cifras de fábrica) | [COMISION_WEB.md](COMISION_WEB.md) · el diseño y las decisiones de Gerencia: [PLAN_COMISION_WEB.md](PLAN_COMISION_WEB.md) |
 | `puente-wa/` (WhatsApp por QR; en producción desde el 2026-12-07 en caja `lite`; la caja `basic` y la espera al contenedor están en el código y sin desplegar) | [JUAN_PUENTE.md](JUAN_PUENTE.md) · [JUAN_CANALES.md](JUAN_CANALES.md#4-el-puente-de-whatsapp-por-qr-el-whatsapp-de-seguimiento) |
@@ -132,6 +132,7 @@ cambió, la fuente de verdad es el documento vigente de arriba.
 | [auditoria/](auditoria/README.md) | Las auditorías por rondas, su bitácora y la decisión de arquitectura. |
 | `gerencia/` | Informes en PDF para la dueña (estado del sistema, cómo ver y probar a Juan) de octubre de 2026. La fuente del primero es `fuente-informe.html`. |
 | [inventario-anterior-informe.md](inventario-anterior-informe.md) y su `.xlsx` | Informe de la carga del inventario del sistema anterior (lo genera `scripts/inventario_anterior_informe.py`). |
+| [AUDITORIA_ZONA_VISUAL.md](AUDITORIA_ZONA_VISUAL.md) · [AUDITORIA_ZONA_PANEL_19DIC.md](AUDITORIA_ZONA_PANEL_19DIC.md) | Las auditorías de la pantalla de la Zona de diciembre de 2026. El código y ZONA_DE_ATAQUE.md las citan. |
 | `img/` | Capturas que usa el [README](../README.md) principal. |
 
 ## Cómo se mantiene

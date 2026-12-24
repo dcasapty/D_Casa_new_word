@@ -20,7 +20,7 @@
 - La dueña pidió dejarlo subido y que la sesión que junta los trabajos de todas las secciones haga la fusión y el
   despliegue. Rama `claude/merge-rama-to-main-ty3koz`, empujada. Todo lo que esa sesión necesita (qué está aprobado,
   qué desplegar, secretos que pone ella, auditorías, problemas y cómo se resolvieron, pruebas) está en
-  [RELEVO_PREVISUALIZAR_CUARTO.md](historico/RELEVO_PREVISUALIZAR_CUARTO.md).
+  [RELEVO_PREVISUALIZAR_CUARTO.md](RELEVO_PREVISUALIZAR_CUARTO.md).
 
 ### 2026-12-10 (tarde): «Previsualiza tu cuarto»: capturas en todos los equipos y resultado a dos columnas (**ya en producción** desde `a31effb` (PR #155, Desplegar 48639976565, 2026-12-10), con el arreglo del formulario de Muse en `3941b43` (PR #156, Juan 48652767021))
 - La dueña pidió capturas en computadora, tablets y celulares para aprobar; con ellas pidió **dos columnas en computadora

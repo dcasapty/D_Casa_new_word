@@ -1,8 +1,6 @@
 # Tema del panel por horario (claro de día, oscuro de noche)
 
-> **Estado (2026-12-12): hecho en la rama `r2-tema`, SIN desplegar.** Va primero a la tienda de prueba (staging) y a
-> producción en la siguiente subida, con el «sí» del dueño a las capturas (es un cambio de cómo se ve el panel:
-> LEEME_PRIMERO §2, «cambios de diseño»).
+> **Estado: en producción desde el 2026-12-13** (ronda 2, PR #160).
 
 ## Qué pidió el dueño
 

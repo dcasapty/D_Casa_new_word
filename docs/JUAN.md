@@ -21,9 +21,9 @@ crea la oportunidad en Odoo y pasa la conversación a una vendedora cuando hace 
   habla con una persona o con un robot, dice la verdad («Soy Juan, el asistente virtual de D'CASA…») y
   ofrece pasarlo a una vendedora. Escribir *persona* / *vendedora* sigue pasando a una vendedora siempre.
 - **Canales (multicanal):** WhatsApp por la **API oficial de Meta** (el canal principal desde el 2026-11-02, con el
-  número de la tienda), Telegram (canal de **pruebas** y avisos a vendedoras) y Messenger e Instagram (código listo,
-  sin conectar). El contrato original elegía WhatsApp por **QR** (el puente `puente-wa/`): está construido y probado,
-  pero nunca se desplegó. Estado de cada canal: [JUAN_CANALES.md](JUAN_CANALES.md). El motor es agnóstico del canal:
+  número de la tienda), Telegram (canal de **pruebas** y avisos a vendedoras) y Messenger e Instagram
+  (conectados). El contrato original elegía WhatsApp por **QR** (el puente `puente-wa/`): desde el 2026-12-07 es el
+  WhatsApp de seguimiento de la Zona de Ataque. Estado de cada canal: [JUAN_CANALES.md](JUAN_CANALES.md). El motor es agnóstico del canal:
   agregar uno es escribir un adaptador (Parte 2, §3).
 - **Voz:** la de `CLAUDE.md` (reglas de marca): tuteo, «el pana que sabe de casas», nada de
   «remate» ni «¡¡CORRE!!», sin emojis ni signos exagerados, precio siempre «+ ITBMS».
@@ -34,7 +34,7 @@ crea la oportunidad en Odoo y pasa la conversación a una vendedora cuando hace 
 |---|---|---|
 | **Worker `juan`** | `juan/` | Motor: recibe mensajes de los canales, junta ráfagas, corre el bucle de IA con herramientas, contesta, hace seguimiento. TypeScript, Cloudflare Worker + Durable Objects (**almacenamiento SQLite del propio Durable Object**, sin D1, sin Vectorize, sin Workers AI obligatorios). |
 | **Bandeja y API en Odoo** | `addons/dcasa_conversaciones/`, y en `edge/` solo el punto de entrada para el service binding | La verdad: conversaciones, mensajes, ficha del cliente, oportunidades, ajustes, herramientas del bot, seguimiento (quién y cuándo). |
-| **Puente QR** | `puente-wa/` | Worker + Container (Baileys) que sostiene la sesión de WhatsApp 24/7, recibe y envía texto, imágenes y documentos. **No desplegado** (ver [JUAN_CANALES.md](JUAN_CANALES.md)). |
+| **Puente QR** | `puente-wa/` | Worker + Container (Baileys) que sostiene la sesión de WhatsApp 24/7, recibe y envía texto, imágenes y documentos. En producción desde el 2026-12-07 (ver [JUAN_PUENTE.md](JUAN_PUENTE.md)). |
 
 Cada pieza trae su workflow propio y **manual** (`workflow_dispatch`) para desplegarse. `dcasa-juan` está desplegado
 en staging y producción (en producción desde octubre de 2026; el último, Desplegar Juan 4 del 2026-11-03); el puente

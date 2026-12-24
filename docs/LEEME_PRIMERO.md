@@ -126,21 +126,28 @@ La receta completa, la que se usó en los despliegues 31 a 47, está en un solo 
 
 ## Bitácora de sesiones
 
-### 2026-12-23 (00:19 UTC del 24, 7:19 p. m. Panamá): FACTURAS DE PROVEEDOR + ENTREGAS PENDIENTES + PAGO A CHOFERES (APAGADO) EN PRODUCCIÓN `d915c4d59d60` (PR #186, squash `222a5165`, Desplegar 51469142922)
+### 2026-12-23 (noche, 00:18 UTC del 24): FACTURAS DE PROVEEDOR + ENTREGAS PENDIENTES + PAGO A CHOFERES EN PRODUCCIÓN `d915c4d59d60` (PR #186, squash `222a5165`, Desplegar 51469142922)
 
+- **Qué subió:** guardar por segunda vez una factura de proveedor ya no da «El estado de pago de una factura no se escribe a mano»;
+  el dibujo de lista vacía de «Entregas pendientes» ya no tapa el panel de la derecha; el cierre semanal de choferes y el aviso al
+  deshacer un «Entregado». Que el chofer vea su pago sube **apagado**.
+- **Pruebas:** CI 51368881317 sobre `d915c4d5`: 12,878 pruebas, 0 fallas. Staging sano antes de subir. Solo cambió Odoo.
+- **Documentación (otra sesión, el mismo día; solo documentos):** guía nueva [ENLACES_DE_PAGO.md](ENLACES_DE_PAGO.md) para llevar los
+  enlaces a otra tienda; [PRIORIDADES.md](PRIORIDADES.md) más corto, con lo viejo en [historico/](historico/README.md);
+  [VERSIONES_ESTABLES.md](VERSIONES_ESTABLES.md) con las últimas versiones de producción; los relevos archivados sin nombres ni
+  celulares de clientes y choferes.
 - **El sí del dueño:** «lo mejor sería esta noche» y «Aprobar pago choferes» (las pantallas). CI 51368881317: 12.878 pruebas,
   0 fallas, 0 líneas ERROR/CRITICAL. Digest `sha256:109b173a…f77973`. Solo cambió Odoo; Juan, el borde y el puente no.
-- **Qué subió:** (1) guardar una factura de proveedor ya no falla con «El estado de pago… no se escribe a mano»
-  (`cierre_dinero.py`; causa en CONTEXTO_AGENTICO); (2) `.o_dc_entregas_izq { position: relative }` para que el dibujo de lista
-  vacía no tape el panel derecho; (3) pago a choferes y cierre semanal (la entrada de abajo), **apagado** de fábrica.
 - **Comprobado tras subir:** salud `ok`, 7 páginas en 200, ajustes de «Envíos por pagar» intactos (2550000 · ACH Banco
   Nacional · chofer de siempre vacío a propósito). **No comprobado:** las pantallas del pago en un navegador de producción.
 - **Lo enciende el dueño:** Envíos › Ajustes de los choferes › «El chofer ve lo que se le paga».
 - **Pendiente suyo:** con su agente de Chrome, las dos facturas de $15 (S03453 Alejandro, S04506 Carlos; cuenta 5240000, sin
   impuesto) y su pago por ACH cuando diga «ya pagué». Faltan sus tres reglas: ¿se paga un viaje fallido?, ¿cuánto recibe el
   chofer con envío gratis?, ¿qué día se corta y se paga la semana?
+- **Trampa:** quien traiga `main` a su rama con `git merge -s ours` borra lo que otra sesión haya unido entre medio. Si `main` trae
+  algo que no es el squash propio, va con un merge normal.
 
-### 2026-12-23: pago semanal a los choferes (rama `claude/choferes-pago-semanal`; en producción desde la noche del 23, apagado)
+### 2026-12-23: pago semanal a los choferes (en producción desde esa noche, `d915c4d59d60`, PR #186)
 
 - **Decisión del dueño:** todo el envío que paga el cliente es del chofer; se paga por semana; el chofer puede ver su pago en
   `/choferes` (cambia el «sin dinero» del 10 dic). En producción ya está encendido `dcasa_envios` (cuenta 2550000, diario ACH,
@@ -164,7 +171,7 @@ La receta completa, la que se usó en los despliegues 31 a 47, está en un solo 
 - **Pendiente:** capturas al dueño; decidir fallido/devuelto, envío gratis y día de pago; revisión adversarial antes de
   producción (toca dinero); la cabecera de «Disponibles» se sale 4 px a 360 px de ancho (ya venía así, no es de esta rama).
 
-### 2026-12-23: la aplicación de los choferes por pestañas y la disponibilidad mínima (rama local `choferes-rediseno-tanda-1`; NO desplegado, sin push ni PR)
+### 2026-12-23: la aplicación de los choferes por pestañas y la disponibilidad mínima (en producción desde el 23 dic, `caf9940a924b`, PR #185)
 
 - **Qué entró** (aprobado por el dueño con maquetas): `/choferes` pasó de una página larga a **cinco pestañas con barra fija**
   (Disponibles · Mías · Ruta · Historial · Cuenta), vista **por zona** y **orden por chofer**, tarjeta corta con peaje, detalle
@@ -184,7 +191,7 @@ La receta completa, la que se usó en los despliegues 31 a 47, está en un solo 
 > sigue. Se guardan las diez más recientes; las viejas se resumen en una línea abajo y su texto completo pasa a
 > [historico/BITACORA_ANTERIOR.md](historico/BITACORA_ANTERIOR.md).
 
-### 2026-12-23: arrastrar pagos en «Pagos por validar» (rama `claude/pagos-arrastrar-columnas`; NO desplegado, sin PR)
+### 2026-12-23: arrastrar pagos en «Pagos por validar» (en producción desde el 23 dic, `caf9940a924b`, PR #185)
 
 - **Pedido del dueño:** «así como yo puedo mover en el panel de envíos el estado de un pedido, me gustaría poder también
   arrastrar así el estado de un pago validado en el panel de validar pagos».
@@ -247,7 +254,7 @@ La receta completa, la que se usó en los despliegues 31 a 47, está en un solo 
 - Sigue: que el dueño vea las capturas `docs/capturas/envio_*.png`, unirla al despliegue conjunto y que diga la tarifa de Uno
   Express (hoy «Tarifa por confirmar» y la persona pone el precio a mano).
 
-### 2026-12-22: el enlace de pago vence y no cobra lo agotado (rama `claude/project-thread-2fa9s4`; NO desplegado, sin PR)
+### 2026-12-22: el enlace de pago vence y no cobra lo agotado (en producción desde el 2026-12-22 noche, `ec1c970d0d4d`, PR #184)
 
 - **Por qué:** una clienta cotizó la King Beige 6877 cuando había, le sacaron el enlace de pago, la última se vendió en
   tienda a las 4:41 p. m. del 21 y pagó a la medianoche. Una cotización no aparta, todos los productos llevan
@@ -259,7 +266,7 @@ La receta completa, la que se usó en los despliegues 31 a 47, está en un solo 
   `/transaction`). Con «No cobrar en línea lo que se agotó» (encendido) una cotización con enlace no abre el pago si
   falta existencia libre, y avisa a la vendedora (o Gerencia) con nota, actividad y Telegram en su propia conexión.
   Una venta sin enlace no cambia nada.
-- **Falta:** CI completo, capturas al dueño (cambia la página que ve el cliente: necesita su sí) y su «sí» para el PR.
+- **Cómo quedó todo junto:** [ENLACES_DE_PAGO.md](ENLACES_DE_PAGO.md).
   La tienda web (carrito) sigue dejando comprar sin existencias: decisión aparte del dueño.
 
 ### 2026-12-21: semana de la Zona cerrada; la rama queda para el despliegue de la noche (NO desplegada por esta sesión)
@@ -270,10 +277,10 @@ La receta completa, la que se usó en los despliegues 31 a 47, está en un solo 
 - **Tropiezo:** el primer Desplegar (50706879443) falló con `IMAGE_REGISTRY_DOESNT_CONTAIN_IMAGE` porque se pasó como
   `app_version` el sha del squash de `main`; la imagen se etiqueta con el sha PROBADO de la rama. No tocó producción.
   Además el título del squash no llevaba `[skip ci]` y corrieron dos CI repetidas sobre `main` (se cancelaron).
-- **Datos:** cuentas de Hillary unidas (`hillary-hark` → `avalondavies307`), se le debe $108.65.
+- **Datos:** cuentas de Hillary unidas (`hillary-hark` → su cuenta de persona), se le debe $108.65.
 - **En la rama, sin desplegar** (el dueño: «súbelo, pero no lo lleves a producción… otro agente va a hacer ese
-  despliegue»): la cola de la Zona sin tope de 3000 (incidente Mary Perdomo) y el enlace de pago para vendedoras,
-  apagado. Todo en [RELEVO_2026-12-21.md](RELEVO_2026-12-21.md).
+  despliegue»): la cola de la Zona sin tope de 3000 (incidente de una clienta) y el enlace de pago para vendedoras,
+  apagado. Todo en [RELEVO_2026-12-21.md](historico/RELEVO_2026-12-21.md).
 - **Sigue:** CI de la rama, desplegar de noche con el trabajo contable de choferes; decisiones abiertas en el relevo §7.
 
 ### 2026-12-20: Gerencia mueve tarjetas del tablero de entregas (rama `choferes-tablero-gerencia`; NO desplegado)
@@ -470,7 +477,7 @@ La receta completa, la que se usó en los despliegues 31 a 47, está en un solo 
 ### 2026-12-13 (madrugada): la ronda 2 ya está en producción — relevo
 - **En producción: `2aba0cc569cb`** (PR #160, squash `095ed255`; Desplegar 49080649417 lanzado a las 07:13 UTC = 2:13 a. m. de Panamá, sano a las
   07:28; Juan 49081979604). Imagen `sha256:1db19476…` del CI 49068914495 (todo verde y staging sano; «Tests de Odoo» tardó 1 h 58 min). El
-  puente de WhatsApp **no** se desplegó (número bloqueado). Detalle de lo que trae: [RELEVO_RONDA_2.md](RELEVO_RONDA_2.md) §2.
+  puente de WhatsApp **no** se desplegó (número bloqueado). Detalle de lo que trae: [RELEVO_RONDA_2.md](historico/RELEVO_RONDA_2.md) §2.
 - **Cómo se llegó:** la sesión original se quedó sin crédito y dejó el relevo. El relevo canceló la corrida 49054708715 creyendo que «Tests
   de Odoo» estaba colgado, y no lo estaba: el registro de un trabajo en curso llega a saltos (CONTEXTO_AGENTICO › Flakes). A la sesión
   original le había pasado igual con la 49043340888. La corrida siguiente (49060108620) falló en 3 pruebas de olas de contactos que solo

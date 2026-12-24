@@ -1,8 +1,8 @@
-# Zona de Ataque (diseño — **espera el «sí» de la dueña; no hay código todavía**)
+# Zona de Ataque (`dcasa_zona_ataque`)
 
-Pedido de la dueña, 2026-12-06. Este documento es el **diseño** (modelos, rol, regla de oro en Sofía, traspasos,
-pantalla y herramientas). Cuando ella diga «sí» se programa por partes, en una rama, con el PR en borrador, y este
-archivo pasa a ser la guía de la función (se quita este encabezado y se agrega lo que se decida).
+**En producción desde el 2026-12-07.** La primera parte es el diseño del 2026-12-06; las secciones con fecha, más abajo, dicen lo
+que se construyó y lo que cambió después. **Si dos partes chocan, manda la de fecha más nueva.** Los enlaces de pago tienen su
+propia portada: [ENLACES_DE_PAGO.md](ENLACES_DE_PAGO.md).
 
 > **Ojo:** el 2026-12-06 la dueña contestó 103 preguntas (abajo). Donde el resto del documento choque con
 > «Lo que decidió la dueña», **manda lo que decidió la dueña**; el cuerpo ya está ajustado a eso y lo que quede
@@ -1467,6 +1467,8 @@ Zona.
 
 ## Enlace de pago (2026-12-19)
 
+Portada del tema (vencimiento, agotados, ajustes y cómo copiarlo): [ENLACES_DE_PAGO.md](ENLACES_DE_PAGO.md).
+
 Pedido del dueño: «que cuando Zona arme la cotización pueda generar un link de pago sin que la persona tenga que iniciar
 sesión». En **Cerrar venta › Mandar al cliente** hay un botón **«Enlace de pago»** debajo de «Cómo pagar».
 
@@ -2162,7 +2164,7 @@ marca (no cambia `respondio_en` ni la etapa): solo lo cuenta el embudo, y por es
 **Qué pasaba.** La cola (`za_cola`: la lista, sus conteos, los filtros y la cifra «N esperan respuesta»), el buscador
 de la pantalla, `buscar_en_la_cola` (MCP), `novedades_de_la_zona` y la ráfaga cargaban como mucho 3,000 casos abiertos
 (`MAX_CASOS_EN_LA_COLA`) y, como el caso se ordena por `id desc`, se quedaban con los 3,000 **más nuevos**. Tras «Los
-acumulados entran en bloque» hubo más de 6,000 abiertos: Mary Perdomo salía «En la Zona · Hillary Medina» en
+acumulados entran en bloque» hubo más de 6,000 abiertos: una clienta salía «En la Zona · Hillary Medina» en
 Conversaciones (su caso abierto), pero no aparecía en la Zona ni buscándola por nombre o celular, y Hillary no le podía
 mandar el enlace de pago.
 
@@ -2325,7 +2327,7 @@ Pasárselo a **otra persona** no existe en el servidor y no se agregó. «Cerrar
 Pruebas: `tests/test_guardia_todos_los_caminos.py`, `tests/test_lista_y_leido.py`, `tests/test_lista_y_ficha_navegador.py`
 y `juan/test/dcasa/enlaces-mapa.test.ts`.
 
-## El mismo envío de Juan para las personas: la Zona y Conversaciones (2026-12-22, rama `envio-avalon`, sin desplegar)
+## El mismo envío de Juan para las personas: la Zona y Conversaciones (2026-12-22)
 
 El dueño aprobó que la persona de la Zona tenga la herramienta de envío que ya tiene Juan, con el mismo motor y la misma
 tabla (`dcasa.envio.*`), aquí y en Conversaciones. Ningún precio sale de otro lado.
@@ -2366,7 +2368,7 @@ cada una revisa sus permisos y llama a lo mismo.
 Pruebas: `tests/test_envio_conversaciones.py`, `test_envio_entrega_zona.py` y `test_envio_entrega_navegador.py` (las capturas
 salen con `DCASA_CAPTURAS_DIR`). Capturas: `docs/capturas/envio_zona_*.png` y `envio_chat_*.png`.
 
-## La línea del pedido y «Mandar a Caja» en Conversaciones (2026-12-22, rama `ultima-tanda`, sin desplegar)
+## La línea del pedido y «Mandar a Caja» en Conversaciones (2026-12-22)
 
 **Una sola tira arriba del chat** (diseños 1, 2 y 7), igual en la Zona y en Conversaciones, y solo si el cliente tiene un
 pedido: número y total · Pago → Bodega → Chofer · cómo se entrega. Reemplaza a la barra «¿Cómo se entrega?» y a la franja del
