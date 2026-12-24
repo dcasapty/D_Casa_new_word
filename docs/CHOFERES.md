@@ -13,7 +13,8 @@ toman uno y marcan cómo salió. Sin facturas, sin chats, sin ventas y sin diner
 |---|---|---|
 | 1 | Reparto **mixto**: se ofrece a todos los choferes; **Gerencia** y la **persona de la Zona de Ataque** pueden asignar, soltar o volver a ofrecer. Una vendedora no asigna. | `dcasa.chofer.entrega`: `_asignar`, `_soltar`, `_reofrecer` (`exigir_asignador`) y la ventana «Asignar a un chofer» |
 | 2 | Avisos **push** con app instalable (sin Play Store ni App Store) | `/choferes/avisos`, `sw.js` y el manifiesto: ver «Avisos en el celular» |
-| 3 | Antes de tomar: **zona, km y qué lleva, sin dinero**; dirección y teléfono solo al tomarlo | `_vista_disponible` y `_vista_tomada` (lista blanca en `motor/reglas.py`) |
+| 3 | Antes de tomar: **zona, km y qué lleva, sin dinero**; dirección y teléfono solo al tomarlo. **23 dic 2026 (el dueño): el chofer sí puede ver lo que se le paga por el viaje** (solo esa cifra, también antes de tomar), con el ajuste «El chofer ve lo que se le paga», apagado de fábrica | `_vista_disponible` y `_vista_tomada` (lista blanca en `motor/reglas.py`); el pago: ver «Pago semanal a los choferes» |
+| 10 | (23 dic 2026, el dueño) **Todo el envío que paga el cliente es del chofer; D'CASA no se queda nada. Se paga por semana.** | `dcasa_choferes_cuentas`: Envíos › Cierre semanal de choferes. Ver «Pago semanal a los choferes» |
 | 4 | Viaje fallido: **Gerencia decide caso por caso** con una nota | «No estuvo en casa» exige nota; «Volver a ofrecer» lo decide Gerencia o la Zona; el pago no se toca |
 | 5 | «Se devolvió»: **solo avisa a Bodega y a Gerencia** (no inventario, no dinero) | `_avisar_devuelta` |
 | 6 | Al entregar: **nota y foto opcionales** | `_marcar` |
@@ -99,11 +100,11 @@ página única se partió en **cinco pestañas con una barra fija abajo**, cada 
   botón amarillo es igual en los dos. El amarillo sigue solo sobre el azul. La barra respeta el borde de abajo del teléfono
   (`viewport-fit=cover` y `env(safe-area-inset-bottom)`); en celulares de 320 px las etiquetas caben con aire y, en pantallas
   bajitas (menos de 620 px de alto), la franja azul se queda en lo justo; con el teclado abierto se esconden la franja y la barra.
-- **Sin dinero.** No se muestra ningún pago al chofer (eso va en otra tanda, con la decisión del dueño). Las plantillas dejan
-  anotado dónde iría (pie de la tarjeta, después de «Qué lleva» y una tercera cifra en el Historial), sin cifra ni símbolo.
+- **Dinero: solo lo que se le paga por el viaje, y solo si Gerencia lo enciende** (decisión del dueño, 23 dic 2026; antes,
+  «sin dinero»). Con el ajuste apagado (de fábrica) no sale ninguna cifra ni símbolo. Ver «Pago semanal a los choferes».
 - **Lo que no cambió**: sesión, CSRF, topes, CSP sin `script-src`, `Permissions-Policy: geolocation=()` (no se pide la ubicación
   del chofer), el mismo 404 para un pedido ajeno y uno inventado, y la lista blanca.
-- **No entró en esta tanda** (anotado): el pago por viaje; cerrar la entrega en pantalla propia; «Abrir toda la ruta en Google
+- **No entró en esta tanda** (anotado): cerrar la entrega en pantalla propia; «Abrir toda la ruta en Google
   Maps» con varias paradas; que la lista no se recargue entera cada minuto (pide script); que el aviso abra el pedido concreto.
 
 ### Disponibilidad mínima (23 dic 2026)
@@ -787,8 +788,10 @@ foto del chofer, ni las notas del libro, ni el número o el código de la entreg
 
 ## Lo que el chofer nunca ve
 
-Precios, totales, facturas, pagos, **el número de la venta**, la vendedora, conversaciones, correo, cédula, otras direcciones
-y su propio **saldo**; tampoco los pedidos de otro chofer. Se garantiza en capas:
+Precios, totales, facturas, pagos del cliente, **el número de la venta**, la vendedora, conversaciones, correo, cédula y otras
+direcciones; tampoco los pedidos ni el pago de otro chofer. **Desde el 23 dic 2026 (el dueño) sí puede ver lo que se le paga por
+cada viaje suyo** (el envío, nada más), si Gerencia enciende el ajuste: es la clave `pago` de la lista blanca, con forma fija
+(`reglas.pago_limpio`: estado, monto y frase). Se garantiza en capas:
 
 1. **No es usuario de Odoo**: su sesión (`dcasa_chofer`: la ficha y la «huella» de su PIN) no abre el panel, ni `/my`, ni
    `call_kw` (probado: sigue siendo el usuario público).
@@ -904,12 +907,91 @@ decidir, ya pagados, sin chofer de la pantalla, **fecha del viaje** y **fecha de
 propio); agrupa por chofer (de entrada), situación o mes. La fecha del viaje es cuando el chofer lo marcó «Entregado» o, si todavía
 no, cuando Bodega lo despachó.
 
-**El chofer nunca lo ve**: no es usuario de Odoo, el ACL de la cuenta y de la deuda es de contabilidad y Gerencia
-(`account.group_account_user`), y las pantallas de `/choferes` no llevan ningún dato nuevo (probado con centinelas: monto, deuda,
-venta y su contacto de pago no aparecen en sus páginas ni por el RPC de Odoo).
+**El chofer no ve esta pantalla**: no es usuario de Odoo y el ACL de la cuenta y de la deuda es de contabilidad y Gerencia
+(`account.group_account_user`). Con el ajuste «El chofer ve lo que se le paga» apagado (de fábrica), las pantallas de
+`/choferes` no llevan ningún dato de dinero (probado con centinelas: monto, deuda, venta y su contacto de pago no aparecen en
+sus páginas ni por el RPC de Odoo). Encendido, ve solo el envío de sus viajes: ver «Pago semanal a los choferes».
 
 **Para volver atrás**: desinstalar `dcasa_choferes_cuentas` (quita la pantalla, el campo «Contacto para pagarle» y la propuesta;
 `dcasa_envios` y `dcasa_choferes` quedan como estaban) o sacarlo de `ODOO_MODULES`.
+
+## Pago semanal a los choferes (23 dic 2026)
+
+Decisión del dueño: **todo el envío que paga el cliente es del chofer que lo entregó; D'CASA no se queda nada; se paga por
+semana**, y el chofer puede ver su pago en `/choferes`. No hay tarifa nueva: el monto es el del envío por pagar
+(`dcasa.envio.por.pagar`, lo que la factura llevó a la cuenta de los envíos, sin ITBMS). Todo vive en `dcasa_choferes_cuentas`.
+
+**Ajustes** (Envíos › Ajustes de los choferes, bloque «Pago semanal a los choferes»; `models/ajustes.py`). Lo que el dueño
+todavía no contestó queda como ajuste con el valor que el sistema ya tenía:
+
+| Ajuste | De fábrica | Qué cambia |
+|---|---|---|
+| El chofer ve lo que se le paga | **apagado** | su aplicación muestra el envío de cada viaje y lo de la semana |
+| La semana de pago empieza el | lunes (lunes a domingo) | cómo se agrupa el cierre y qué es «esta semana» para el chofer |
+| Día en que se les paga | vacío (sin día fijo) | el chofer lee «Se paga los …»; no paga nada solo |
+| Pagar también «No estuvo en casa» y «Se devolvió» | **apagado** (lo decide Gerencia, caso por caso) | encendido, cuentan como por pagar |
+
+Con **envío gratis** por promoción el chofer recibe cero (la promoción anula el envío en la factura y no nace deuda). No es un
+ajuste: pagarle algo en ese caso pide una cuenta de gasto, y eso lo decide la contadora.
+
+**Lo que ve el chofer** (`models/pago_chofer.py`; solo con el ajuste encendido y la cuenta de los envíos por pagar puesta):
+
+| Dónde | Qué lee |
+|---|---|
+| Disponibles y el detalle antes de tomar | «Te pagan **B/. 15.00**». Nunca nombre, dirección ni teléfono del cliente (regla de siempre) |
+| Mías y el pedido tomado | «Te pagan **B/. 15.00**» |
+| Historial, arriba | «Esta semana: **B/. X** por cobrar · **B/. Y** ya pagado»; si quedó algo de semanas anteriores, también lo dice |
+| Historial, cada viaje | «**B/. 15.00** · Por pagarte» o «**B/. 15.00** · Pagado el 23/12» |
+| Viaje «No estuvo en casa» o «Se devolvió» | «Lo decide la tienda», sin cifra (salvo el ajuste) |
+| La venta no cobró envío, o salió gratis | «Sin envío cobrado» (nunca «B/. 0.00») |
+| Se cobró envío pero no está en los envíos por pagar (facturado antes de encender la cuenta, u otro viaje de la misma venta) | «Pago por confirmar con la tienda», sin cifra |
+| Se le pagó a un contacto que no es el suyo | «Pagado a otro contacto: habla con la tienda» |
+
+Antes de que nazca la deuda (Bodega no ha validado), la cifra es lo que la factura ya llevó a los envíos por pagar o, sin
+factura, el envío de la venta sin ITBMS (`_envio_cobrado`): es lo mismo que llegará. La cifra del chofer y la de Gerencia salen
+de la misma fuente; la prueba `TestLosDosLadosVenLoMismo` compara los totales de una semana y cada viaje.
+
+**Cierre semanal** (Envíos › Cierre semanal de choferes; contabilidad y Gerencia; `dcasa.chofer.semana`, vista SQL de solo
+lectura). Una fila por chofer y por semana: envíos entregados, por pagarle, por decidir, ya pagado y estado. Suma las mismas
+filas de «Cuenta por chofer» (`cuenta.SQL_BASE`). La semana es la del día en que el chofer marcó «Entregado», en la hora de
+Panamá. Filtros: por pagar, por decidir, pagadas y semana; agrupa por semana (de entrada), chofer o estado; tiene pivote y
+gráfica. **Para exportar a Excel** se usa la exportación de siempre de la lista; el detalle pedido por pedido («Ver envíos», o
+Envíos › Cuenta por chofer) trae chofer, pedido, cliente, fecha del viaje, semana, monto, situación, fecha del pago y quién lo
+marcó pagado.
+
+**«Marcar pagada la semana»** (`action_pagar_semana`): paga, uno por uno, los envíos «Por pagar» de ese chofer en esa semana con
+el flujo de «Pagar al chofer» (la misma acción sensible `pagar_envio_al_chofer`, confirmada por quien toca el botón): mismo
+diario, al **contacto para pagarle** del chofer, **una factura de proveedor y un pago por envío**.
+
+* **Antes de pagar, una ventana dice a quién, de qué semana y cuánto** (`dcasa.chofer.semana.pago`). El botón manda lo que la
+  persona tenía en pantalla (chofer, semana y monto) y el servidor lo compara dos veces, al abrir la ventana y al pagar: si
+  algo cambió (el número de la fila es de una vista y puede pasar a ser de otro chofer, o entró otro envío), **no paga nada**
+  y dice «Esto cambió desde que abriste la pantalla…».
+* **Nunca dos veces**: cada envío tiene su candado y lo ya pagado no entra. Tocar el botón otra vez no hace nada.
+* **Sin contacto para pagarle** o sin diario: no paga nada y dice qué falta.
+* Un envío cuya factura cambió después del despacho **se salta** y se nombra en el aviso; los demás se pagan.
+* Lo «por decidir» (en camino, fallido) no se paga aquí.
+* Cada pago se confirma por separado (como hoy): si uno falla, los anteriores quedan hechos y el aviso dice cuál no.
+* **Solo una persona** de contabilidad o Gerencia. Un agente de IA nunca (se comprueba en el servidor y la herramienta de
+  Brian ya lo bloquea); **no es una herramienta de Brian ni del MCP**.
+
+**Pagado a otro contacto.** Si contabilidad le pagó el envío a un contacto distinto del que el chofer tiene ligado, **no
+cuenta como «Ya pagado» del chofer**: va en la columna «Pagado a otro contacto» (`monto_pagado_otro`), la semana queda en
+«Pagado a otro contacto: revisar» (no en «Pagada») y el chofer lo lee igual en su viaje y no lo ve sumado arriba.
+
+**Un envío por pagar no se puede crear a mano**: la lista de Envíos › Envíos por pagar no deja crear y el permiso es de solo
+lectura. Lo entregado antes de encender la cuenta (23 dic 2026) se anota a mano en contabilidad, fuera del sistema (decisión
+del dueño).
+
+**Mover una entrega ya entregada** (tablero o ficha): la ventana de «Deshacer entregado» dice en rojo **«Esto le quita el
+viaje (y el pago) a <chofer>. Queda escrito que lo hiciste tú.»** y la fila del libro lo repite («Le quita el viaje (y el pago)
+a …», con quién lo hizo). Solo cuando de verdad pierde el viaje (a «Mandado, sin tomar» o a «Cliente no estaba»): a «En camino»
+lo conserva y no se avisa. «(y el pago)» solo se dice si la tienda lleva los envíos por pagar. **Si el envío ya se le pagó, no
+se deshace** (regla del 20 dic, `_pagado_al_chofer`): primero lo resuelve contabilidad. La nota de por qué se deshace sigue
+siendo obligatoria (decisión del 20 dic). Un error al calcular el pago nunca tumba la pantalla del chofer: sale sin esa línea
+y queda en el registro (`_con_pago`).
+
+Pruebas: `dcasa_choferes_cuentas/tests/test_pago_semanal.py`. Capturas: `docs/capturas/choferes_pago_*.png`.
 
 ## Lo que falta (anotado, no hecho)
 

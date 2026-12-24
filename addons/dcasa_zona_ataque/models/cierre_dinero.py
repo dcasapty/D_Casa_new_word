@@ -30,10 +30,24 @@ class AccountMovePagoDelServidor(models.Model):
         # «Bloquear pago» de Odoo (``action_toggle_block_payment``) escribe ``blocked``/``not_paid``: no da ningún pago.
         solo_bloqueo = set(vals) == {'payment_state'} and vals['payment_state'] in ('blocked', 'not_paid')
         if not self.env.su and not solo_bloqueo and CAMPOS_DE_PAGO_AL_ESCRIBIR & set(vals):
-            raise AccessError(self.env._(
-                'El estado de pago de una factura no se escribe a mano: lo calcula el sistema cuando Caja registra '
-                'el pago.'))
+            # Quien manda SOLO el estado de pago (o el pago de origen) lo está escribiendo a mano: se rechaza. Si
+            # viene junto con otros cambios es el formulario de factura, que lleva ``payment_state`` con
+            # ``force_save`` y lo reenvía al volver a guardar un borrador: se descarta, igual que al crear, y lo
+            # demás se guarda (2026-12-23: no se podía guardar dos veces una factura de proveedor).
+            if 'origin_payment_id' in vals or not set(vals) - CAMPOS_DE_PAGO:
+                raise AccessError(self.env._(
+                    'El estado de pago de una factura no se escribe a mano: lo calcula el sistema cuando Caja '
+                    'registra el pago.'))
+            vals = {campo: valor for campo, valor in vals.items() if campo not in CAMPOS_DE_PAGO}
         return super().write(vals)
+
+    def _compute_amount(self):
+        # Odoo llama a este cálculo también «a mano» desde ``_inverse_tax_totals`` (al guardar una factura cuyo
+        # formulario manda ``tax_totals``). Fuera de un recálculo los campos no están protegidos, así que cada
+        # ``move.amount_residual = …`` se vuelve un ``write`` de la persona y la regla de arriba lo rechazaba: no se
+        # podía guardar una factura de proveedor hecha a mano (2026-12-23). El cálculo es del servidor.
+        # sudo-contable-ok: solo recalcula totales, saldo y estado de pago desde los apuntes; no recibe valores.
+        return super(AccountMovePagoDelServidor, self.sudo())._compute_amount()
 
     @api.model_create_multi
     def create(self, vals_list):

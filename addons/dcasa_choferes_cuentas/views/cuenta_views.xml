@@ -13,6 +13,7 @@
                 <field name="orden_id" string="Pedido" options="{'no_open': True}"/>
                 <field name="name" optional="hide"/>
                 <field name="fecha"/>
+                <field name="semana" optional="show"/>
                 <field name="estado_entrega" widget="badge" decoration-success="estado_entrega == 'entregada'"
                        decoration-warning="estado_entrega in ('tomada', 'no_estuvo')"
                        decoration-danger="estado_entrega == 'devuelta'"/>
@@ -23,10 +24,12 @@
                 <field name="monto_pendiente" sum="Por pagarle"/>
                 <field name="monto_por_decidir" sum="En camino o por decidir"/>
                 <field name="monto_pagado" sum="Ya pagado"/>
+                <field name="monto_pagado_otro" sum="Pagado a otro contacto" optional="show"/>
                 <field name="pagado_a_id" optional="show" options="{'no_open': True}"/>
                 <field name="pagado_el" optional="show"/>
+                <field name="pagado_por_id" optional="show" options="{'no_open': True}"/>
                 <field name="pagado_a_otro" optional="hide"/>
-                <field name="cliente_id" optional="hide" options="{'no_open': True}"/>
+                <field name="cliente_id" optional="show" options="{'no_open': True}"/>
                 <field name="currency_id" column_invisible="True"/>
             </list>
         </field>
@@ -49,6 +52,7 @@
                             <field name="entrega_id"/>
                             <field name="estado_entrega"/>
                             <field name="fecha"/>
+                            <field name="semana"/>
                         </group>
                         <group string="El pago">
                             <field name="situacion"/>
@@ -57,6 +61,7 @@
                             <field name="pagado_a_id" invisible="situacion != 'pagado'"/>
                             <field name="pagado_a_otro" invisible="situacion != 'pagado'"/>
                             <field name="pagado_el" invisible="situacion != 'pagado'"/>
+                            <field name="pagado_por_id" invisible="situacion != 'pagado'"/>
                             <field name="company_id" groups="base.group_multi_company"/>
                         </group>
                     </group>
@@ -86,9 +91,11 @@
                 <filter name="pagado_a_otro" string="Pagados a otro contacto" domain="[('pagado_a_otro', '=', True)]"/>
                 <filter name="sin_chofer" string="Sin chofer de la pantalla" domain="[('chofer_id', '=', False)]"/>
                 <separator/>
+                <filter name="semana" string="Semana" date="semana"/>
                 <filter name="fecha_viaje" string="Fecha del viaje" date="fecha"/>
                 <filter name="fecha_pago" string="Fecha del pago" date="pagado_el"/>
                 <separator/>
+                <filter name="por_semana" string="Semana" context="{'group_by': 'semana:day'}"/>
                 <filter name="por_chofer" string="Chofer" context="{'group_by': 'chofer_id'}"/>
                 <filter name="por_situacion" string="Situación" context="{'group_by': 'situacion'}"/>
                 <filter name="por_mes" string="Mes del viaje" context="{'group_by': 'fecha:month'}"/>
@@ -96,10 +103,23 @@
         </field>
     </record>
 
+    <record id="vista_chofer_cuenta_pivote" model="ir.ui.view">
+        <field name="name">dcasa.chofer.cuenta.pivote</field>
+        <field name="model">dcasa.chofer.cuenta</field>
+        <field name="arch" type="xml">
+            <pivot string="Cuenta por chofer" disable_linking="True">
+                <field name="semana" interval="day" type="row"/>
+                <field name="chofer_id" type="col"/>
+                <field name="monto_pendiente" type="measure"/>
+                <field name="monto_pagado" type="measure"/>
+            </pivot>
+        </field>
+    </record>
+
     <record id="accion_chofer_cuenta" model="ir.actions.act_window">
         <field name="name">Cuenta por chofer</field>
         <field name="res_model">dcasa.chofer.cuenta</field>
-        <field name="view_mode">list,form</field>
+        <field name="view_mode">list,form,pivot</field>
         <field name="context">{'search_default_por_chofer': 1}</field>
         <field name="help" type="html">
             <p class="o_view_nocontent_smiling_face">Todavía no hay envíos por pagar</p>

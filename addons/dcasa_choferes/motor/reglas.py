@@ -249,13 +249,52 @@ def punto_de_zona(lat, lon, tipo):
 
 # --- Lo que ve el chofer ---------------------------------------------------------------------------------------------
 # ``peaje`` (si el camino a la zona pasa por peaje, según el catálogo de lugares) y ``ruta_zona`` (el enlace de Google
-# Maps de la tienda al centro de la zona) entraron el 23 dic 2026: son de la ZONA, no del cliente. Nada de dinero.
-CLAVES_DISPONIBLE = ('codigo', 'numero', 'zona', 'km', 'productos', 'fecha', 'llego', 'piezas', 'peaje', 'ruta_zona')
+# Maps de la tienda al centro de la zona) entraron el 23 dic 2026: son de la ZONA, no del cliente.
+# ``pago`` (decisión del dueño, 23 dic 2026: el chofer ve lo que le pagan por el viaje) es la ÚNICA clave de dinero y
+# solo lleva lo que deja ``pago_limpio``: el envío de ESE viaje y cómo va. Nunca precios, totales ni la venta. La llena
+# ``dcasa_choferes_cuentas`` y solo con su interruptor encendido; sin ese módulo, no sale.
+CLAVES_DISPONIBLE = ('codigo', 'numero', 'zona', 'km', 'productos', 'fecha', 'llego', 'piezas', 'peaje', 'ruta_zona',
+                     'pago')
 CLAVES_TOMADA = CLAVES_DISPONIBLE + (
     'cliente', 'direccion', 'referencia', 'recibe', 'nota_venta', 'telefono', 'telefono_tel', 'avisar_llegue',
     'respaldo', 'respaldo_tel', 'respaldo_whatsapp', 'waze', 'google', 'tiene_punto', 'confiable', 'origen_punto',
     'foto_casa', 'sin_punto', 'tomada_el', 'direccion_mapa', 'en_camino', 'tomada_hace')
-CLAVES_HISTORIAL = ('codigo', 'numero', 'zona', 'estado', 'estado_texto', 'cuando')
+CLAVES_HISTORIAL = ('codigo', 'numero', 'zona', 'estado', 'estado_texto', 'cuando', 'pago')
+
+# Cómo va el pago de un viaje, en las palabras que lee el chofer.
+PAGO_TE_PAGAN = 'te_pagan'            # todavía no lo entrega: «Te pagan B/. X»
+PAGO_POR_PAGARTE = 'por_pagarte'      # entregado, la tienda se lo debe
+PAGO_PAGADO = 'pagado'                # ya se le pagó
+PAGO_REVISION = 'revision'            # viaje fallido o pago a otro contacto: lo decide la tienda
+PAGO_SIN_ENVIO = 'sin_envio'          # la venta no cobró envío (o salió gratis)
+PAGO_POR_CONFIRMAR = 'por_confirmar'  # se cobró envío pero todavía no está anotado para pagarse
+ESTADOS_DE_PAGO = (PAGO_TE_PAGAN, PAGO_POR_PAGARTE, PAGO_PAGADO, PAGO_REVISION, PAGO_SIN_ENVIO, PAGO_POR_CONFIRMAR)
+CLAVES_DE_PAGO = ('estado', 'monto', 'frase')
+
+
+def monto_txt(monto):
+    """«B/. 15.00» (vacío si no es un número mayor que cero)."""
+    if isinstance(monto, bool) or not isinstance(monto, (int, float)) or not math.isfinite(monto) or monto <= 0:
+        return ''
+    return f'B/. {monto:,.2f}'
+
+
+def pago_limpio(pago):
+    """El pago de un viaje tal como puede salir hacia el chofer: ``{'estado', 'monto', 'frase'}`` con textos cortos, o
+    ``None`` si no hay nada que mostrar o no tiene esa forma (así nada más se cuela por esta clave)."""
+    if not isinstance(pago, dict) or pago.get('estado') not in ESTADOS_DE_PAGO:
+        return None
+    monto, frase = pago.get('monto') or '', pago.get('frase') or ''
+    if not isinstance(monto, str) or not isinstance(frase, str) or len(monto) > 24 or len(frase) > 60:
+        return None
+    return {'estado': pago['estado'], 'monto': monto, 'frase': frase}
+
+
+def inicio_de_semana(dia, empieza=0):
+    """El día en que empieza la semana de ``dia`` (``empieza``: 0 = lunes … 6 = domingo; algo raro = lunes)."""
+    if isinstance(empieza, bool) or not isinstance(empieza, int) or not 0 <= empieza <= 6:
+        empieza = 0
+    return dia - timedelta(days=(dia.weekday() - empieza) % 7)
 
 
 def recortar(datos, claves):

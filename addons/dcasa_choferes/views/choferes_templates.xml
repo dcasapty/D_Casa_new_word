@@ -345,6 +345,13 @@
                  background: var(--sup); text-align: center; }
         .cifra b { display: block; font: 400 1.7rem/1 Anton, Impact, sans-serif; color: var(--fuerte); }
         .cifra span { display: block; margin-top: 4px; font-size: .78rem; color: var(--gris); font-weight: 600; }
+        .paga { margin: 6px 0 0; font-size: .9rem; color: var(--tinta); }
+        .paga b { color: var(--fuerte); font-weight: 700; white-space: nowrap; }
+        .paga.sem { margin: 0 0 6px; padding: 10px 12px; border: 1px solid var(--borde); border-radius: 10px;
+                    background: var(--sup); }
+        .paga.sem small { display: block; margin-top: 4px; font-size: .78rem; color: var(--gris); }
+        .pie-t .paga { margin: 0; }
+        .historial .paga, .lista-z .paga { display: block; margin: 2px 0 0; font-size: .8rem; }
         .dia { display: flex; justify-content: space-between; gap: 10px; margin: 16px 0 6px; font-size: .8rem;
                font-weight: 700; color: var(--gris); text-transform: uppercase; letter-spacing: .05em; }
         .nada { padding: 32px 4px 12px; text-align: center; }
@@ -472,6 +479,16 @@
 
     <!-- La casilla para marcar un pedido y llevarlo en el mismo viaje. Junto a ella va el número que el chofer ve
          (numero_<código>): si al tomarlos alguno ya no está, se le dice cuál sin buscar en la base un pedido ajeno. -->
+    <!-- Lo que se le paga al chofer por un viaje (decisión del dueño, 23 dic 2026). Es la única cifra de dinero de toda
+         la aplicación: el envío de ESE viaje. Solo sale si ``dcasa_choferes_cuentas`` la trae (con su interruptor). -->
+    <template id="chofer_pago" name="Mis entregas: lo que le pagan por un viaje">
+        <t t-set="pg" t-value="p.get('pago')"/>
+        <t t-if="pg">
+            <t t-if="pg['estado'] == 'te_pagan'">Te pagan <b><t t-out="pg['monto']"/></b></t>
+            <t t-else=""><t t-if="pg['monto']"><b><t t-out="pg['monto']"/></b> · </t><t t-out="pg['frase']"/></t>
+        </t>
+    </template>
+
     <template id="chofer_casilla" name="Mis entregas: la casilla de un pedido">
         <label class="marca-c"><input type="checkbox" name="codigo" t-att-value="p['codigo']"
                t-att-checked="'checked' if p['codigo'] in marcados else None"/><span class="sr">Marcar para tomarlo en el mismo viaje: <t t-out="p['numero']"/></span></label>
@@ -479,8 +496,8 @@
     </template>
 
     <!-- Los disponibles, en tarjetas cortas (lista) o en filas agrupadas por zona. Antes de tomar: zona, km, qué lleva,
-         piezas, hace cuánto llegó y si pasa por peaje. Sin nombre, dirección, teléfono ni dinero.
-         (El pago al chofer va en otra tanda: su lugar es el pie de la tarjeta, a la izquierda de «Ver detalle».) -->
+         piezas, hace cuánto llegó, si pasa por peaje y lo que le pagan por el viaje (si Gerencia lo encendió). Sin
+         nombre, dirección ni teléfono; ningún otro dinero. -->
     <template id="chofer_disponibles_cuerpo" name="Mis entregas: los disponibles">
         <t t-if="vista == 'zona'">
             <t t-foreach="grupos" t-as="g">
@@ -496,7 +513,8 @@
                         <t t-if="elegir" t-call="dcasa_choferes.chofer_casilla"/>
                         <a t-att-href="'/choferes/entrega/' + p['codigo']">
                             <span class="txt"><span class="t"><t t-out="resumen(p['productos'])"/></span>
-                                <span class="s"><t t-if="p.get('piezas')"><t t-out="p['piezas']"/> · </t><t t-if="p.get('llego')"><t t-out="p['llego']"/> · </t><span class="num"><t t-out="p['numero']"/></span><t t-if="p.get('fecha')"> · para el <t t-out="p['fecha']"/></t></span></span>
+                                <span class="s"><t t-if="p.get('piezas')"><t t-out="p['piezas']"/> · </t><t t-if="p.get('llego')"><t t-out="p['llego']"/> · </t><span class="num"><t t-out="p['numero']"/></span><t t-if="p.get('fecha')"> · para el <t t-out="p['fecha']"/></t></span>
+                                <span t-if="p.get('pago')" class="s paga"><t t-call="dcasa_choferes.chofer_pago"/></span></span>
                             <svg class="ico chico" aria-hidden="true"><use href="#i-flecha"/></svg><span class="sr">Ver detalle</span>
                         </a>
                     </li>
@@ -514,7 +532,7 @@
                     </div>
                     <p class="km" t-if="p.get('km')"><t t-out="p['km']"/><small>desde la tienda</small></p>
                 </div>
-                <div class="pie-t"><a class="ver" t-att-href="'/choferes/entrega/' + p['codigo']">Ver detalle <svg class="ico chico" aria-hidden="true"><use href="#i-flecha"/></svg></a></div>
+                <div class="pie-t"><span class="paga"><t t-call="dcasa_choferes.chofer_pago"/></span><a class="ver" t-att-href="'/choferes/entrega/' + p['codigo']">Ver detalle <svg class="ico chico" aria-hidden="true"><use href="#i-flecha"/></svg></a></div>
             </article>
         </t>
     </template>
@@ -559,7 +577,7 @@
     </template>
 
     <!-- Un pedido disponible, antes de tomarlo: lo que ayuda a decidir sin nada del cliente. La ruta va de la tienda al
-         CENTRO de la zona (nunca a la casa). (El pago por el viaje va en otra tanda: su lugar es después de «Qué lleva».) -->
+         CENTRO de la zona (nunca a la casa). Lo que le pagan por el viaje va en la primera tarjeta. -->
     <template id="chofer_previa" name="Mis entregas: un pedido disponible">
         <t t-call="dcasa_choferes.chofer_base">
             <t t-set="titulo">Pedido <t t-out="pedido['numero']"/></t>
@@ -575,6 +593,8 @@
                     </div>
                     <p class="km" t-if="pedido.get('km')"><t t-out="pedido['km']"/><small>desde la tienda</small></p>
                 </div>
+                <t t-set="p" t-value="pedido"/>
+                <p class="paga" t-if="pedido.get('pago')"><t t-call="dcasa_choferes.chofer_pago"/></p>
             </article>
 
             <h2>Ruta hasta la zona</h2>
@@ -634,8 +654,8 @@
     </template>
 
     <!-- Un pedido que llevo: en qué paso va, adónde ir (con los botones arriba), qué lleva y cómo salió. El botón
-         principal («Ya voy en camino» y después «Cerrar la entrega») va en la franja azul. (El pago por el viaje va en
-         otra tanda: su lugar es después de «Qué lleva».) -->
+         principal («Ya voy en camino» y después «Cerrar la entrega») va en la franja azul. Lo que le pagan por el viaje
+         va en la ficha «Adónde», arriba. -->
     <template id="chofer_pedido" name="Mis entregas: un pedido que llevo">
         <t t-call="dcasa_choferes.chofer_base">
             <t t-set="titulo">Pedido <t t-out="pedido['numero']"/></t>
@@ -656,6 +676,7 @@
             <p class="ojo" t-elif="not pedido.get('confiable')">⚠ Punto aproximado<t t-if="pedido.get('origen_punto')"> (<t t-out="pedido['origen_punto']"/>)</t>: llama para confirmarlo.</p>
             <article class="tarjeta mia">
                 <p class="meta arriba"><span class="num"><t t-out="pedido['numero']"/></span><span><t t-out="pedido['zona'] or 'Zona por confirmar'"/></span><span t-if="pedido.get('km')"><t t-out="pedido['km']"/> desde la tienda</span><span t-if="pedido.get('fecha')" class="pill azul">Prometido para el <t t-out="pedido['fecha']"/></span></p>
+                <p class="paga" t-if="pedido.get('pago')"><t t-call="dcasa_choferes.chofer_pago"/></p>
                 <dl class="fila-datos">
                     <dt t-if="pedido.get('cliente')">Cliente</dt>
                     <dd t-if="pedido.get('cliente')"><t t-out="pedido['cliente']"/></dd>
@@ -763,6 +784,7 @@
             <p class="zona"><t t-out="p['zona'] or 'Zona por confirmar'"/></p>
             <p class="lleva" t-if="p.get('cliente') or p.get('direccion')"><b t-if="p.get('cliente')"><t t-out="p['cliente']"/></b><t t-if="p.get('cliente') and p.get('direccion')"> · </t><t t-out="p.get('direccion')"/></p>
             <p class="lleva"><t t-out="resumen(p['productos'])"/></p>
+            <p class="paga" t-if="p.get('pago')"><t t-call="dcasa_choferes.chofer_pago"/></p>
             <p class="nota" t-if="not p.get('tiene_punto')">⚠ Sin punto en el mapa: llama antes de salir.</p>
             <div class="rej c3">
                 <a t-if="p.get('waze')" class="boton chico contorno" t-att-href="p['waze']" rel="noopener noreferrer"><svg class="ico chico" aria-hidden="true"><use href="#i-nav"/></svg>Waze</a>
@@ -841,8 +863,8 @@
         </t>
     </template>
 
-    <!-- Pestaña «Historial»: lo que cerré, por día y con su hora. Sin dirección ni teléfono.
-         (El pago de la semana va en otra tanda: su lugar es una tercera cifra arriba.) -->
+    <!-- Pestaña «Historial»: lo que cerré, por día y con su hora. Sin dirección ni teléfono. Arriba, lo que tiene por
+         cobrar y lo ya pagado de la semana; en cada viaje, su monto y cómo va (si Gerencia lo encendió). -->
     <template id="chofer_historial" name="Mis entregas: historial">
         <t t-call="dcasa_choferes.chofer_base">
             <t t-set="titulo">Historial</t>
@@ -851,6 +873,7 @@
                 <p class="cifra"><b><t t-out="hoy"/></b><span>Entregados hoy</span></p>
                 <p class="cifra"><b><t t-out="semana"/></b><span>Entregados esta semana</span></p>
             </div>
+            <p class="paga sem" t-if="pago_semana">Esta semana: <b><t t-out="pago_semana['por_cobrar']"/></b> por cobrar · <b><t t-out="pago_semana['pagado']"/></b> ya pagado<small t-if="pago_semana.get('antes') or pago_semana.get('dia_pago')"><t t-if="pago_semana.get('antes')">De semanas anteriores: <t t-out="pago_semana['antes']"/> por cobrar. </t><t t-if="pago_semana.get('dia_pago')">Se paga los <t t-out="pago_semana['dia_pago']"/>.</t></small></p>
             <div class="nada" t-if="not dias">
                 <div class="circ"><svg class="ico grande" aria-hidden="true"><use href="#i-reloj"/></svg></div>
                 <h2>Nada por aquí todavía</h2>
@@ -862,7 +885,8 @@
                 <ul class="historial">
                     <li t-foreach="d['filas']" t-as="f">
                         <span class="txt"><span class="t"><t t-out="f['p']['zona'] or 'Zona por confirmar'"/></span>
-                            <span class="s"><t t-if="f['hora']"><t t-out="f['hora']"/> · </t><span class="num"><t t-out="f['p']['numero']"/></span></span></span>
+                            <span class="s"><t t-if="f['hora']"><t t-out="f['hora']"/> · </t><span class="num"><t t-out="f['p']['numero']"/></span></span>
+                            <t t-set="p" t-value="f['p']"/><span t-if="p.get('pago')" class="s paga"><t t-call="dcasa_choferes.chofer_pago"/></span></span>
                         <span t-att-class="'pill ' + {'entregada': 'verde', 'no_estuvo': 'rojo', 'devuelta': 'ambar'}.get(f['p']['estado'], 'gris')"><t t-out="f['p']['estado_texto']"/></span>
                     </li>
                 </ul>
@@ -902,6 +926,8 @@
             <article class="tarjeta">
                 <p class="meta arriba"><span class="num"><t t-out="pedido['numero']"/></span><span class="pill gris"><t t-out="pedido['estado_texto']"/></span></p>
                 <p class="zona"><t t-out="pedido['zona'] or 'Zona por confirmar'"/></p>
+                <t t-set="p" t-value="pedido"/>
+                <p class="paga" t-if="pedido.get('pago')"><t t-call="dcasa_choferes.chofer_pago"/></p>
                 <p class="nota">Por tu seguridad y la del cliente, la dirección y el teléfono ya no se ven.</p>
             </article>
             <a class="boton contorno" href="/choferes/historial">Ver mi historial</a>

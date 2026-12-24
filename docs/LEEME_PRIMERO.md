@@ -126,6 +126,30 @@ La receta completa, la que se usó en los despliegues 31 a 47, está en un solo 
 
 ## Bitácora de sesiones
 
+### 2026-12-23: pago semanal a los choferes (rama local `claude/choferes-pago-semanal`; NO desplegado, sin push ni PR)
+
+- **Decisión del dueño:** todo el envío que paga el cliente es del chofer; se paga por semana; el chofer puede ver su pago en
+  `/choferes` (cambia el «sin dinero» del 10 dic). En producción ya está encendido `dcasa_envios` (cuenta 2550000, diario ACH,
+  «chofer de siempre» vacío a propósito).
+- **Qué entró** (`dcasa_choferes_cuentas` 19.0.1.1.0 y ganchos en `dcasa_choferes`): la clave `pago` en la lista blanca del chofer
+  («Te pagan B/. X», «Por pagarte», «Pagado el dd/mm», «Sin envío cobrado») y «Esta semana: B/. X por cobrar · B/. Y ya pagado»
+  en el Historial; **Envíos › Cierre semanal de choferes** (por chofer y semana, filtros, pivote, gráfica, exportable por
+  Gerencia) con **«Marcar pagada la semana»** (el flujo de «Pagar al chofer», envío por envío); el aviso «Esto le quita el viaje
+  (y el pago) a …» al deshacer un «Entregado»; dos fichas de la Guía. Detalle en `docs/CHOFERES.md` › «Pago semanal a los
+  choferes».
+- **Apagado de fábrica:** «El chofer ve lo que se le paga» (Envíos › Ajustes de los choferes). **Hay que encenderlo a mano**
+  después de desplegar, con el sí del dueño (ya lo dio de palabra). Los otros ajustes quedan con el valor de hoy: semana de
+  lunes a domingo, sin día fijo de pago, viaje fallido «lo decide Gerencia».
+- **Lo que el dueño NO quiso:** una pantalla para cargar los envíos de antes de encender la cuenta. Esos pocos se anotan a mano
+  en contabilidad. Un envío por pagar no se puede crear a mano en el sistema (lista sin «Nuevo», permiso de solo lectura).
+- **Trampas:** `export_data` de una lista que no está en `dcasa_base/models/exportar.py` da «solo administradores» aunque
+  Gerencia tenga el permiso de exportar: las dos vistas nuevas se abren con `_dcasa_exigir_que_se_puede_exportar` en su propio
+  modelo (contabilidad sin Gerencia sigue sin exportar). `button_validate` en un `odoo shell` como superusuario abre el
+  asistente de SMS: para datos de captura va con `skip_sms=True`. El panel escribe «$» y la aplicación del chofer «B/.» (así lo
+  pidió el dueño para el chofer); es la misma cifra.
+- **Pendiente:** capturas al dueño; decidir fallido/devuelto, envío gratis y día de pago; revisión adversarial antes de
+  producción (toca dinero); la cabecera de «Disponibles» se sale 4 px a 360 px de ancho (ya venía así, no es de esta rama).
+
 ### 2026-12-23: la aplicación de los choferes por pestañas y la disponibilidad mínima (rama local `choferes-rediseno-tanda-1`; NO desplegado, sin push ni PR)
 
 - **Qué entró** (aprobado por el dueño con maquetas): `/choferes` pasó de una página larga a **cinco pestañas con barra fija**
@@ -158,6 +182,17 @@ La receta completa, la que se usó en los despliegues 31 a 47, está en un solo 
   (ninguno nuevo que escriba). `_para_inicio` trae además lo resuelto de hoy, sin fotos. Lo resuelto no se arrastra.
   Detalle en [WHATSAPP_INTERNO.md](WHATSAPP_INTERNO.md).
 - **Qué sigue:** capturas al dueño; preguntar a él y a la contadora si quieren poder devolver un validado y cómo.
+
+### 2026-12-23 (12:01 UTC, 7:01 a. m. Panamá): CHOFERES POR PESTAÑAS + DISPONIBILIDAD + MIS PEDIDOS + PAGOS EN COLUMNAS EN PRODUCCIÓN `caf9940a924b` (PR #185, squash `0ee4eb0a`, Desplegar 51324356688)
+
+- Qué subió: el botón «Ya voy en camino» que no se veía (blanco sobre blanco), la aplicación de choferes por pestañas con
+  modo oscuro, la disponibilidad mínima («Disponible / No estoy», «Choferes hoy», dejar el pedido con motivos, avisos a
+  Gerencia a las 5/2/4 horas), «Mis pedidos» con filtros y «Pagos por validar» en columnas con arrastrar.
+- Pruebas: CI 51300177193 sobre `caf9940a`: 12,851 pruebas, 0 fallas, 0 líneas ERROR. Staging sano antes de subir. Solo
+  cambió Odoo; Juan no se desplegó. Con el sí del dueño («súbelo lo antes posible», aunque cayera de mañana).
+- Sin comprobar: la aplicación en un teléfono real y el envío real por Telegram (en las pruebas va simulado).
+- Sigue pendiente (sin construir): que el chofer vea su pago, el cierre semanal por chofer, el estado de pago del envío
+  por pedido (caso Yappy) y el aviso al mover una entrega ya entregada en el Tablero.
 
 ### 2026-12-22 (noche, 23:41 UTC): PAQUETE DE AVALON + ENLACE HÍBRIDO + WHATSAPP INTERNO EN PRODUCCIÓN `ec1c970d0d4d` (PR #184, squash `03b3f324`, Desplegar 51197347788, Juan 51200316707)
 
