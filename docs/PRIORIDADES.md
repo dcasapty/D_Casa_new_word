@@ -11,6 +11,17 @@ la producción. Apruébalo y punto.»); la revisión adversarial no se salta (re
 **Excepción desde el 2026-11-20: todo cambio de diseño se le muestra en capturas antes/después y espera su «sí»** («antes de cualquier cosa o
 cambio en el diseño me gustaría verlo antes»; ver LEEME_PRIMERO §2).
 
+## Por analizar desde el 2026-12-24: corregir una cotización y tener varias abiertas en el chat (sin programar)
+
+Lo pidió el dueño: analizarlo y **debatirlo antes de construir**. A Baby Caleb le sirvió corregir la misma cotización en el chat; en una mueblería
+puede que el cliente quiera varias a la vez, así que no se copia sin más.
+
+1. **Cómo está hoy (leído en el código):** la ficha del cliente lista hasta cinco abiertas y tiene «Crear otra»; para corregir una hay que «Abrir en
+   Odoo». El asistente arma otra cotización si algo cambia, y solo reutiliza una idéntica de hace menos de dos horas.
+2. **Falta para decidir:** contar cuántos clientes «cambiaron la misma», cuántos «querían otra aparte», cuántas son repetidas y cuántas no se sabe
+   (solo totales). Los agentes de los tres negocios opinan en Chatman, tema 30.
+3. **Después:** una sola propuesta para el dueño, por negocio. Nada se programa sin su «sí».
+
 ## Estado al 2026-12-23: pago semanal a los choferes (en producción desde el 23 dic por la noche, `d915c4d59d60`, apagado)
 
 1. Encender «El chofer ve lo que se le paga» en Envíos › Ajustes de los choferes: lo hace una persona. Capturas en
