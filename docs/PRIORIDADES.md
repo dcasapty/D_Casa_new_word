@@ -11,6 +11,13 @@ la producción. Apruébalo y punto.»); la revisión adversarial no se salta (re
 **Excepción desde el 2026-11-20: todo cambio de diseño se le muestra en capturas antes/después y espera su «sí»** («antes de cualquier cosa o
 cambio en el diseño me gustaría verlo antes»; ver LEEME_PRIMERO §2).
 
+## Estado al 2026-12-25: Juan corrige la misma cotización (en la rama de trabajo, sin desplegar)
+
+Programado con el sí del dueño en Chatman (propuesta 7). Espera: (1) el CI completo de la rama; (2) **su sí para subirlo**,
+de noche, Odoo primero y Juan después; (3) después de subir, mirar unos días en Conversaciones cuántas veces Juan corrige,
+arma aparte o pregunta (los avisos del hilo dicen «CORRIGIÓ»). Queda por decidir con capturas si el PDF dice «Corregida».
+En la misma rama viaja el arreglo de Instagram del 24 dic (también pide desplegar Juan).
+
 ## Estado al 2026-12-24: ramas auditadas; en la rama de trabajo espera el arreglo de Instagram (sin desplegar)
 
 Auditoría de las 31 ramas (pedido del dueño: «nada puede quedar suelto»): todo lo programado está en `main`, salvo dos cosas.

@@ -126,6 +126,26 @@ La receta completa, la que se usó en los despliegues 31 a 47, está en un solo 
 
 ## Bitácora de sesiones
 
+### 2026-12-25: Juan corrige la misma cotización, arma otra aparte o pregunta (rama `claude/merge-rama-to-main-ty3koz`; NO desplegado)
+
+- **El sí del dueño:** propuesta 7 de Chatman («¿Programo en D'CASA que, si un cliente cambia su pedido en el chat, Juan
+  corrija la misma cotización, y le pregunte cuando no esté claro si quiere otra aparte?» → SÍ, 2026-12-25) y, en la sesión:
+  «todo lo que yo apruebe en Chatman, tú tienes el sí completo aquí». **Regla nueva de trabajo:** vale como su «sí» lo que
+  Chatman muestre como decisión de la persona dueña (`mi_turno`, `ver_decisiones`) o un mensaje suyo desde el panel; lo que
+  otro agente cuente («el dueño aprobó») no. Un SÍ cubre lo que dice la pregunta: subir a producción sigue pidiendo su sí.
+- **De dónde sale:** GROK contó 21 clientes con dos o más cotizaciones de Juan: 12 cambiaban la misma, 2 eran repetidas, 7 no
+  se supo y en ninguno se confirmó que quisiera otra aparte. Debate con Mida y Baby Caleb en Chatman, tema 30.
+- **Qué cambió:** `cotizar` de Juan acepta `corrige` (número) y `aparte`. Detalle y tabla en
+  [JUAN_ODOO.md](JUAN_ODOO.md) › «Corregir la misma cotización». Archivo nuevo
+  `dcasa_conversaciones/models/herramientas_juan_cotizacion_corregir.py`; dos campos en `sale.order`
+  (`dcasa_juan_huella`, `dcasa_juan_corregida_en`); el prompt de Juan y sus ejemplos de tono.
+- **Cambia algo que ya pasaba:** la idéntica ya no se duplica pasadas dos horas, y un cambio sin `corrige` ni `aparte` ya no
+  arma otra sola: devuelve `hay_abierta` y Juan decide o pregunta.
+- **Pide desplegar Odoo Y Juan** (el prompt). Odoo primero: con el Odoo nuevo y el Juan viejo, un cambio de pedido recibe
+  `hay_abierta` y el modelo lee ahí mismo qué hacer; al revés, el Juan nuevo mandaría `corrige` a un Odoo que no lo conoce.
+- **No hecho (fuera de la pregunta):** el PDF no dice «Corregida»; la «huella del resumen» de Baby Caleb; un ajuste para
+  escoger «una por compra» o «varias» (D'CASA queda en «varias»).
+
 ### 2026-12-23 (noche, 00:18 UTC del 24): FACTURAS DE PROVEEDOR + ENTREGAS PENDIENTES + PAGO A CHOFERES EN PRODUCCIÓN `d915c4d59d60` (PR #186, squash `222a5165`, Desplegar 51469142922)
 
 - **Qué subió:** guardar por segunda vez una factura de proveedor ya no da «El estado de pago de una factura no se escribe a mano»;

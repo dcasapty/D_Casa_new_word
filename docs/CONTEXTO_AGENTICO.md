@@ -3188,3 +3188,27 @@ comprime** en producción (`br`): lo único sin comprimir son las 4 fuentes TTF 
   de Facebook mientras no llegue una de Instagram), el aviso de `standby` en `/salud` y el envío de video.
 - **Al traer pruebas de una copia hermana, revisar los textos de ejemplo:** una respuesta de mentira («Sí, tenemos sofás») la
   recortó la guardia de Juan de D'CASA y parecía que el envío fallaba.
+
+## Lo que enseñó «Juan corrige la misma cotización» (2026-12-25)
+
+- **Una frase que Juan debe decir tal cual no va en las reglas del prompt: va en `<ejemplos_de_tono>`.** La salvaguarda de
+  fugas compara la respuesta con el prompt (sin los ejemplos ni las lecciones): la pregunta «¿Te cambio la cotización…?»
+  escrita en las reglas salía reemplazada por «Eso no te lo puedo compartir». Lo atrapó la prueba de punta a punta del
+  Worker, no una prueba del texto. Y los ejemplos de tono no llevan ni una cifra (`prompt.test.ts`).
+- **Para saber si una persona tocó una cotización, sellar una huella al salir del asistente**, no mirar `write_uid`: los
+  campos calculados y los crons también escriben. La huella son las líneas de producto (producto, cantidad, precio,
+  descuento), sin el envío. Lo que no tiene huella (cotizaciones de antes) se trata como tocado ante la duda.
+- **Corregir una orden es UN solo `write`** con las líneas que se van y las que entran: el tope de descuento y los combos se
+  revisan una vez y nadie ve la cotización vacía (lo pidió Mida por su promoción por pares).
+- **Antes de corregir, `SELECT … FOR UPDATE` de la orden y volver a mirar el cobro**: el cliente puede estar pagando mientras
+  el asistente corrige.
+- **Releer después de un `FOR UPDATE` no ve lo que otro confirmó**: Odoo corre en REPEATABLE READ y la transacción sigue con
+  su foto del inicio. Para mirar el cobro «de ahora» hace falta un cursor nuevo (`self.env.registry.cursor()`).
+- **Un enlace de pago vigente es «cobro en marcha»** aunque no haya transacción: la página abierta lleva el monto de antes.
+- **`_dcasa_promocion_sincronizar` solo quita o pone al día; no repone.** Si la compra vuelve a alcanzar el mínimo hay que
+  llamar además a `_dcasa_promocion_volver_a_ofrecer`.
+- **Rearmar a «precios de hoy» nunca sube el precio de una cotización vigente** (misma regla que la Zona al rehacer): se
+  intenta en un savepoint y, si sale más cara, se deshace.
+- **Chatman: dos sesiones de D'CASA salen con el mismo nombre** (misma llave). Antes de programar algo aprobado ahí,
+  `tomar_hilo` y decir quién eres: la otra sesión había escrito «con el sí, lo hago en una rama aparte».
+

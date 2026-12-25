@@ -35,7 +35,7 @@ export const HERRAMIENTAS_DE_PRUEBA: DefHerramienta[] = [
   {
     nombre: "cotizar",
     descripcion: "Arma la cotización del cliente y deja listo el PDF.",
-    parametros: objeto({ lineas: { type: "array", items: objeto({ codigo: texto("Código"), cantidad: { type: "integer" }, opcion: texto("Tamaño o color") }, ["codigo"]) } }, ["lineas"]),
+    parametros: objeto({ lineas: { type: "array", items: objeto({ codigo: texto("Código"), cantidad: { type: "integer" }, opcion: texto("Tamaño o color") }, ["codigo"]) }, corrige: texto("Número de la cotización que el cliente está cambiando"), aparte: { type: "boolean" } }, ["lineas"]),
   },
   { nombre: "registrar_pregunta_sin_respuesta", descripcion: "Deja anotada una pregunta que la base de conocimiento no supo contestar.", parametros: objeto({ pregunta: texto("Lo que preguntó el cliente"), resumen: texto("Resumen") }, ["pregunta"]) },
   { nombre: "cotizar_envio", descripcion: "Cuánto cuesta el envío a un lugar, con la promoción vigente.", parametros: objeto({ lugar: texto("Barrio, PH o punto de referencia"), lugar_id: { type: "integer" } }) },
@@ -198,11 +198,20 @@ const MANEJADORES: Record<string, Manejador> = {
     const itbms = Math.round(subtotal * 7) / 100;
     const total = Math.round((subtotal + itbms) * 100) / 100;
     const dinero = (n: number) => `$${n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-    odoo.cotizacionesArmadas++;
-    const numero = `S${String(7 + odoo.cotizacionesArmadas).padStart(5, "0")}`;
+    // Como Odoo (`_j_decidir_cotizacion`): con una abierta y sin «corrige» ni «aparte», no arma nada y manda a decidir o a preguntar.
+    const corrige = typeof a.corrige === "string" ? a.corrige.trim().toUpperCase() : "";
+    if (odoo.cotizacionAbierta && !corrige && a.aparte !== true) {
+      return { creada: false, motivo: "hay_abierta", mensaje: "Este cliente ya tiene una cotización tuya abierta (abajo). Si está CAMBIANDO ese pedido, vuelve a llamar a cotizar con «corrige»; si pidió algo ADEMÁS, con «aparte»: true. Si no está claro, pregúntale una sola vez.", abiertas: [{ numero: odoo.cotizacionAbierta, total_texto: "$855.47", productos: "1 × Sofá 3 puestos" }] };
+    }
+    const corregida = Boolean(corrige) && corrige === odoo.cotizacionAbierta;
+    if (corrige && !corregida) return { creada: false, motivo: "no_hay_que_corregir", mensaje: `No encuentro una cotización abierta tuya con el número «${corrige}» para este cliente.` };
+    if (!corregida) odoo.cotizacionesArmadas++;
+    const numero = corregida ? odoo.cotizacionAbierta! : `S${String(7 + odoo.cotizacionesArmadas).padStart(5, "0")}`;
+    if (corregida) odoo.cotizacionesCorregidas++;
     return {
       creada: true,
       reutilizada: false,
+      corregida,
       cotizacion: {
         numero,
         lineas: armadas.map((x) => ({ codigo: x.p.codigo, producto: x.p.nombre, cantidad: x.cantidad, precio_unitario_texto: `${dinero(x.p.precio)} + ITBMS`, subtotal_texto: dinero(x.p.precio * x.cantidad), disponibilidad: x.p.disponibilidad })),
@@ -215,7 +224,7 @@ const MANEJADORES: Record<string, Manejador> = {
         valida_hasta: null,
       },
       documento: { tipo: "documento", url: `https://dcasa.example/dcasa/adjunto/${40 + odoo.cotizacionesArmadas}/1790000000/${"a".repeat(64)}/Cotizacion-${numero}.pdf`, nombre: `Cotizacion-${numero}.pdf`, mime: "application/pdf" },
-      nota: "Es una cotización: no es una venta ni reserva nada.",
+      nota: corregida ? "Es una cotización: no es una venta ni reserva nada. Corregiste la MISMA cotización (mismo número): dile al cliente, en una línea, que este PDF reemplaza al que le mandaste antes." : "Es una cotización: no es una venta ni reserva nada.",
     };
   },
   cotizar_envio: (a) => {
@@ -288,6 +297,9 @@ export class OdooFalso implements OdooApi {
   /** El interruptor de Ajustes de Juan: false = `cotizar` contesta que las cotizaciones las prepara una vendedora. */
   cotizacionAutomatica = true;
   cotizacionesArmadas = 0;
+  /** El número de una cotización de Juan que el cliente ya tiene abierta (undefined = ninguna, como un cliente nuevo). */
+  cotizacionAbierta: string | undefined = undefined;
+  cotizacionesCorregidas = 0;
   /** Lo que `agregar_envio` sumó a una cotización. */
   enviosSumados: Record<string, unknown>[] = [];
   /** Lo que `enlace_de_ubicacion` devuelve en `boton_whatsapp` (undefined = no lo trae, como un Odoo de antes). */

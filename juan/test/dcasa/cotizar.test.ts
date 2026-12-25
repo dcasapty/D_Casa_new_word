@@ -90,6 +90,50 @@ describe("cotizar: el PDF sale como documento junto con la respuesta", () => {
   });
 });
 
+describe("cotizar: corregir la misma, armar otra aparte o preguntar (decisión del dueño, 2026-12-25)", () => {
+  const CAMBIA = "mejor que sea la cama, no el sofá";
+  const cama = { codigo: "CAMA-Q-001" };
+
+  it("con una abierta y sin decir si cambia o es aparte, Odoo no arma nada y el modelo recibe la regla", async () => {
+    const m = crearMundo();
+    m.odoo.cotizacionAbierta = "S00007";
+    const g = m.guion([{ llamadas: [cotizar(cama)] }, { texto: "¿Te cambio la cotización que te mandé o te hago otra aparte?" }]);
+    await m.conversar("y la cama cuánto sale en cotización");
+    expect(m.canal.medios).toEqual([]);
+    expect(m.odoo.cotizacionesArmadas).toBe(0);
+    expect(g.prompts()[1]).toContain("hay_abierta");
+    expect(g.prompts()[1]).toContain("S00007");
+    expect(m.canal.textos.join("\n")).toContain("¿Te cambio la cotización que te mandé o te hago otra aparte?");
+  });
+
+  it("después de ese «no», el modelo puede corregir en la MISMA respuesta: el tope de una por respuesta no lo frena", async () => {
+    const m = crearMundo();
+    m.odoo.cotizacionAbierta = "S00007";
+    const g = m.guion([
+      { llamadas: [cotizar(cama)] },
+      { llamadas: [{ nombre: "cotizar", args: { lineas: [cama], corrige: "S00007" } }] },
+      { texto: "Listo, te cambié la cotización: ahora lleva la cama. Este PDF reemplaza al anterior." },
+    ]);
+    await m.conversar(CAMBIA);
+    expect(m.odoo.llamadas.filter((l) => l.nombre === "cotizar")).toHaveLength(2);
+    expect(m.odoo.cotizacionesCorregidas).toBe(1);
+    expect(m.odoo.cotizacionesArmadas).toBe(0);
+    expect(m.canal.medios).toHaveLength(1);
+    expect(m.canal.medios[0]).toMatchObject({ tipo: "documento", nombre: "Cotizacion-S00007.pdf" });
+    expect(g.prompts()[2]).toContain("reemplaza");
+  });
+
+  it("«aparte» arma otra y lleva el argumento tal cual a Odoo", async () => {
+    const m = crearMundo();
+    m.odoo.cotizacionAbierta = "S00007";
+    m.guion([{ llamadas: [{ nombre: "cotizar", args: { lineas: [cama], aparte: true } }] }, { texto: "Listo, te armé otra cotización con la cama. El PDF va adjunto." }]);
+    await m.conversar("cotízame también la cama, aparte");
+    expect(m.odoo.cotizacionesArmadas).toBe(1);
+    expect(m.odoo.llamadas.find((l) => l.nombre === "cotizar")!.args).toEqual({ lineas: [cama], aparte: true });
+    expect(m.canal.medios).toHaveLength(1);
+  });
+});
+
 describe("cotizar: el interruptor de Ajustes y los «no» de Odoo", () => {
   it("apagada: no sale ningún PDF y el modelo recibe la orden de pasar a una vendedora", async () => {
     const m = crearMundo();
