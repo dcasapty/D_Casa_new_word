@@ -372,7 +372,7 @@ class DcasaPermisoVenta(models.Model):
         """¿Gerencia permitió vender ``faltan`` en ``objetivo``? Un permiso de ESTE pedido recién dado (se da y se
         confirma en el mismo paso) o, para una persona del equipo, el permiso del día de cada producto."""
         campo = self._campo_de(objetivo)
-        pedidas = {variante.id: cantidad for variante, cantidad, _libres, _apartadas in faltan}
+        pedidas = {falta[0].id: falta[1] for falta in faltan}
         dado = self.sudo().search([(campo, '=', objetivo.id), ('estado', '=', 'permitido'),
                                    ('vendida_en', '=', False)], limit=1)
         if dado and dado.huella == self._huella_de(objetivo):
