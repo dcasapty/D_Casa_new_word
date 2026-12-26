@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="dcasa_interfaz.VentasPorPermitir">
+        <!-- Solo cuando hay algo esperando: sin nada, no ocupa lugar y «Pagos por validar» vuelve a todo el ancho. -->
+        <section t-if="state.datos.cantidad" class="o_dcasa_panel o_dcasa_lista o_dcasa_ventas_permitir"
+                 aria-label="Ventas por permitir">
+            <div class="o_dcasa_lista_cabeza">
+                <h2><i class="fa fa-hand-paper-o" aria-hidden="true"/>Ventas por permitir</h2>
+                <button type="button" class="o_dcasa_lista_cuenta" t-on-click="verTodas">
+                    <span class="o_dcasa_lista_numero" t-out="state.datos.cantidad"/>
+                    <span>ver todas</span>
+                </button>
+            </div>
+            <p class="o_dcasa_vxp_que">El sistema frenó estas ventas: el producto está apartado para otro pedido. Si la
+                mercancía sí está en bodega, puedes permitirla.</p>
+            <ul class="list-unstyled mb-0">
+                <li t-foreach="state.datos.filas" t-as="fila" t-key="fila.id" class="o_dcasa_vxp_ficha"
+                    t-att-data-id="fila.id">
+                    <div t-foreach="fila.lineas" t-as="linea" t-key="linea.id" class="o_dcasa_vxp_producto">
+                        <strong class="o_dcasa_vxp_nombre" t-out="linea.producto"/>
+                        <span class="o_dcasa_vxp_pide">Pide <b t-out="linea.pide"/></span>
+                        <span class="o_dcasa_vxp_sistema">El sistema dice: <t t-out="linea.existencias"/> en bodega,
+                            <t t-out="linea.libres"/> libres.</span>
+                        <div class="o_dcasa_vxp_apartado">
+                            <span class="o_dcasa_vxp_rotulo">Está apartado para</span>
+                            <ul class="list-unstyled mb-0">
+                                <li t-foreach="linea.apartado_para" t-as="otro" t-key="otro_index">
+                                    <strong t-out="otro.cliente or 'Sin cliente'"/>
+                                    <span>Pedido <t t-out="otro.orden"/> · <t t-out="otro.cantidad"/> · apartado
+                                        <t t-out="otro.hace"/></span>
+                                </li>
+                                <li t-if="!linea.apartado_para.length"><span>Ya no aparece apartado para otro
+                                    pedido.</span></li>
+                            </ul>
+                        </div>
+                        <label t-if="linea.cuenta" class="o_dcasa_vxp_contar">
+                            <span>¿Cuántas hay de verdad en bodega? <small>(opcional)</small></span>
+                            <input type="text" inputmode="decimal" class="form-control" maxlength="8"
+                                   placeholder="Vacío si no contaste" t-att-disabled="state.ocupado"
+                                   t-model="state.contados[linea.id]"
+                                   t-att-aria-label="'Cuántas hay de verdad en bodega de ' + linea.producto"/>
+                        </label>
+                    </div>
+                    <p class="o_dcasa_vxp_quien">Vende <strong t-out="fila.vende"/> ·
+                        <t t-out="fila.es_factura ? 'Factura' : 'Pedido'"/> <t t-out="fila.venta"/>
+                        <t t-if="!fila.es_factura and fila.cliente"> de <t t-out="fila.cliente"/></t> · lo pidió
+                        <t t-out="fila.espera"/></p>
+                    <div t-if="state.negando !== fila.id" class="o_dcasa_vxp_acciones">
+                        <button type="button" class="btn btn-outline-primary o_dcasa_vxp_no"
+                                t-att-disabled="state.ocupado" t-on-click="() => this.abrirNo(fila)">No</button>
+                        <button type="button" class="btn btn-primary o_dcasa_vxp_si" t-att-disabled="state.ocupado"
+                                t-on-click="() => this.si(fila)">Sí, véndela</button>
+                        <button type="button" class="btn btn-link o_dcasa_vxp_si_hoy" t-att-disabled="state.ocupado"
+                                t-on-click="() => this.si(fila, true)">Sí, y no me preguntes más por este producto
+                            hoy</button>
+                    </div>
+                    <form t-else="" class="o_dcasa_pago_respuesta" t-on-submit.prevent="() => this.no(fila)">
+                        <p>La venta se queda sin confirmar. Si quieres, dile por qué a <t t-out="fila.pidio"/>
+                            (opcional).</p>
+                        <div class="o_dcasa_pago_otro">
+                            <input type="text" class="form-control" maxlength="200" placeholder="Por qué no (opcional)"
+                                   aria-label="Por qué no (opcional)" t-model="state.nota"/>
+                            <button type="submit" class="btn btn-primary o_dcasa_vxp_no_seguro"
+                                    t-att-disabled="state.ocupado">No vender</button>
+                            <button type="button" class="btn btn-outline-primary" t-att-disabled="state.ocupado"
+                                    t-on-click="volver">Volver</button>
+                        </div>
+                    </form>
+                    <p t-if="state.error and state.errorEn === fila.id" class="o_dcasa_error" role="alert"
+                       t-out="state.error"/>
+                </li>
+            </ul>
+            <p t-if="state.datos.cantidad > state.datos.filas.length" class="o_dcasa_vxp_que">
+                Hay <t t-out="state.datos.cantidad - state.datos.filas.length"/> más en «ver todas».</p>
+        </section>
+    </t>
+</templates>

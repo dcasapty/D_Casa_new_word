@@ -102,6 +102,14 @@ CHOFERES_ASIGNA = ('Entrega del chofer: exige Gerencia, administrador o la perso
                    '(exigir_asignador) ANTES del sudo; el estado solo cambia por _transicion (un UPDATE que compara el '
                    'estado de antes, con su fila en el libro que nadie edita); nunca toca inventario ni dinero.')
 
+PERMISO_APARTADO_PEDIR = ('Botón «Pedir permiso a Gerencia»: exige una persona del equipo (ni agente de IA, ni Brian, '
+                          'ni el sistema; _es_persona) y permiso de escritura sobre el pedido o la factura ANTES del '
+                          'sudo que deja la venta esperando. No confirma nada ni toca existencias.')
+PERMISO_APARTADO_DECIDIR = ('«Sí, véndela» / «No» de una venta por permitir: exige una persona de Gerencia o '
+                            'administrador, nunca un agente de IA ni Brian (_exigir_gerencia), ANTES de todo; bloquea '
+                            'la fila, comprueba que siga esperando y que el pedido no cambió, valida cada argumento, y '
+                            'confirma la venta y ajusta existencias como ese usuario, sin sudo.')
+
 # (módulo, modelo, método): motivo por el que puede llamarse por RPC.
 LISTA_BLANCA = {
     # --- dcasa_base -------------------------------------------------------------------------
@@ -1755,6 +1763,50 @@ LISTA_BLANCA = {
         ASISTENTE + ' Exige el gerente de Inventario; solo devuelve el PDF del reclamo.',
     ('dcasa_existencias', 'dcasa.merma.reclamo', 'action_marcar_reclamadas'):
         ASISTENTE + ' Exige el gerente de Inventario en el servidor ANTES del sudo que marca las mermas.',
+    # --- dcasa_existencias: «Ventas por permitir» (permiso de Gerencia para vender lo apartado, 2026-12-26) -------
+    ('dcasa_existencias', 'sale.order', 'action_dcasa_permiso_apartado'):
+        PERMISO_APARTADO_PEDIR,
+    ('dcasa_existencias', 'account.move', 'action_dcasa_permiso_apartado'):
+        PERMISO_APARTADO_PEDIR,
+    ('dcasa_existencias', 'sale.order', 'unlink'):
+        OVERRIDE + ' Antes de borrar cierra el permiso que esperaba a Gerencia (solo cambia su estado).',
+    ('dcasa_existencias', 'account.move', 'unlink'):
+        OVERRIDE + ' Antes de borrar cierra el permiso que esperaba a Gerencia (solo cambia su estado).',
+    ('dcasa_existencias', 'account.move', 'button_cancel'):
+        OVERRIDE + ' Al anular cierra el permiso que esperaba a Gerencia (solo cambia su estado).',
+    ('dcasa_existencias', 'stock.picking', 'button_validate'):
+        OVERRIDE + ' Lo vendido con permiso de Gerencia sale con su cantidad pedida (sin pasar de lo permitido) y se '
+                   'anota cómo quedaron las existencias; la entrega se valida como el usuario, con sus permisos.',
+    ('dcasa_existencias', 'dcasa.permiso.venta', 'create'):
+        OVERRIDE + ' Lo NIEGA a quien no es el sistema: un permiso se pide desde el pedido o la factura.',
+    ('dcasa_existencias', 'dcasa.permiso.venta', 'write'):
+        OVERRIDE + ' Solo Gerencia (nunca un agente ni Brian), solo la nota y la casilla del día, y solo mientras '
+                   'espera; lo demás lo escribe el sistema.',
+    ('dcasa_existencias', 'dcasa.permiso.venta.linea', 'create'):
+        OVERRIDE + ' Lo NIEGA a quien no es el sistema.',
+    ('dcasa_existencias', 'dcasa.permiso.venta.linea', 'write'):
+        OVERRIDE + ' Solo Gerencia (nunca un agente ni Brian), solo «¿cuántas hay de verdad?» y solo mientras '
+                   'espera.',
+    ('dcasa_existencias', 'dcasa.permiso.venta.hoy', 'create'):
+        OVERRIDE + ' Lo NIEGA a quien no es el sistema: el permiso del día sale de «Sí, véndela».',
+    ('dcasa_existencias', 'dcasa.permiso.venta.hoy', 'write'):
+        OVERRIDE + ' Lo NIEGA siempre: el permiso del día no se edita.',
+    ('dcasa_existencias', 'dcasa.permiso.venta', 'inicio_ventas'):
+        'El panel «Ventas por permitir» del Inicio: devuelve None a quien no es una persona de Gerencia '
+        '(_puede_decidir) ANTES de leer con sudo.',
+    ('dcasa_existencias', 'dcasa.permiso.venta', 'inicio_permitir'):
+        PERMISO_APARTADO_DECIDIR,
+    ('dcasa_existencias', 'dcasa.permiso.venta', 'inicio_negar'):
+        PERMISO_APARTADO_DECIDIR,
+    ('dcasa_existencias', 'dcasa.permiso.venta', 'action_permitir'):
+        PERMISO_APARTADO_DECIDIR,
+    ('dcasa_existencias', 'dcasa.permiso.venta', 'action_negar'):
+        PERMISO_APARTADO_DECIDIR,
+    ('dcasa_existencias', 'dcasa.permiso.venta', 'action_ver_venta'):
+        ACCION_VENTANA + ' Abre el pedido o la factura como el usuario, con sus reglas.',
+    ('dcasa_existencias', 'dcasa.permiso.venta.linea', 'action_ya_se_conto'):
+        'Exige una persona de Gerencia (_exigir_gerencia) ANTES del sudo; solo quita el producto de «Productos por '
+        'contar» y deja quién y cuándo. No toca existencias.',
     # --- dcasa_choferes_cuentas (pago semanal a los choferes, 2026-12-23) -------------------------------------------
     ('dcasa_choferes_cuentas', 'dcasa.chofer.semana', 'action_pagar_semana'):
         'Exige contabilidad o Gerencia (puede_pagar) y que no sea un agente de IA ANTES de leer nada; compara lo que '

@@ -1,0 +1,163 @@
+// «Ventas por permitir» del Inicio (docs/VENTAS_POR_PERMITIR.md). Misma forma que «Pagos por validar»: la cabecera de
+// los paneles de siempre, plano y con las variables `--dc-*` (de noche ya son los grises de Odoo). La caja de respuesta
+// del «No» lleva las mismas clases y medidas que la de «Pagos por validar» (pagos_por_validar.scss).
+
+// La fila de «Pagos por validar». Solo, ocupa todo el ancho; cuando además hay una venta esperando permiso, los dos
+// paneles van uno al lado del otro en la computadora (y uno debajo del otro en el celular). «Ventas por permitir» solo
+// existe cuando hay algo esperando; si «Pagos por validar» está apagado, va suelto y ocupa su propio espacio.
+.o_dcasa_por_contestar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0 20px;
+    align-items: start;
+
+    @media (min-width: 1200px) {
+        &:has(> .o_dcasa_pagos):has(> .o_dcasa_ventas_permitir) {
+            grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+        }
+    }
+}
+
+.o_dcasa_ventas_permitir {
+    margin-bottom: 20px;
+
+    .o_dcasa_vxp_que {
+        margin: 0;
+        padding: 10px 20px 0;
+        color: var(--dc-tinta-2);
+        font-size: .9rem;
+    }
+
+    .o_dcasa_vxp_ficha {
+        display: grid;
+        gap: 12px;
+        padding: 16px 20px 18px;
+
+        & + .o_dcasa_vxp_ficha { border-top: 1px solid var(--dc-linea); }
+    }
+
+    .o_dcasa_vxp_producto {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        gap: 4px 12px;
+        align-items: baseline;
+
+        > * { grid-column: 1 / -1; }
+        > .o_dcasa_vxp_nombre { grid-column: 1; }
+        > .o_dcasa_vxp_pide { grid-column: 2; }
+    }
+    // Lo primero que se lee: qué producto y cuántas.
+    .o_dcasa_vxp_nombre { color: var(--dc-tinta); font-size: 1.25rem; line-height: 1.25; overflow-wrap: anywhere; }
+    .o_dcasa_vxp_pide {
+        color: var(--dc-azul-600);
+        font-size: 1.1rem;
+        white-space: nowrap;
+
+        b { font-size: 1.5rem; font-variant-numeric: tabular-nums; }
+    }
+    .o_dcasa_vxp_sistema { color: var(--dc-tinta-3); font-size: .9rem; }
+
+    // De quién es el apartado: lo que Gerencia mira antes de decir que sí.
+    .o_dcasa_vxp_apartado {
+        margin-top: 4px;
+        padding: 10px 12px;
+        border-left: 4px solid var(--dc-azul-600);
+        border-radius: var(--dc-r-sm);
+        background: var(--dc-niebla);
+
+        li { display: grid; gap: 1px; }
+        li + li { margin-top: 8px; }
+        strong { color: var(--dc-tinta); font-size: 1.05rem; overflow-wrap: anywhere; }
+        span { color: var(--dc-tinta-2); font-size: .9rem; }
+    }
+    .o_dcasa_vxp_rotulo {
+        display: block;
+        margin-bottom: 4px;
+        color: var(--dc-tinta-3);
+        font-size: .78rem;
+        font-weight: 700;
+        letter-spacing: .04em;
+        text-transform: uppercase;
+    }
+
+    .o_dcasa_vxp_contar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 6px 12px;
+        margin: 6px 0 0;
+        color: var(--dc-tinta-2);
+        font-size: .95rem;
+
+        small { color: var(--dc-tinta-3); }
+        .form-control { flex: 0 1 170px; width: auto; min-height: 44px; font-size: 1.05rem; }
+    }
+
+    .o_dcasa_vxp_quien { margin: 0; color: var(--dc-tinta-2); font-size: .95rem; strong { color: var(--dc-tinta); } }
+
+    // Dos botones grandes; el del día, debajo y más discreto.
+    .o_dcasa_vxp_acciones {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+        gap: 10px;
+
+        .btn { min-height: 56px; font-size: 1.15rem; font-weight: 700; }
+        .o_dcasa_vxp_si_hoy {
+            grid-column: 1 / -1;
+            min-height: 44px;
+            padding: 6px 4px;
+            color: var(--dc-azul-600);
+            font-size: .92rem;
+            font-weight: 600;
+            text-align: center;
+            white-space: normal;
+        }
+    }
+    // La respuesta del «No»: igual que la caja de «¿Por qué no entró?» de los pagos.
+    .o_dcasa_pago_respuesta {
+        padding: 12px;
+        border-radius: 10px;
+        background: var(--dc-azul-50);
+        color: var(--dc-tinta);
+
+        p { margin-bottom: 8px; }
+        .btn { min-height: 44px; }
+    }
+    .o_dcasa_pago_otro {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+
+        .form-control { flex: 1 1 180px; width: auto; }
+    }
+    .o_dcasa_error { margin: 0; }
+}
+
+// La misma ficha cuando es Gerencia quien confirma el pedido (una ventana sobre el pedido): letra grande y dos botones
+// grandes, igual que en el Inicio.
+.o_dcasa_permiso_ficha {
+    .o_dcasa_permiso_que, .o_dcasa_permiso_quien { color: var(--dc-tinta-2); font-size: 1rem; }
+    .o_dcasa_permiso_quien .o_field_widget { display: inline; font-weight: 600; }
+    // Producto, cuántas pide y para quién está apartado: lo que se lee antes de decidir.
+    .o_dcasa_permiso_resumen {
+        display: block;
+        margin: 4px 0 12px;
+        padding: 12px 14px;
+        border-left: 4px solid var(--dc-azul-600);
+        border-radius: var(--dc-r-sm);
+        background: var(--dc-niebla);
+        color: var(--dc-tinta);
+        font-size: 1.1rem;
+        line-height: 1.45;
+
+        &::first-line { font-size: 1.3rem; font-weight: 700; }
+    }
+    .o_field_x2many_list .o_data_cell { font-size: 1.05rem; vertical-align: middle; }
+    .o_field_x2many_list .o_data_cell[name="producto_id"] { white-space: normal; overflow-wrap: anywhere; }
+    .o_field_x2many_list .o_data_cell[name="contado_escrito"] { background: var(--dc-azul-50); }
+}
+.modal:has(.o_dcasa_permiso_ficha) .modal-footer {
+    button[name="action_permitir"], button[name="action_negar"] { min-height: 52px; font-size: 1.1rem; font-weight: 700; }
+    button[name="action_permitir"] { min-width: 180px; }
+    button[name="action_negar"] { min-width: 90px; }
+}
