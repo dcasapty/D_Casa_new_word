@@ -1,6 +1,8 @@
 // «Pagos por validar» del Inicio. Cabecera de los paneles de siempre (azul con el número en amarillo); lo demás, plano y
-// con las variables `--dc-*`, que de noche ya son los grises de Odoo.
-.o_dcasa_pagos {
+// con las variables `--dc-*`, que de noche ya son los grises de Odoo. «Ventas por permitir» (ventas_por_permitir.scss)
+// usa las mismas cajas de respuesta y los mismos botones: por eso el bloque cubre los dos paneles.
+.o_dcasa_pagos,
+.o_dcasa_ventas_permitir {
     margin-bottom: 20px;
 
     .o_dcasa_pago {
