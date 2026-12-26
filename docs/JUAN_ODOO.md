@@ -959,16 +959,36 @@ Las 13 herramientas, por su nombre público (en Brian llevan el prefijo `juan_` 
 blanca de campos; el cliente sale **siempre** de la conversación (`juan_conversacion_id`), nunca de un argumento.
 
 **`cotizar`** (`models/herramientas_juan_cotizacion.py`): `lineas: [{codigo, cantidad?, opcion?}]` (1 a 10; `opcion` solo para elegir
-tamaño o color). Con *Juan envía las cotizaciones solo* apagado contesta `{creada:false, motivo:'apagada'}` sin tocar nada. Si no:
+tamaño o color), más `corrige?` (el número de la cotización que el cliente está cambiando) y `aparte?` (sí: la quiere además). Con *Juan envía las cotizaciones solo* apagado contesta `{creada:false, motivo:'apagada'}` sin tocar nada. Si no:
 resuelve cada código entre los productos **publicados** (comparación exacta, sin comodines; un producto con varias opciones devuelve
-`motivo:'elegir_opcion'` con las opciones; uno que no existe, `producto_no_encontrado`), crea (o reutiliza, si hay una igual de las
-últimas 2 h) un `sale.order` **sin vendedor fijo**, sin descuentos y a precio de lista, lo deja «Enviada» (nunca confirmada), arma el
+`motivo:'elegir_opcion'` con las opciones; uno que no existe, `producto_no_encontrado`), crea (o reutiliza la idéntica, o corrige la misma: ver abajo) un `sale.order` **sin vendedor fijo**, sin descuentos y a precio de lista, lo deja «Enviada» (nunca confirmada), arma el
 PDF con el informe de cotización de Ventas y lo guarda como adjunto de un **aviso** del hilo (`res_model = dcasa.mensaje`). Devuelve
 `{creada:true, cotizacion:{numero, lineas, subtotal, itbms, total y sus *_texto}, documento:{tipo, url, nombre, mime}}`: la `url` es la
 firmada de 15 minutos de siempre (`firma.py`) y la herramienta **no habla con el canal**: el Worker manda el documento junto con la
 respuesta. Si el PDF no sale: `motivo:'sin_pdf'` y un aviso para las vendedoras. Tope: 5 cotizaciones nuevas por cliente por día
 (`motivo:'tope_diario'`). Un rechazo de negocio con un texto pensado para el modelo viaja como `422 {ok:false, error}`; el Worker lo
 lee (`rechazo`) en vez del genérico «no pude consultar».
+
+**Corregir la misma cotización** (`models/herramientas_juan_cotizacion_corregir.py`, decisión del dueño del 2026-12-25 en Chatman,
+propuesta 7). Antes, si el cliente cambiaba algo, `cotizar` armaba otra y la vieja seguía abierta. Ahora mira primero las
+cotizaciones abiertas y vigentes que Juan le armó a ese cliente:
+
+| Lo que llega | Lo que hace |
+|---|---|
+| Las mismas líneas que una abierta | Nunca duplica. La reciente (menos de 12 h) se manda tal cual; la más vieja se rearma con los precios de hoy en la misma orden **solo si no sale más cara** (subirle el precio a un cliente lo decide una persona). Si la tocó una persona o se está cobrando, se manda como está |
+| Otras líneas y `corrige: "S01234"` | Corrige esa orden: mismo número y enlace, líneas quitadas y puestas en un solo guardado, el envío se queda y su promoción se revisa (se quita si ya no llega al mínimo y vuelve si ahora alcanza), la vigencia se renueva sin acortar una fecha que alguien alargó, nota con lo que llevaba antes. Devuelve `corregida: true` |
+| Otras líneas y `aparte: true` | Arma otra; la anterior no se toca (la sala y el comedor a la vez) |
+| Otras líneas y nada más, habiendo una corregible | `{creada:false, motivo:'hay_abierta', abiertas:[{numero, total_texto, productos}]}`: el modelo decide con lo que dijo el cliente o le pregunta **una vez** |
+
+Nunca se corrige sola: la que tiene un pago en curso o empezando, **un enlace de pago vigente** (el cliente puede tener abierta la
+página con el monto de antes), factura, apartado o comprobante por validar (`se_esta_pagando`); y la que tocó una persona
+(`la_ajusto_una_vendedora`): la marca «Lo cambió el equipo» (`dcasa_tocada_por_id`), una clave de descuento pendiente, o líneas que
+ya no son las que dejó Juan (`sale.order.dcasa_juan_huella`, que se sella cada vez que Juan crea o corrige). Antes de escribir se
+bloquea la fila de la orden y se vuelve a mirar el cobro con un cursor nuevo (esta transacción no vería un pago que otro proceso
+confirmó después de empezar). Los hallazgos de la revisión adversarial del 2026-12-25 quedaron arreglados con prueba. En el
+Worker, la pregunta fija al cliente vive en los ejemplos de tono del prompt: en las reglas la tomaría por una fuga la salvaguarda.
+**No hecho:** el PDF no dice «Corregida» (cambiar el PDF es diseño: espera capturas y el sí del dueño), ni la «huella del resumen»
+que frena el pago de una cotización que el cliente no ha vuelto a ver (idea de Baby Caleb).
 
 Códigos: `400` datos inválidos · `401` token · `404` no existe · `413` demasiado grande · `422` herramienta · `429` demasiados
 intentos fallidos · `503` sin token configurado o Odoo arrancando · `500` error interno (sin detalles).

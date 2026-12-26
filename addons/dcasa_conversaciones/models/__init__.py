@@ -26,6 +26,7 @@ from . import comentario
 from . import pagos_ia
 # Herramientas de Juan en el registro de Brian.
 from . import brian_juan, herramientas_juan, herramientas_juan_cotizacion, herramientas_juan_envios, herramientas_crm
+from . import herramientas_juan_cotizacion_corregir
 from . import brian_voz
 # El origen «Chatbot» de las cotizaciones de Juan (y de sus facturas).
 from . import sale_origen

@@ -11,6 +11,8 @@ sigue las mismas reglas, más estrictas porque aquí no hay una persona revisand
   prepara y pasa la conversación; el botón «Cotización» de la pantalla funciona igual con la opción encendida o apagada.
 * Con tope: pocas cotizaciones nuevas por conversación y por día (un bucle o un mal uso no llena Ventas de borradores),
   y la misma cotización pedida otra vez se reutiliza en vez de duplicarse.
+* Si el cliente CAMBIA su pedido, se corrige la misma cotización en vez de armar otra; si no está claro, Juan pregunta
+  (``herramientas_juan_cotizacion_corregir.py``, decisión del dueño, 2026-12-25).
 
 El PDF viaja como adjunto de un AVISO del hilo («Juan preparó la cotización…»): así las vendedoras lo ven en la
 conversación y el Worker lo baja con la URL firmada de vida corta de siempre (``firma.py``). El Worker se la manda al
@@ -29,19 +31,19 @@ from . import adjuntos as A
 from . import publico as P
 from .conversacion_panel_catalogo import INFORME_DE_COTIZACION, MAX_CANTIDAD
 from .herramientas_juan import GRUPOS, MAX_VARIANTES, NO_NIEGUES, PREFIJO, QUE_HACER_SIN_PUBLICAR
+from .herramientas_juan_cotizacion_corregir import A_VENDEDORA, TOPE_NUEVAS_POR_DIA  # noqa: F401
 from .mensaje import CLAVE_SISTEMA
 
 _logger = logging.getLogger(__name__)
 
 MAX_LINEAS_AUTOMATICAS = 10
-TOPE_NUEVAS_POR_DIA = 5
-VIGENCIA_PARA_REUTILIZAR = timedelta(hours=2)
 NOTA_DE_COTIZACION = ('Es una cotización: no es una venta ni reserva nada. Los precios son sin ITBMS y el 7 % se suma '
                       'en el total. El costo del envío lo dices solo con lo que devuelva cotizar_envio (y, si el '
                       'cliente quiere, lo sumas con agregar_envio); la fecha de entrega, el financiamiento, el '
                       'apartado o un descuento de esta compra los confirma una vendedora. El PDF sale junto con tu '
                       'respuesta: no lo anuncies como enviado, di que va adjunto.')
-A_VENDEDORA = 'Una vendedora se la prepara: llama a pasar_a_vendedora y dile al cliente lo que esa herramienta indique.'
+NOTA_DE_CORRECCION = (' Corregiste la MISMA cotización (mismo número): dile al cliente, en una línea, que este PDF '
+                      'reemplaza al que le mandaste antes.')
 
 
 def _no_creada(motivo, mensaje, **extra):
@@ -162,22 +164,6 @@ class BrianHerramientasJuanCotizacion(models.AbstractModel):
     # ------------------------------------------------------------------
 
     @api.model
-    def _j_cotizacion_igual(self, conv, pares):
-        """Una cotización que Juan armó hace poco, todavía abierta y con exactamente estas líneas (o vacía)."""
-        Orden = self.env['sale.order'].sudo()
-        desde = fields.Datetime.now() - VIGENCIA_PARA_REUTILIZAR
-        quiero = sorted((v.id, float(c)) for v, c in pares)
-        for orden in Orden.search([
-                ('partner_id', '=', conv.partner_id.id), ('state', 'in', ('draft', 'sent')),
-                ('create_uid', '=', self.env.uid), ('create_date', '>=', desde)], order='id desc', limit=5):
-            # El envío (y su promoción) no cuenta: la misma compra con el envío ya sumado es la misma cotización.
-            hay = sorted((linea.product_id.id, float(linea.product_uom_qty))
-                         for linea in orden.order_line if not linea.display_type and not linea._dcasa_es_envio())
-            if hay == quiero:
-                return orden
-        return Orden
-
-    @api.model
     def _j_cotizaciones_nuevas_hoy(self, conv):
         return self.env['sale.order'].sudo().search_count([
             ('partner_id', '=', conv.partner_id.id), ('create_uid', '=', self.env.uid),
@@ -287,11 +273,22 @@ class BrianHerramientasJuanCotizacion(models.AbstractModel):
                                                                     'tamaño o el color que eligió el cliente.'},
                     }},
             },
+            'corrige': {
+                'type': 'string',
+                'description': 'Solo si el cliente está CAMBIANDO una cotización que ya le mandaste (otro modelo, otra '
+                               'medida, otra cantidad): el número de esa cotización, p. ej. «S01234». Se corrige la '
+                               'misma, con su número. En «lineas» va el pedido completo como queda.'},
+            'aparte': {
+                'type': 'boolean',
+                'description': 'true solo si el cliente pidió esto ADEMÁS de lo que ya tiene cotizado y quiere las '
+                               'dos cotizaciones. Si no está claro si cambia o quiere otra, no lo pongas: pregúntale.'},
         },
         requeridos=['lineas'], nivel='construccion', categoria='ventas', grupos=GRUPOS,
-        ejemplos=['«mándame la cotización del sofá y la cama» → cotizar(lineas=[{codigo: …}, {codigo: …}])'],
+        ejemplos=['«mándame la cotización del sofá y la cama» → cotizar(lineas=[{codigo: …}, {codigo: …}])',
+                  '«mejor la cama de 2 plazas» (ya tiene la S01234) → cotizar(lineas=[…], corrige="S01234")',
+                  '«cotízame también un comedor» → cotizar(lineas=[{codigo: …}], aparte=true)'],
     )
-    def _juan_cotizar(self, lineas):
+    def _juan_cotizar(self, lineas, corrige=None, aparte=None):
         conv = self._j_conversacion()
         if not self.env['dcasa.juan.ajustes'].obtener().cotizacion_automatica:
             return _no_creada('apagada', 'Las cotizaciones las prepara una vendedora. ' + A_VENDEDORA)
@@ -300,12 +297,9 @@ class BrianHerramientasJuanCotizacion(models.AbstractModel):
         pares, rechazo = self._j_lineas_para_cotizar(lineas)
         if rechazo:
             return rechazo
-        orden = self._j_cotizacion_igual(conv, pares)
-        reutilizada = bool(orden)
-        if not orden:
-            if self._j_cotizaciones_nuevas_hoy(conv) >= TOPE_NUEVAS_POR_DIA:
-                return _no_creada('tope_diario', 'Ya armé varias cotizaciones para este cliente hoy. ' + A_VENDEDORA)
-            orden = self._j_crear_cotizacion(conv, pares)
+        orden, reutilizada, corregida, rechazo = self._j_orden_para_cotizar(conv, pares, corrige, aparte)
+        if rechazo:
+            return rechazo
         lead = conv._ligar_cotizacion(orden)   # pedir una cotización es interés concreto: oportunidad y temperatura
         datos = self._j_cotizacion_como_dict(orden)
         pdf = self._j_pdf_de_cotizacion(orden)
@@ -316,10 +310,15 @@ class BrianHerramientasJuanCotizacion(models.AbstractModel):
             return {**_no_creada('sin_pdf', 'Armé la cotización pero no pude generar el PDF. Dile al cliente el '
                                             'total tal cual aparece abajo y que una vendedora le manda el '
                                             'documento. ' + A_VENDEDORA), 'cotizacion': datos}
-        documento = self._j_dejar_pdf_en_el_hilo(conv, orden, pdf, datos['total_texto'])
+        aviso = self.env._(
+            'Juan CORRIGIÓ la cotización %(n)s porque el cliente cambió su pedido (ahora el total es %(total)s) y le '
+            'manda el PDF nuevo. Es la misma cotización, con su número; lo que llevaba antes quedó anotado en ella.',
+            n=orden.name, total=datos['total_texto']) if corregida else None
+        documento = self._j_dejar_pdf_en_el_hilo(conv, orden, pdf, datos['total_texto'], aviso=aviso)
         if orden.state == 'draft':
             orden.sudo().action_quotation_sent()   # recién ahora es cierto que se envió
         if lead:
             lead._dcasa_al_cotizar(orden)   # «Propuesta» y temperatura: solo con una cotización que sí salió
-        return {'creada': True, 'reutilizada': reutilizada, 'cotizacion': datos, 'documento': documento,
-                'nota': NOTA_DE_COTIZACION}
+        nota = NOTA_DE_COTIZACION + (NOTA_DE_CORRECCION if corregida else '')
+        return {'creada': True, 'reutilizada': reutilizada, 'corregida': corregida, 'cotizacion': datos,
+                'documento': documento, 'nota': nota}
