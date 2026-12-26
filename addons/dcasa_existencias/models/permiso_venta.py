@@ -437,6 +437,9 @@ class DcasaPermisoVenta(models.Model):
                 'pedido' if objetivo._name == 'sale.order' else 'factura'))
             raise RedirectWarning(f'{texto}\n\n{extra}', accion.id, boton, {
                 'active_id': objetivo.id, 'active_ids': objetivo.ids, 'active_model': objetivo._name})
+        if decide:   # así se llama el botón de arriba del pedido o de la factura para Gerencia
+            boton = (self.env._('Vender lo apartado') if objetivo._name == 'sale.order'
+                     else self.env._('Facturar lo apartado'))
         raise UserError(self.env._('%(texto)s\n\n%(extra)s Abre %(venta)s y toca «%(boton)s».', texto=texto,
                                    extra=extra, venta=self._referencia_de(objetivo), boton=boton))
 

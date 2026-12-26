@@ -1,9 +1,10 @@
 // «Ventas por permitir» del Inicio (docs/VENTAS_POR_PERMITIR.md). Misma forma que «Pagos por validar»: la cabecera de
-// los paneles de siempre, plano y con las variables `--dc-*` (de noche ya son los grises de Odoo). Las cajas de
-// respuesta y los botones salen de pagos_por_validar.scss, que también cubre este panel.
+// los paneles de siempre, plano y con las variables `--dc-*` (de noche ya son los grises de Odoo). La caja de respuesta
+// del «No» lleva las mismas clases y medidas que la de «Pagos por validar» (pagos_por_validar.scss).
 
-// Los dos paneles que piden una respuesta. Uno solo ocupa todo el ancho; los dos juntos van uno al lado del otro en la
-// computadora (y uno debajo del otro en el celular). «Ventas por permitir» solo existe cuando hay algo esperando.
+// La fila de «Pagos por validar». Solo, ocupa todo el ancho; cuando además hay una venta esperando permiso, los dos
+// paneles van uno al lado del otro en la computadora (y uno debajo del otro en el celular). «Ventas por permitir» solo
+// existe cuando hay algo esperando; si «Pagos por validar» está apagado, va suelto y ocupa su propio espacio.
 .o_dcasa_por_contestar {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
@@ -112,7 +113,24 @@
             white-space: normal;
         }
     }
-    .o_dcasa_pago_respuesta .btn { min-height: 44px; }
+    // La respuesta del «No»: igual que la caja de «¿Por qué no entró?» de los pagos.
+    .o_dcasa_pago_respuesta {
+        padding: 12px;
+        border-radius: 10px;
+        background: var(--dc-azul-50);
+        color: var(--dc-tinta);
+
+        p { margin-bottom: 8px; }
+        .btn { min-height: 44px; }
+    }
+    .o_dcasa_pago_otro {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+
+        .form-control { flex: 1 1 180px; width: auto; }
+    }
+    .o_dcasa_error { margin: 0; }
 }
 
 // La misma ficha cuando es Gerencia quien confirma el pedido (una ventana sobre el pedido): letra grande y dos botones

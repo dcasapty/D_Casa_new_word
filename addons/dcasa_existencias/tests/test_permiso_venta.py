@@ -95,6 +95,10 @@ class TestPedirPermiso(PermisoComun):
         self.assertIn('«Pedir permiso a Gerencia»', str(error.exception))
         self.assertEqual(self.pedido_b.state, 'draft')
         self.assertFalse(self.Permiso.search([('order_id', '=', self.pedido_b.id)]), 'frenar no pide nada solo')
+        with self.assertRaises(UserError) as error:
+            self.pedido_b.with_user(self.gerencia).action_confirm()
+        self.assertIn('tú puedes permitir esta venta', str(error.exception))
+        self.assertIn('«Vender lo apartado»', str(error.exception), 'a Gerencia le nombra su botón')
 
     def test_desde_un_boton_del_panel_el_aviso_trae_el_boton(self):
         with patch(f'{PERMISO}._desde_un_boton', return_value=True):
