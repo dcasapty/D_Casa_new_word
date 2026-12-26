@@ -22,6 +22,11 @@ Dónde se aplica:
 
 Un pedido que ya trae un pago en marcha o hecho (la pasarela confirma después de cobrar) nunca se bloquea: un pago no
 falla por esto. Por eso el carrito se revisa antes de pagar.
+
+**Permiso de Gerencia (2026-12-26).** El freno se queda, pero al confirmar un pedido o publicar una factura suelta hay
+dos ganchos: ``_dcasa_apartado_permitido`` (¿hay un permiso de Gerencia para ESTO?; aquí siempre «no») y
+``_dcasa_frenar_por_apartado`` (el aviso). Los llena ``dcasa_existencias`` («Ventas por permitir»,
+docs/VENTAS_POR_PERMITIR.md). La tienda web no pasa por esos ganchos: sigue estricta.
 """
 from collections import defaultdict
 
@@ -122,9 +127,22 @@ class SaleOrderApartados(models.Model):
             # Solo se lee el estado del pago (la vendedora no ve las transacciones); no se escribe nada con sudo.
             if not orden.sudo().transaction_ids.filtered(lambda t: t.state in ('pending', 'authorized', 'done')):
                 faltan = self.env['product.product']._dcasa_falta_por_apartado(_pedidas_de(orden.order_line))
-                if faltan:
-                    raise UserError(self.env['product.product']._dcasa_texto_apartados(faltan))
+                if faltan and not orden._dcasa_apartado_permitido(faltan):
+                    orden._dcasa_frenar_por_apartado(faltan)
         return super().action_confirm()
+
+    def _dcasa_pedidas_por_apartado(self):
+        """``{variante: unidades}`` de lo que este pedido pide de productos que controlan inventario."""
+        self.ensure_one()
+        return _pedidas_de(self.order_line)
+
+    def _dcasa_apartado_permitido(self, faltan):
+        """¿Gerencia permitió vender esto aunque esté apartado? Aquí nunca: lo llena ``dcasa_existencias``."""
+        return False
+
+    def _dcasa_frenar_por_apartado(self, faltan):
+        """El aviso del freno. Siempre termina en error."""
+        raise UserError(self.env['product.product']._dcasa_texto_apartados(faltan))
 
     def _verify_updated_quantity(self, order_line, product_id, new_qty, uom_id, **kwargs):
         """Carrito de la tienda: lo apartado no se agrega aunque el catálogo venda sin existencias."""
@@ -181,6 +199,18 @@ class AccountMoveApartados(models.Model):
         for factura in self.filtered(lambda m: m.move_type == 'out_invoice'):
             sueltas = factura.invoice_line_ids.filtered(lambda ln: not ln.sale_line_ids)
             faltan = self.env['product.product']._dcasa_falta_por_apartado(_pedidas_de(sueltas))
-            if faltan:
-                raise UserError(self.env['product.product']._dcasa_texto_apartados(faltan))
+            if faltan and not factura._dcasa_apartado_permitido(faltan):
+                factura._dcasa_frenar_por_apartado(faltan)
         return super().action_post()
+
+    def _dcasa_pedidas_por_apartado(self):
+        """``{variante: unidades}`` de las líneas sueltas (sin pedido) de esta factura."""
+        self.ensure_one()
+        return _pedidas_de(self.invoice_line_ids.filtered(lambda ln: not ln.sale_line_ids))
+
+    def _dcasa_apartado_permitido(self, faltan):
+        """¿Gerencia permitió facturar esto aunque esté apartado? Aquí nunca: lo llena ``dcasa_existencias``."""
+        return False
+
+    def _dcasa_frenar_por_apartado(self, faltan):
+        raise UserError(self.env['product.product']._dcasa_texto_apartados(faltan))
