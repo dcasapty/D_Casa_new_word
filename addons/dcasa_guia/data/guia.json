@@ -230,6 +230,32 @@
    ]
   },
   {
+   "id": "ventas-por-permitir",
+   "categoria": "vender",
+   "grupo": "Vender",
+   "titulo": "Permitir (o no) la venta de un producto que está apartado para otro pedido",
+   "logras": "Cuando el sistema frena una venta porque el producto está apartado, quien vende te pide permiso. Lo ves en el Inicio, en «Ventas por permitir» (solo aparece cuando hay algo esperando): qué producto, cuántas pide, quién vende y para qué pedido está apartado. Tocas «Sí, véndela» y la venta se confirma al momento, o «No». Aquí queda el historial de todo lo que se pidió y quién lo contestó.",
+   "destino": {
+    "menu": "dcasa_existencias.menu_permisos_venta"
+   },
+   "nota": "No hace falta escribir un motivo. Si contaste la mercancía, escribe cuántas hay de verdad en bodega: primero se corrigen las existencias (queda en la bitácora de bodega) y luego sale la venta. «Sí, y no me preguntes más por este producto hoy» vale hasta que termine el día. La tienda web, Juan y Brian no pueden pedir este permiso. Más en docs/VENTAS_POR_PERMITIR.md.",
+   "palabras": [
+    "apartado",
+    "permiso",
+    "pedir permiso",
+    "ventas por permitir",
+    "no me deja vender",
+    "producto apartado",
+    "vender lo apartado",
+    "si vendela",
+    "no disponible por estar apartado"
+   ],
+   "grupos": [
+    "dcasa_base.group_gerencia",
+    "base.group_system"
+   ]
+  },
+  {
    "id": "cobrar-premio",
    "categoria": "vender",
    "grupo": "Vender",
@@ -2405,6 +2431,31 @@
     "historial de ajustes",
     "faltante",
     "sobrante"
+   ]
+  },
+  {
+   "id": "productos-por-contar",
+   "categoria": "productos",
+   "grupo": "Inventario",
+   "titulo": "Ver qué productos hay que contar porque se vendieron con permiso",
+   "logras": "La lista de lo que se vendió con permiso de Gerencia aunque el sistema lo tenía apartado y quedó sin cuadrar: se vendió sin unidades libres, al entregar se le quitó a otro pedido o las existencias quedaron en negativo. Cuando hagan inventario, cuenten estos primero.",
+   "destino": {
+    "menu": "dcasa_existencias.menu_por_contar"
+   },
+   "nota": "Al aplicar el conteo de un producto en Inventario físico, sale solo de la lista. Si ya lo contaron y estaba bien, toca «Ya se contó».",
+   "palabras": [
+    "por contar",
+    "contar",
+    "inventario",
+    "negativo",
+    "existencias negativas",
+    "cuadrar",
+    "conteo",
+    "apartado"
+   ],
+   "grupos": [
+    "dcasa_base.group_gerencia",
+    "base.group_system"
    ]
   },
   {
