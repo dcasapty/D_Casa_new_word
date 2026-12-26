@@ -197,18 +197,36 @@ class ZaCasoApi(models.Model):
         # Una persona de la Zona (o Gerencia) siempre le gana el turno a un agente de IA: el chat es suyo (decisión
         # del dueño, 2026-12-18: el agente escribe a nombre de la persona y ella decide si sigue o lo devuelve).
         manda_la_persona = dueno and es_agente(dueno) and not es_persona(dueno) and not solo_agente(usuario)
-        if dueno and dueno != usuario and not manda_la_persona and self.reclamado_hasta \
+        # El agente de IA de ESA persona (su cuenta unida) contesta por ella si los Ajustes lo permiten (pedido del
+        # dueño, 2026-12-26). Nunca el de otra persona, ni un agente sin persona.
+        por_su_persona = ajustes.agente_contesta_por_su_persona and solo_agente(usuario) \
+            and es_persona(usuario._za_principal())
+
+        def es_suyo(otro):
+            return bool(por_su_persona and otro and otro != usuario
+                        and otro._za_principal() == usuario._za_principal())
+
+        if dueno and dueno != usuario and not manda_la_persona and not es_suyo(dueno) and self.reclamado_hasta \
                 and self.reclamado_hasta > ahora:
             hora = H.a_local(self.reclamado_hasta, self.env['dcasa.juan.ajustes'].obtener().horario()).strftime('%H:%M')
             raise UserError(self.env._('Lo atiende %(quien)s hasta las %(hora)s. Pídeselo o espera a que termine su '
                                        'turno.', quien=dueno.name, hora=hora))
         if solo_agente(usuario):
-            if self.espera_persona:
+            # «Espera a una persona»: solo pasa el agente de la persona a quien se lo pasaron (o, si no dice a quién,
+            # de la que lo tiene).
+            if self.espera_persona and not es_suyo(self.espera_persona_a_id or dueno):
                 raise UserError(self.env._(
                     'Este cliente espera a una persona de la Zona: un agente ya no escribe en ese chat.'))
-            if self.atiende == 'persona' and self.reclamado_por != usuario:
+            if self.atiende == 'persona' and self.reclamado_por != usuario and not es_suyo(dueno) \
+                    and not (self.espera_persona and not dueno):
                 raise UserError(self.env._(
                     'Este cliente lo tiene una persona de la Zona: un agente ya no escribe en ese chat.'))
+            if es_suyo(dueno):
+                # El chat sigue a nombre de la persona: su agente solo le renueva el turno.
+                self.sudo().write({'reclamado_hasta': ahora + timedelta(minutes=ajustes.minutos_turno)})
+                return
+            if self.espera_persona:
+                return   # sigue esperando a la persona: su agente contesta sin quedarse con el chat
         self.sudo().write({'reclamado_por': usuario.id,
                            'reclamado_hasta': ahora + timedelta(minutes=ajustes.minutos_turno)})
 
