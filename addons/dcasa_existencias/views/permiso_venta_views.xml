@@ -25,7 +25,7 @@
                        invisible="estado != 'esperando'">
                     <list editable="bottom" create="0" delete="0" no_open="1">
                         <field name="producto_id" readonly="1" options="{'no_open': True}"/>
-                        <field name="contado_escrito" string="¿Cuántas hay de verdad? (opcional)"
+                        <field name="contado_escrito" string="¿Cuántas hay?"
                                placeholder="Vacío si no contaste"/>
                     </list>
                 </field>
