@@ -784,3 +784,71 @@ class TestElBotonDeVerdad(HttpCase):
         self.assertEqual(boton['arguments'][1], self.env.ref('dcasa_existencias.accion_permiso_desde_pedido').id)
         self.assertEqual(sin_boton['name'], 'odoo.exceptions.UserError', 'por RPC, el aviso de siempre con la pista')
         self.assertIn('Pedir permiso a Gerencia', sin_boton['message'])
+
+
+@tagged('post_install', '-at_install')
+class TestElPanelEnElNavegador(HttpCase):
+    """El panel del Inicio en un navegador de verdad, en celular y computadora: aparece solo cuando hay algo esperando,
+    cabe en la pantalla, «No» y «Sí, véndela» contestan y, sin nada esperando, el panel desaparece."""
+
+    def test_aparece_contesta_y_desaparece(self):
+        gerencia = crear_usuario(self.env, 'permiso_nav_gerencia', 'dcasa_base.group_gerencia')
+        vendedora = crear_usuario(self.env, 'permiso_nav_vendedora', 'dcasa_base.group_vendedora')
+        cama = self.env['product.product'].create({'name': 'ZZCAMA NAVEGADOR', 'is_storable': True, 'list_price': 10.0})
+        ubicacion = self.env['stock.warehouse'].search([('company_id', '=', self.env.company.id)], limit=1).lot_stock_id
+        self.env['stock.quant']._update_available_quantity(cama, ubicacion, 1)
+
+        creados = []
+
+        def cotizacion(numero):
+            creados.append(numero)
+            cliente = self.env['res.partner'].create({
+                'name': f'ZZ CLIENTE NAVEGADOR {numero}', 'phone': f'+507 6000-01{len(creados):02d}',
+                'email': f'navegador{len(creados)}@example.com'})
+            return self.env['sale.order'].create({
+                'partner_id': cliente.id, 'user_id': vendedora.id,
+                'order_line': [Command.create({'product_id': cama.id, 'product_uom_qty': 1})]})
+
+        apartado = cotizacion(0)
+        apartado.action_confirm()
+        codigo = """(async () => {
+            const esperar = async (fn, que, intentos = 200) => {
+                for (let i = 0; i < intentos; i++) {
+                    const r = fn();
+                    if (r) { return r; }
+                    await new Promise((ok) => setTimeout(ok, 100));
+                }
+                throw new Error('No apareció: ' + que);
+            };
+            const fichas = () => document.querySelectorAll('.o_dcasa_vxp_ficha');
+            await esperar(() => fichas().length === 2, 'las dos ventas por permitir');
+            const panel = document.querySelector('.o_dcasa_ventas_permitir');
+            const texto = panel.textContent.replace(/\\s+/g, ' ');
+            for (const dato of ['ZZCAMA NAVEGADOR', 'Pide 1', 'ZZ CLIENTE NAVEGADOR 0', '__APARTADO__', 'Vende']) {
+                if (!texto.includes(dato)) { throw new Error('La ficha no dice: ' + dato + ' · ' + texto); }
+            }
+            if (document.documentElement.scrollWidth > window.innerWidth + 1) { throw new Error('Se sale de costado'); }
+            for (const boton of panel.querySelectorAll('.o_dcasa_vxp_no, .o_dcasa_vxp_si')) {
+                const caja = boton.getBoundingClientRect();
+                if (caja.height < 52 || caja.right > window.innerWidth) { throw new Error('Botón chico o cortado'); }
+            }
+            fichas()[0].querySelector('.o_dcasa_vxp_no').click();
+            (await esperar(() => document.querySelector('.o_dcasa_vxp_no_seguro'), 'la línea opcional del no')).click();
+            await esperar(() => fichas().length === 1, 'que salga la que se negó');
+            fichas()[0].querySelector('.o_dcasa_vxp_si').click();
+            await esperar(() => !document.querySelector('.o_dcasa_ventas_permitir'), 'que el panel desaparezca');
+            console.log('test successful');
+        })();""".replace('__APARTADO__', apartado.name)
+        for tamano in ('390x844', '1440x900'):
+            with self.subTest(tamano=tamano):
+                negada, permitida = cotizacion(1), cotizacion(2)
+                for orden in (negada, permitida):
+                    orden.with_user(vendedora).action_dcasa_permiso_apartado()
+                self.browser_size = tamano
+                self.browser_js('/odoo/action-dcasa_interfaz.action_dcasa_inicio', codigo,
+                                login=gerencia.login, timeout=120)
+                (negada | permitida).invalidate_recordset()
+                self.assertEqual((negada.state, permitida.state), ('draft', 'sale'))
+                permisos = self.env['dcasa.permiso.venta'].search([('order_id', 'in', (negada | permitida).ids)])
+                self.assertEqual(set(permisos.mapped('estado')), {'negado', 'permitido'})
+                self.assertEqual(permisos.mapped('decidio_id'), gerencia)
