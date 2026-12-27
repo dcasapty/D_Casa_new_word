@@ -26,6 +26,7 @@ ORIGENES = [
     ('brian', 'Brian'),
     ('deshacer', 'Deshacer un ajuste'),
     ('merma', 'Merma, daño, muestra o regalo'),
+    ('permiso', 'Gerencia contó al permitir una venta'),
     ('sistema', 'El sistema'),
     ('otro', 'Otro'),
 ]

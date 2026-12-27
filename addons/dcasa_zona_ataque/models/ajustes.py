@@ -135,6 +135,14 @@ class ZaAjustes(models.Model):
              'asistente»). Lo mismo en el chat del QR: cuando una persona o un agente de IA escribe, Juan calla hasta '
              'que lo devuelvan y el chat queda a nombre de la persona de la Zona (2026-12-18). Encendido: como antes, '
              'Juan contesta primero y vuelve solo tras los «Minutos para que vuelva Juan».')
+    agente_contesta_por_su_persona = fields.Boolean(
+        'El agente de IA de una persona contesta los chats de esa persona', default=False, tracking=True,
+        help='Apagado (de fábrica): cuando un cliente espera a una persona de la Zona, o una persona tiene el chat, '
+             'un agente de IA ya no escribe ahí. Encendido (pedido del dueño, 2026-12-26): el agente de IA que es '
+             'cuenta de ESA misma persona («unir cuentas de la Zona») sí puede contestarle, a nombre de ella; el chat '
+             'sigue siendo de la persona y sigue marcado «espera a una persona» hasta que ella lo atienda. No cambia '
+             'nada más: sigue sin tocar los chats de otras personas, y siguen la ventana de 24 horas, «No contactar», '
+             'la guardia de precios, la pausa de la Zona y la regla de no confirmar pagos.')
     firma_por_usuario = fields.Boolean(
         'Firmar con el nombre del usuario que atiende el caso', default=True, tracking=True,
         help='Encendido (decisión de la dueña, 2026-12-11): cada mensaje de la Zona lo firma el nombre de pila del '

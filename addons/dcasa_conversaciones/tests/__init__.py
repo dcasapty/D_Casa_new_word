@@ -21,6 +21,7 @@ from . import (
     test_conocimiento_significado,
     test_conversaciones,
     test_cotizacion_automatica,
+    test_cotizacion_corregir,
     test_crm_automatico,
     test_crm_reglas,
     test_ejemplos,

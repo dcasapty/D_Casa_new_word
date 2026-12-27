@@ -70,7 +70,8 @@ beforeEach(() => {
         return Response.json({ access_token: nueva, token_type: "bearer", expires_in: 5_184_000 });
       }
       if (url.pathname.endsWith("/me") && llave) return Response.json({ user_id: CUENTA, username: "dcasapty", id: "26000000000000001" });
-      if (url.pathname.endsWith("/me/messages")) return Response.json({ recipient_id: CLIENTE, message_id: `aWdf_OUT_${salidas.length}` });
+      if (url.pathname.endsWith(`/${CUENTA}/messages`)) return Response.json({ recipient_id: CLIENTE, message_id: `aWdf_OUT_${salidas.length}` });
+      if (url.pathname.endsWith("/me/messages")) return Response.json({ error: { message: "(#10) no", code: 10, error_subcode: 2534037 } }, { status: 400 });
       if (url.pathname.endsWith(`/${CLIENTE}`) && url.searchParams.get("fields") === "name,username") return Response.json({ name: "Ana Pérez", username: "ana.pty" });
       return Response.json({ error: { message: "no", code: 100 } }, { status: 400 });
     }
@@ -149,7 +150,8 @@ describe("Instagram por inicio de sesión de Instagram, de punta a punta", () =>
     expect(registro).toMatchObject({ canal: "instagram", id_externo: CLIENTE, id_mensaje: "aWdf_IN_1", autor: "cliente", texto: "Hola, ¿tienen sofás?", nombre: "Ana Pérez" });
     await e.pasar(16_000); // la ráfaga
     const [respuesta] = e.respuestasDeLaIA();
-    expect(respuesta.url.toString()).toMatch(/^https:\/\/graph\.instagram\.com\/v\d+\.\d+\/me\/messages$/);
+    expect(respuesta.url.toString()).toMatch(new RegExp(`^https://graph\\.instagram\\.com/v\\d+\\.\\d+/${CUENTA}/messages$`));
+    expect(salidas.some((s) => s.url.pathname.endsWith("/me/messages"))).toBe(false);
     expect(respuesta.llave).toBe(e.tokenIg);
     expect(respuesta.cuerpo).toEqual({ recipient: { id: CLIENTE }, message: { text: RESPUESTA_IA } });
     const delBot = e.odoo.mensajes().filter((m) => m.autor === "bot");
@@ -171,6 +173,17 @@ describe("Instagram por inicio de sesión de Instagram, de punta a punta", () =>
     await e.pasar(16_000);
     expect(e.odoo.mensajes().filter((m) => m.autor === "vendedora").map((m) => [m.id_mensaje, m.texto])).toEqual([["aWdf_ECO_1", "Hola, soy Marisol de D'CASA, te atiendo yo."]]);
     expect(e.respuestasDeLaIA()).toEqual([]);
+  });
+
+  it("si Meta manda el mismo mensaje dos veces, queda una sola vez en Odoo y Juan contesta una sola vez", async () => {
+    const e = escenario();
+    const mensaje = e.delCliente("aWdf_IN_REP", "Hola, ¿tienen sofás?");
+    expect((await e.webhook(mensaje)).status).toBe(200);
+    expect((await e.webhook(mensaje)).status).toBe(200);
+    await e.despues();
+    await e.pasar(16_000);
+    expect(e.odoo.mensajes().filter((m) => m.autor === "cliente").map((m) => m.id_mensaje)).toEqual(["aWdf_IN_REP"]);
+    expect(e.respuestasDeLaIA()).toHaveLength(1);
   });
 
   it("el cron renueva la llave al día siguiente, la guarda en el Durable Object Global y Juan contesta con la RENOVADA", async () => {

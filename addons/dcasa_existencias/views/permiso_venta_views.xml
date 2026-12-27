@@ -1,0 +1,283 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- «Ventas por permitir» (docs/VENTAS_POR_PERMITIR.md): permiso de Gerencia para vender lo apartado. -->
+
+    <!-- La ficha que ve Gerencia cuando es ella quien confirma (la misma del Inicio): Sí, véndela / No. -->
+    <record id="permiso_venta_ficha" model="ir.ui.view">
+        <field name="name">dcasa.permiso.venta.ficha</field>
+        <field name="model">dcasa.permiso.venta</field>
+        <field name="priority">90</field>
+        <field name="arch" type="xml">
+            <form string="¿Vendemos lo apartado?" create="0" delete="0" class="o_dcasa_permiso_ficha">
+                <field name="estado" invisible="1"/>
+                <div class="alert alert-info" role="status" invisible="estado == 'esperando'">
+                    Esta venta ya no espera permiso.
+                </div>
+                <p class="o_dcasa_permiso_que">El sistema frenó esta venta: el producto está apartado para otro pedido. Si
+                    la mercancía sí está en bodega, puedes permitirla.</p>
+                <field name="resumen" nolabel="1" readonly="1" class="o_dcasa_permiso_resumen"/>
+                <group>
+                    <field name="referencia" string="Venta" readonly="1"/>
+                    <field name="partner_id" readonly="1" options="{'no_open': True}"/>
+                    <field name="vendedor_id" readonly="1" options="{'no_open': True}"/>
+                </group>
+                <field name="linea_ids" nolabel="1" readonly="estado != 'esperando'"
+                       invisible="estado != 'esperando'">
+                    <list editable="bottom" create="0" delete="0" no_open="1">
+                        <field name="producto_id" readonly="1" options="{'no_open': True}"/>
+                        <field name="contado_escrito" string="¿Cuántas hay?"
+                               placeholder="Vacío si no contaste"/>
+                    </list>
+                </field>
+                <group invisible="estado != 'esperando'">
+                    <field name="por_hoy"/>
+                    <field name="nota_gerencia" placeholder="Opcional: le llega a quien vende"/>
+                </group>
+                <footer>
+                    <button name="action_permitir" type="object" string="Sí, véndela" class="btn-primary btn-lg"
+                            invisible="estado != 'esperando'" data-hotkey="q"/>
+                    <button name="action_negar" type="object" string="No" class="btn-secondary btn-lg"
+                            invisible="estado != 'esperando'"/>
+                    <button special="cancel" string="Cerrar" class="btn-link" data-hotkey="x"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+
+    <!-- El historial (Ventas › Ventas por permitir): solo lectura. -->
+    <record id="permiso_venta_list" model="ir.ui.view">
+        <field name="name">dcasa.permiso.venta.list</field>
+        <field name="model">dcasa.permiso.venta</field>
+        <field name="arch" type="xml">
+            <list string="Ventas por permitir" create="0" edit="0" delete="0"
+                  decoration-info="estado == 'esperando'" decoration-muted="estado in ('cambio', 'cancelado')"
+                  decoration-danger="estado == 'negado'">
+                <field name="pedido_en"/>
+                <field name="referencia"/>
+                <field name="partner_id" optional="show"/>
+                <field name="vendedor_id"/>
+                <field name="solicitante_id" optional="hide"/>
+                <field name="linea_ids" widget="many2many_tags" string="Productos"/>
+                <field name="estado" widget="badge" decoration-info="estado == 'esperando'"
+                       decoration-success="estado == 'permitido'" decoration-danger="estado == 'negado'"/>
+                <field name="decidio_id"/>
+                <field name="decidido_en" optional="show"/>
+                <field name="canal" optional="hide"/>
+                <field name="nota_gerencia" optional="show"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="permiso_venta_form" model="ir.ui.view">
+        <field name="name">dcasa.permiso.venta.form</field>
+        <field name="model">dcasa.permiso.venta</field>
+        <field name="arch" type="xml">
+            <form string="Venta por permitir" create="0" edit="0" delete="0">
+                <header>
+                    <button name="action_ver_venta" type="object" string="Abrir la venta" class="btn-secondary"/>
+                    <field name="estado" widget="statusbar" statusbar_visible="esperando,permitido"/>
+                </header>
+                <sheet>
+                    <div class="oe_title"><h1><field name="referencia"/></h1></div>
+                    <group>
+                        <group string="Quién pidió">
+                            <field name="partner_id"/>
+                            <field name="vendedor_id"/>
+                            <field name="solicitante_id"/>
+                            <field name="pedido_en"/>
+                        </group>
+                        <group string="Qué contestó Gerencia">
+                            <field name="decidio_id"/>
+                            <field name="decidido_en"/>
+                            <field name="canal"/>
+                            <field name="nota_gerencia"/>
+                            <field name="por_hoy" invisible="not por_hoy"/>
+                            <field name="vendida_en" invisible="not vendida_en"/>
+                        </group>
+                    </group>
+                    <field name="linea_ids">
+                        <list>
+                            <field name="producto_id"/>
+                            <field name="cantidad"/>
+                            <field name="libres"/>
+                            <field name="apartadas"/>
+                            <field name="existencias"/>
+                            <field name="apartado_para"/>
+                            <field name="se_conto" column_invisible="1"/>
+                            <field name="contado" invisible="not se_conto"/>
+                            <field name="motivo_contar" optional="show"/>
+                            <field name="despachada_en" optional="show"/>
+                            <field name="quedaron" invisible="not despachada_en" optional="show"/>
+                        </list>
+                    </field>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="permiso_venta_search" model="ir.ui.view">
+        <field name="name">dcasa.permiso.venta.search</field>
+        <field name="model">dcasa.permiso.venta</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="referencia"/>
+                <field name="partner_id"/>
+                <field name="vendedor_id"/>
+                <field name="decidio_id"/>
+                <filter name="esperando" string="Esperando" domain="[('estado', '=', 'esperando')]"/>
+                <filter name="permitidas" string="Permitidas" domain="[('estado', '=', 'permitido')]"/>
+                <filter name="negadas" string="Negadas" domain="[('estado', '=', 'negado')]"/>
+                <filter name="del_dia" string="Con el permiso del día" domain="[('canal', '=', 'por_hoy')]"/>
+                <group>
+                    <filter name="por_estado" string="Estado" context="{'group_by': 'estado'}"/>
+                    <filter name="por_quien" string="Quién contestó" context="{'group_by': 'decidio_id'}"/>
+                    <filter name="por_vendedor" string="Quién vende" context="{'group_by': 'vendedor_id'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="accion_permisos_venta" model="ir.actions.act_window">
+        <field name="name">Ventas por permitir</field>
+        <field name="res_model">dcasa.permiso.venta</field>
+        <field name="view_mode">list,form</field>
+        <field name="view_ids" eval="[(5, 0, 0),
+            (0, 0, {'view_mode': 'list', 'view_id': ref('permiso_venta_list')}),
+            (0, 0, {'view_mode': 'form', 'view_id': ref('permiso_venta_form')})]"/>
+        <field name="search_view_id" ref="permiso_venta_search"/>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Nadie ha pedido permiso para vender algo apartado.</p>
+            <p>Cuando el sistema frena una venta porque el producto está apartado para otro pedido, quien vende puede
+                pedirle permiso a Gerencia. Gerencia contesta en el Inicio; aquí queda el historial.</p>
+        </field>
+    </record>
+
+    <menuitem id="menu_permisos_venta" name="Ventas por permitir" parent="sale.sale_order_menu"
+              action="accion_permisos_venta" groups="dcasa_base.group_gerencia,base.group_system" sequence="41"/>
+
+    <!-- «Productos por contar»: lo vendido con permiso que quedó sin cuadrar, para cuando hagan inventario. -->
+    <record id="por_contar_list" model="ir.ui.view">
+        <field name="name">dcasa.permiso.venta.linea.por.contar</field>
+        <field name="model">dcasa.permiso.venta.linea</field>
+        <field name="arch" type="xml">
+            <list string="Productos por contar" create="0" edit="0" delete="0"
+                  decoration-danger="existencias_ahora &lt; 0">
+                <field name="producto_id"/>
+                <field name="motivo_contar"/>
+                <field name="existencias_ahora"/>
+                <field name="apartadas_ahora"/>
+                <field name="cantidad" string="Se vendieron"/>
+                <field name="referencia" string="En la venta"/>
+                <field name="decidio_id" string="Lo permitió"/>
+                <field name="decidido_en" string="Desde"/>
+                <field name="despachada_en" optional="show"/>
+                <field name="apartado_para" string="Era de" optional="hide"/>
+                <field name="por_contar" column_invisible="1"/>
+                <field name="cuadrado_en" optional="hide"/>
+                <field name="cuadrado_por" optional="hide"/>
+                <button name="action_ya_se_conto" type="object" string="Ya se contó" class="btn-secondary"
+                        invisible="not por_contar"
+                        confirm="¿Ya contaron este producto en bodega y sus existencias están bien? Sale de la lista."/>
+            </list>
+        </field>
+    </record>
+
+    <record id="por_contar_search" model="ir.ui.view">
+        <field name="name">dcasa.permiso.venta.linea.search</field>
+        <field name="model">dcasa.permiso.venta.linea</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="producto_id"/>
+                <field name="referencia"/>
+                <filter name="por_contar" string="Por contar" domain="[('por_contar', '=', True)]"/>
+                <filter name="ya_contados" string="Ya contados" domain="[('cuadrado_en', '!=', False)]"/>
+                <group>
+                    <filter name="por_producto" string="Producto" context="{'group_by': 'producto_id'}"/>
+                    <filter name="por_motivo" string="Por qué" context="{'group_by': 'motivo_contar'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="accion_por_contar" model="ir.actions.act_window">
+        <field name="name">Productos por contar</field>
+        <field name="res_model">dcasa.permiso.venta.linea</field>
+        <field name="view_mode">list</field>
+        <field name="view_id" ref="por_contar_list"/>
+        <field name="search_view_id" ref="por_contar_search"/>
+        <field name="domain">['|', ('por_contar', '=', True), ('cuadrado_en', '!=', False)]</field>
+        <field name="context">{'search_default_por_contar': 1}</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">No hay productos por contar.</p>
+            <p>Aquí sale lo que se vendió con permiso de Gerencia aunque el sistema lo tenía apartado y quedó sin
+                cuadrar. Cuando hagan inventario, cuenten estos primero: al aplicar el conteo salen solos de la
+                lista.</p>
+        </field>
+    </record>
+
+    <menuitem id="menu_por_contar" name="Productos por contar" parent="stock.menu_stock_adjustments"
+              action="accion_por_contar" sequence="15" groups="dcasa_base.group_gerencia,base.group_system"/>
+
+    <!-- El botón del aviso del freno («Pedir permiso a Gerencia» / «Decidir ahora»): corre como quien lo toca. -->
+    <record id="accion_permiso_desde_pedido" model="ir.actions.server">
+        <field name="name">Permiso de Gerencia para vender lo apartado</field>
+        <field name="model_id" ref="sale.model_sale_order"/>
+        <field name="state">code</field>
+        <field name="code">action = record.action_dcasa_permiso_apartado()</field>
+    </record>
+    <record id="accion_permiso_desde_factura" model="ir.actions.server">
+        <field name="name">Permiso de Gerencia para facturar lo apartado</field>
+        <field name="model_id" ref="account.model_account_move"/>
+        <field name="state">code</field>
+        <field name="code">action = record.action_dcasa_permiso_apartado()</field>
+    </record>
+
+    <!-- En el pedido: en qué va el permiso y el botón para pedirlo (solo si el freno lo va a parar). -->
+    <record id="sale_order_form_permiso" model="ir.ui.view">
+        <field name="name">sale.order.form.dcasa.permiso.apartado</field>
+        <field name="model">sale.order</field>
+        <field name="inherit_id" ref="sale.view_order_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//header" position="inside">
+                <field name="dcasa_apartado_frena" invisible="1"/>
+                <button name="action_dcasa_permiso_apartado" type="object" string="Pedir permiso a Gerencia"
+                        icon="fa-hand-paper-o" class="btn-secondary" groups="!dcasa_base.group_gerencia"
+                        invisible="not dcasa_apartado_frena or dcasa_permiso_texto"
+                        help="Este pedido lleva algo apartado para otro. Si la mercancía sí está en bodega, Gerencia puede permitir la venta."/>
+                <button name="action_dcasa_permiso_apartado" type="object" string="Vender lo apartado"
+                        icon="fa-hand-paper-o" class="btn-secondary" groups="dcasa_base.group_gerencia"
+                        invisible="not dcasa_apartado_frena"
+                        help="Este pedido lleva algo apartado para otro. Mira de quién es y decide: «Sí, véndela» o «No»."/>
+            </xpath>
+            <xpath expr="//sheet" position="before">
+                <div class="alert alert-info mb-0" role="status" invisible="not dcasa_permiso_texto">
+                    <i class="fa fa-hand-paper-o me-2" title="Permiso de Gerencia"/>
+                    <field name="dcasa_permiso_texto" nolabel="1" class="d-inline"/>
+                </div>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="account_move_form_permiso" model="ir.ui.view">
+        <field name="name">account.move.form.dcasa.permiso.apartado</field>
+        <field name="model">account.move</field>
+        <field name="inherit_id" ref="account.view_move_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//header" position="inside">
+                <field name="dcasa_apartado_frena" invisible="1"/>
+                <button name="action_dcasa_permiso_apartado" type="object" string="Pedir permiso a Gerencia"
+                        icon="fa-hand-paper-o" class="btn-secondary" groups="!dcasa_base.group_gerencia"
+                        invisible="not dcasa_apartado_frena or dcasa_permiso_texto"/>
+                <button name="action_dcasa_permiso_apartado" type="object" string="Facturar lo apartado"
+                        icon="fa-hand-paper-o" class="btn-secondary" groups="dcasa_base.group_gerencia"
+                        invisible="not dcasa_apartado_frena"/>
+            </xpath>
+            <xpath expr="//sheet" position="before">
+                <div class="alert alert-info mb-0" role="status" invisible="not dcasa_permiso_texto">
+                    <i class="fa fa-hand-paper-o me-2" title="Permiso de Gerencia"/>
+                    <field name="dcasa_permiso_texto" nolabel="1" class="d-inline"/>
+                </div>
+            </xpath>
+        </field>
+    </record>
+</odoo>

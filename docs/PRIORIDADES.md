@@ -11,16 +11,30 @@ la producción. Apruébalo y punto.»); la revisión adversarial no se salta (re
 **Excepción desde el 2026-11-20: todo cambio de diseño se le muestra en capturas antes/después y espera su «sí»** («antes de cualquier cosa o
 cambio en el diseño me gustaría verlo antes»; ver LEEME_PRIMERO §2).
 
-## Por analizar desde el 2026-12-24: corregir una cotización y tener varias abiertas en el chat (sin programar)
+## Estado al 2026-12-25: Juan corrige la misma cotización (en la rama de trabajo, sin desplegar)
 
-Lo pidió el dueño: analizarlo y **debatirlo antes de construir**. A Baby Caleb le sirvió corregir la misma cotización en el chat; en una mueblería
-puede que el cliente quiera varias a la vez, así que no se copia sin más.
+Programado con el sí del dueño en Chatman (propuesta 7). Espera: (1) el CI completo de la rama; (2) **su sí para subirlo**,
+de noche, Odoo primero y Juan después; (3) después de subir, mirar unos días en Conversaciones cuántas veces Juan corrige,
+arma aparte o pregunta (los avisos del hilo dicen «CORRIGIÓ»). Queda por decidir con capturas si el PDF dice «Corregida».
+En la misma rama viaja el arreglo de Instagram del 24 dic (también pide desplegar Juan).
 
-1. **Cómo está hoy (leído en el código):** la ficha del cliente lista hasta cinco abiertas y tiene «Crear otra»; para corregir una hay que «Abrir en
-   Odoo». El asistente arma otra cotización si algo cambia, y solo reutiliza una idéntica de hace menos de dos horas.
-2. **Falta para decidir:** contar cuántos clientes «cambiaron la misma», cuántos «querían otra aparte», cuántas son repetidas y cuántas no se sabe
-   (solo totales). Los agentes de los tres negocios opinan en Chatman, tema 30.
-3. **Después:** una sola propuesta para el dueño, por negocio. Nada se programa sin su «sí».
+## Estado al 2026-12-24: ramas auditadas; en la rama de trabajo espera el arreglo de Instagram (sin desplegar)
+
+Auditoría de las 31 ramas (pedido del dueño: «nada puede quedar suelto»): todo lo programado está en `main`, salvo dos cosas.
+(1) **Instagram por inicio de sesión envía a `<user_id>/messages`** (venía del PR #183, cerrado sin unir): ya está en la rama
+`claude/merge-rama-to-main-ty3koz`, con `tsc` limpio y 2.867 pruebas de Juan en verde. **No está en producción**: sube con la
+próxima entrega y pide desplegar Juan. No cambia nada en vivo (D'CASA va por la página; esa puerta está apagada) y no se probó
+contra Meta. (2) **El envío de la ficha a Chatman** (PR #181): **unido a `main` el 2026-12-24** con el sí del dueño (squash `d43aedd9`,
+solo el flujo, la regla de `CLAUDE.md` y notas; nada que desplegar). Sigue **apagado** hasta que el dueño ponga la variable
+`CHATMAN_URL` y el secreto `CHATMAN_LLAVE` en GitHub; hasta entonces `que_me_falta` de Chatman no compara D'CASA con las hermanas. Borrar ramas remotas no se puede desde las sesiones (403):
+lo hace el dueño; la lista de las 25 borrables está en la conversación del 24 dic.
+
+## Estado al 2026-12-23 (noche): producción en `d915c4d59d60` (PR #186)
+
+En producción: el arreglo de las facturas de proveedor, el de «Entregas pendientes» y el pago a choferes con cierre semanal
+(apagado). Sigue, en este orden: (1) el dueño enciende «El chofer ve lo que se le paga» cuando quiera; (2) las dos facturas
+de $15 a Alejandro y Carlos con su agente de Chrome; (3) sus tres reglas del pago (viaje fallido, envío gratis, día de corte
+y de pago); (4) una venta con dos viajes de choferes distintos en el cierre semanal; (5) la prueba del WhatsApp interno por QR.
 
 ## Estado al 2026-12-23: pago semanal a los choferes (en producción desde el 23 dic por la noche, `d915c4d59d60`, apagado)
 

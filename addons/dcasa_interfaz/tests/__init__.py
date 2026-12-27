@@ -39,3 +39,4 @@ from . import test_revision_forma_pago
 from . import test_variantes_en_lista
 from . import test_menus_sin_odoo
 from . import test_web_pago_pendiente
+from . import test_titulos_sin_odoo

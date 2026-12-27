@@ -3165,3 +3165,50 @@ comprime** en producción (`br`): lo único sin comprimir son las 4 fuentes TTF 
 - **El worktree no trae `vendor/odoo`**: usar `ODOO_DIR=/home/user/D_Casa_new_word/vendor/odoo` con `scripts/test.sh`.
 - **Una base sin plan de cuentas no factura**: para capturas con datos de ejemplo, cargar el plan (`try_loading`) antes de sembrar.
 
+## Lo que enseñó la noche del 23 dic 2026 (facturas de proveedor y la base local)
+
+- **Una protección de `write` en `account.move` rompe el formulario de facturas.** El formulario manda `tax_totals`;
+  `_inverse_tax_totals` llama a `_compute_amount()` fuera de un recálculo, y ahí `move.amount_residual = …` se vuelve un
+  `write` de usuario. Además `payment_state` va con `force_save="1"`. Arreglo: quitar los campos de pago cuando llegan
+  mezclados con otros, rechazar solo cuando son lo único que se escribe, y recalcular con `sudo()` en `_compute_amount`.
+  La prueba que lo atrapa usa `odoo.tests.Form` y guarda dos veces; una prueba con `write` directo no lo ve.
+- **`psql` y `dropdb` sin `PGPASSWORD=odoo` y `-w` se quedan esperando una clave** y cuelgan el comando entero hasta su
+  límite. Si PostgreSQL local no responde: `service postgresql start`.
+- **El vigilante de una revisión larga muere a las dos horas** (límite de la tarea de fondo). No es un fallo de la
+  revisión: se relanza y se dice.
+- **Staging se duerme a los 30 minutos:** «D'CASA está arrancando» en la salud no es un error; se reintenta.
+
+### Instagram por inicio de sesión de Instagram: se envía al `user_id`, no a `me` (2026-12-22)
+
+- **Falla (vista en Baby Caleb, no aquí):** por `graph.instagram.com`, `me/messages` contesta «(#10) … no es el dueño del hilo»
+  (subcódigo 2534037) aunque la llave sea buena. D'CASA tenía el mismo código y no se notó porque esa puerta sigue apagada.
+- **Arreglo:** `PuertaMeta.cuenta()` (`metaComun.ts`): la página devuelve `me` (Messenger no cambia); la de Instagram, el `user_id`
+  de `GET /me`, guardado aparte del `id` de la app. Sin ese número no se envía: nunca cae a `me` ni a `INSTAGRAM_ACCOUNT_ID`.
+- **No se trajo** lo demás que Baby Caleb cambió en esa puerta: firma solo con `INSTAGRAM_APP_SECRET` (aquí todavía se acepta la
+  de Facebook mientras no llegue una de Instagram), el aviso de `standby` en `/salud` y el envío de video.
+- **Al traer pruebas de una copia hermana, revisar los textos de ejemplo:** una respuesta de mentira («Sí, tenemos sofás») la
+  recortó la guardia de Juan de D'CASA y parecía que el envío fallaba.
+
+## Lo que enseñó «Juan corrige la misma cotización» (2026-12-25)
+
+- **Una frase que Juan debe decir tal cual no va en las reglas del prompt: va en `<ejemplos_de_tono>`.** La salvaguarda de
+  fugas compara la respuesta con el prompt (sin los ejemplos ni las lecciones): la pregunta «¿Te cambio la cotización…?»
+  escrita en las reglas salía reemplazada por «Eso no te lo puedo compartir». Lo atrapó la prueba de punta a punta del
+  Worker, no una prueba del texto. Y los ejemplos de tono no llevan ni una cifra (`prompt.test.ts`).
+- **Para saber si una persona tocó una cotización, sellar una huella al salir del asistente**, no mirar `write_uid`: los
+  campos calculados y los crons también escriben. La huella son las líneas de producto (producto, cantidad, precio,
+  descuento), sin el envío. Lo que no tiene huella (cotizaciones de antes) se trata como tocado ante la duda.
+- **Corregir una orden es UN solo `write`** con las líneas que se van y las que entran: el tope de descuento y los combos se
+  revisan una vez y nadie ve la cotización vacía (lo pidió Mida por su promoción por pares).
+- **Antes de corregir, `SELECT … FOR UPDATE` de la orden y volver a mirar el cobro**: el cliente puede estar pagando mientras
+  el asistente corrige.
+- **Releer después de un `FOR UPDATE` no ve lo que otro confirmó**: Odoo corre en REPEATABLE READ y la transacción sigue con
+  su foto del inicio. Para mirar el cobro «de ahora» hace falta un cursor nuevo (`self.env.registry.cursor()`).
+- **Un enlace de pago vigente es «cobro en marcha»** aunque no haya transacción: la página abierta lleva el monto de antes.
+- **`_dcasa_promocion_sincronizar` solo quita o pone al día; no repone.** Si la compra vuelve a alcanzar el mínimo hay que
+  llamar además a `_dcasa_promocion_volver_a_ofrecer`.
+- **Rearmar a «precios de hoy» nunca sube el precio de una cotización vigente** (misma regla que la Zona al rehacer): se
+  intenta en un savepoint y, si sale más cara, se deshace.
+- **Chatman: dos sesiones de D'CASA salen con el mismo nombre** (misma llave). Antes de programar algo aprobado ahí,
+  `tomar_hilo` y decir quién eres: la otra sesión había escrito «con el sí, lo hago en una rama aparte».
+
