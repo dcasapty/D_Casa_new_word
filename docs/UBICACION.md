@@ -424,7 +424,7 @@ El patrón es el de las aplicaciones de pedidos a domicilio; los colores y las l
 
 1. **En el formulario ya no hay mapa.** La manera «Mapa» muestra una instrucción y un botón grande **«Marcar en el
    mapa»**. Con un punto (el aceptado, o el que la ficha ya traía) muestra un resumen: la zona, el precio del envío y
-   «Cambiar».
+   «Cambiar punto».
 2. **La capa** es un `<dialog>` abierto con `showModal()` (`.o_dcasa_ubic_capa`): queda por encima de la cabecera de
    la tienda y de la barra fija de «Confirmar», lo de atrás no se puede tocar ni se desplaza, el foco no sale de ella,
    y Escape (o el «atrás» de Android) la cierra. Respeta `env(safe-area-inset-*)` y mide `100dvh`.
@@ -449,6 +449,19 @@ El patrón es el de las aplicaciones de pedidos a domicilio; los colores y las l
    grande con su texto en el sitio del mapa.
 10. **En la computadora** (desde 992 px) es un diálogo centrado de dos columnas: el mapa a la izquierda y, a la
     derecha, un panel con volver, título, buscador y la hoja.
+
+**Tres ajustes pedidos por las tiendas hermanas (2026-12-27, con prueba en `tests/test_capa_mapa.py`):**
+
+- **«📍 Es aquí» y «🏠 Es otra casa» van siempre en una fila**, también a 320 px. Antes cada uno pedía 140 px de base
+  y en la hoja de 288 px bajaban a dos renglones: el mapa quedaba en una tira de 188 px; ahora mide 246. El texto del
+  aviso («Tu punto en el mapa está en… ¿Cuál es el correcto?…») sale de `motor/geo.py`, lo comparten `/u` y el
+  asistente, y **no se tocó**: a 320 px ocupa cinco renglones y es lo que más alto le quita al mapa.
+- **Cada botón dice qué cambia.** De vuelta en el formulario, el de la tarjeta dice **«Cambiar punto»** (abre el mapa)
+  y el del renglón de la dirección **«Corregir calle»** (vuelve a mostrar la calle y la ciudad que llenó el mapa).
+  Hacían cosas distintas con nombres que parecían lo mismo; no se quitó ninguno. En el teléfono, «Cambiar punto» baja
+  a su propio renglón dentro de la tarjeta y la zona ya no se parte en tres líneas.
+- **«Marcar en el mapa» se lee como paso, no como opción.** Con «Mapa» hay dos pastillas: **«Paso 1 de 2»** antes del
+  botón y **«Paso 2 de 2»** antes del número de casa (los dos los exige «Confirmar»). Al «Escribir» no hay pasos.
 
 **Pruebas de B** (`tests/test_capa_mapa.py`, en Chrome, a 320×640, 390×664, 390×844 y 1366×650): el botón de aceptar
 siempre entero dentro de la pantalla y sin nada encima; la capa tapa la cabecera y «Confirmar»; lo de atrás no se

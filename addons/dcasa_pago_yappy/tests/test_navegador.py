@@ -171,8 +171,25 @@ class TestElBotonDeYappyEnElNavegador(PagoVisualDatos, ChromeMovilCase):
                 return 1;
             })();""")
         self.assertEqual(self._evaluar(browser, PREPARAR_EL_FALSO % {'falla_el_script': falla_el_script}), 'listo')
+        # El pedido se busca con el navegador abierto: las peticiones de la página usan el mismo cursor que la prueba y
+        # dos lecturas a la vez fallan al azar («no results to fetch», CI del 2026-12-27 en website_dcasa). La página
+        # ya terminó de cargar; por si queda alguna petición en curso, se espera a que acabe antes de leer.
+        self._wait_remaining_requests()
         return self.env['sale.order'].sudo().search(
             [('partner_id', '=', self.cliente.id), ('website_id', '=', self.website.id)], order='id desc', limit=1)
+
+    def _esperar_la_pagina_de_estado(self, browser):
+        """Espera a que ``/payment/status`` termine de arrancar (su JavaScript ya pidió todo lo que pide al abrir)."""
+        lista = ("location.pathname === '/payment/status' && document.readyState === 'complete'"
+                 " && !!document.body && document.body.getAttribute('is-ready') === 'true'")
+        for _vez in range(150):
+            try:
+                if self._evaluar(browser, lista):
+                    return True
+            except ChromeBrowserException:      # un instante, mientras la página cambia, no hay página «activa»
+                pass
+            time.sleep(0.1)
+        self.fail('la página de estado no terminó de cargar')
 
     def _correr(self, browser, codigo):
         return self._evaluar(browser, '(() => {' + codigo + '})()')
@@ -785,6 +802,11 @@ class TestElBotonDeYappyEnElNavegador(PagoVisualDatos, ChromeMovilCase):
                 if historial['entries'][historial['currentIndex']]['url'].endswith('/payment/status'):
                     break
                 time.sleep(0.1)
+            # Que la página de estado termine de arrancar ANTES de cerrar Chrome. Cerrarlo a media carga corta la
+            # descarga de las traducciones de la página nueva, y esa página lo anota como un error de consola
+            # («TypeError: Failed to fetch» en fetchTranslations): Odoo lo escribe como ERROR y scripts/test.sh pone
+            # la corrida en rojo aunque la prueba pase (CI del 2026-12-27; aquí salió a la primera).
+            self._esperar_la_pagina_de_estado(browser)
         direcciones = [entrada['url'].split('?')[0] for entrada in historial['entries']]
         self.assertTrue(direcciones[historial['currentIndex']].endswith('/payment/status'), direcciones)
         self.assertFalse([d for d in direcciones if d.endswith('/shop/payment')],

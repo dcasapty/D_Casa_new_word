@@ -3273,3 +3273,46 @@ comprime** en producción (`br`): lo único sin comprimir son las 4 fuentes TTF 
   devuelve el mapa al del formulario. Varias protecciones de la opción A sobran, y se quitaron.
 - **Dos agentes corriendo pruebas a la vez en la misma máquina:** cada uno con su base y su puerto (`DB_NAME`,
   `HTTP_PORT` de `scripts/test.sh`); `dcasa_test` y el 8169 son los de fábrica y se pisan.
+
+
+## Lo que enseñó encender las pruebas de navegador en el CI (2026-12-27)
+
+La primera corrida completa con Chrome (12 988 pruebas, Chrome 158 en ubuntu-24.04) tardó **3 h 37 min** (antes, sin
+navegador, bastante menos: contar con ~3 h 40 por intento) y salió roja por cuatro cosas, **las cuatro reproducidas
+aquí con el mismo Chrome 158** menos la tercera, que es de azar. Ninguna era del cambio que se estaba subiendo: eran
+viejas y nadie las veía porque Odoo saltaba esas pruebas.
+
+- **Un ERROR en el registro pone la corrida en rojo aunque todas las pruebas pasen.** `scripts/test.sh` busca
+  cualquier línea ` ERROR ` del registro. Odoo escribe como ERROR cada `console.error` de la página que tiene
+  abierta. Al leer un registro rojo: contar las líneas ERROR, no solo el «N failed, M error(s)» del final (decía
+  «2 failed, 1 error» y había una cuarta).
+- **`TestContratoVisual.test_03` («la hero cambió de tamaño: (195, 371) → (195, 372)»).** La portada no cambió: las
+  371 filas de la referencia salen idénticas (0,00 %). El hero del celular mide una fracción (`88svh` de 844 px =
+  742,72 px) y la captura se pedía con ese alto fraccionario: cuántas filas trae lo decide el redondeo de Chrome, que
+  cambió entre versiones (742 antes, 743 ahora). **Arreglo:** el alto del recorte se pide entero (hacia abajo); el
+  tamaño se sigue exigiendo exacto y la comparación de píxeles no se tocó. **Regla:** una captura con un lado
+  fraccionario depende del redondeo del navegador; se recorta a píxeles enteros.
+- **`TestLegibilidadBuscadorMovil` (a 360 px, «130,375 no cabe en 105»).** Defecto de verdad de la tienda: en el
+  cajón del menú se leía «Busca un mue…». Solo pasa con `dcasa_buscar_foto` instalado (la cámara dentro de la caja),
+  por eso con el módulo solo pasaba. Dos causas: los 23 px de relleno derecho que Odoo le deja al campo, y que un
+  `<input type="search">` reserva sitio para su «×» de borrar aunque esté vacío. **Arreglo** (estilos, en
+  `dcasa.scss`): 6 px de relleno y la «×» fuera mientras el campo está vacío; a 320 px, además, la lupa de 44 px.
+  El texto no se cambió. **Ojo al medir:** en Chrome el `clientWidth` de un campo de texto ya viene sin rellenos, y
+  `getComputedStyle(campo, '::-webkit-search-cancel-button')` no lee ese pseudoelemento (devuelve lo del campo).
+- **`TestPagoEnElCelular` («psycopg2.ProgrammingError: no results to fetch»).** Con Chrome abierto
+  (`allow_requests`), Odoo suelta el candado de las pruebas y las peticiones de la página usan **el mismo cursor**
+  que la prueba. La prueba leía `self.producto.product_tmpl_id.id` con la página todavía bajando fotos: dos lecturas a
+  la vez en un cursor. A 360 pasó porque el dato estaba en memoria; a 390 (segunda vuelta, memoria limpia) fue a la
+  base. **Arreglo:** los ids se leen en `setUpClass` y el pedido se busca después de cerrar el navegador (lo mismo
+  en `test_legibilidad.py`; en `dcasa_pago_yappy/tests/test_navegador.py`, que necesita el pedido a mitad de camino,
+  se espera antes con `_wait_remaining_requests()`). **Regla
+  (ya estaba apuntada en `dcasa_ubicacion`): con el navegador abierto, el hilo de la prueba no toca la base.** Para
+  cazar los que pasan por suerte: lanzar Odoo con un envoltorio que avise cuando el hilo principal ejecuta una
+  consulta con `odoo.tests.common._registry_test_lock.count == 0` y haya hilos `odoo.service.http.request.*` vivos.
+- **`dcasa_pago_yappy` · «TypeError: Failed to fetch» en `fetchTranslations`.** La prueba salía en cuanto el historial
+  decía `/payment/status` y cerraba Chrome con esa página a medio arrancar: la descarga de traducciones se cortaba y la
+  página lo anotaba como error. **Arreglo:** esperar a que la página termine de arrancar (`is-ready`) antes de
+  cerrar. **Regla:** antes de cerrar Chrome o de navegar a otra página, esperar el `is-ready` de la que está abierta
+  (la misma causa que la del carrito de `abrir_checkout`, más arriba).
+- **Los contratos visuales en el CI quedaron lejos del tope:** 1,6 % como mucho con tolerancia de 6 %.
+

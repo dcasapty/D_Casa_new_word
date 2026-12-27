@@ -71,13 +71,17 @@ class TestLegibilidadColor(ChromeMovilCase):
                                                 f'{medida["fondo"]}')
 
     def test_pasos_del_carrito_que_aun_no_tocan_se_leen(self):
+        # Los ids se leen ANTES de abrir el navegador: con Chrome abierto las peticiones de la página usan el mismo
+        # cursor que la prueba, y leer la base a la vez falla al azar («no results to fetch», CI del 2026-12-27 en
+        # test_pago_celular.py; aquí pasaba por suerte).
+        plantilla, variante = self.producto.id, self.producto.product_variant_id.id
         with self._chrome_movil(390) as browser:
             self._abrir(browser, '/shop')
             agregado = self._evaluar(browser, f"""
                 fetch('/shop/cart/add', {{method: 'POST', headers: {{'Content-Type': 'application/json'}},
                     body: JSON.stringify({{jsonrpc: '2.0', method: 'call', params: {{
-                        product_template_id: {self.producto.id},
-                        product_id: {self.producto.product_variant_id.id}, quantity: 1}}}})
+                        product_template_id: {plantilla},
+                        product_id: {variante}, quantity: 1}}}})
                 }}).then((r) => r.json()).then((j) => !j.error)
             """)
             self.assertTrue(agregado, 'la cama entró al carrito')
@@ -212,7 +216,21 @@ class TestLegibilidadBuscadorMovil(ChromeMovilCase):
             lienzo.font = cs.fontStyle + ' ' + cs.fontWeight + ' ' + cs.fontSize + ' ' + cs.fontFamily;
             const texto = lienzo.measureText(campo.placeholder).width;
             const util = campo.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
-            return { placeholder: campo.placeholder, texto, util, etiqueta: campo.getAttribute('aria-label') };
+            // La caja de verdad: el ancho del campo menos sus rellenos y bordes. (`util` es más estricta: en Chrome
+            // el `clientWidth` de un campo de texto ya viene sin los rellenos, así que los resta dos veces. Se deja
+            // como estaba para 360 y 390; a 320 se mide la caja de verdad.)
+            const caja = campo.getBoundingClientRect().width - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight)
+                - parseFloat(cs.borderLeftWidth) - parseFloat(cs.borderRightWidth);
+            const lupa = campo.closest('.input-group').querySelector('.oe_search_button').getBoundingClientRect();
+            const camara = campo.closest('.input-group').querySelector('.o_dcasa_foto_boton');
+            return { placeholder: campo.placeholder, texto, util, etiqueta: campo.getAttribute('aria-label'), caja,
+                     // La «×» de borrar: `getComputedStyle` no lee ese pseudoelemento, así que se busca la regla.
+                     equis: [...document.styleSheets]
+                         .flatMap((h) => { try { return [...h.cssRules]; } catch { return []; } })
+                         .filter((r) => /#top_menu_collapse_mobile .*:placeholder-shown::-webkit-search-cancel-button/
+                             .test(r.selectorText || '')).map((r) => r.style.display).join(),
+                     letra: parseFloat(cs.fontSize), lupa: [lupa.width, lupa.height],
+                     camara: camara ? camara.getBoundingClientRect().width : null };
         })()
     """
 
@@ -225,6 +243,27 @@ class TestLegibilidadBuscadorMovil(ChromeMovilCase):
                 self.assertEqual(medida['placeholder'], PLACEHOLDER)
                 self.assertLessEqual(medida['texto'], medida['util'], f'se cortaría: {medida}')
                 self.assertEqual(medida['etiqueta'], 'Buscar en el catálogo')
+                # Lo que NO se sacrifica para que quepa: la letra de 16 px (menos, y el iPhone acerca la pantalla al
+                # tocar el campo) ni los 44 px de la lupa y de la cámara (si «Busca con una foto» está instalado).
+                self.assertGreaterEqual(medida['letra'], 16)
+                self.assertGreaterEqual(min(medida['lupa']), 43.9, f'la lupa, de 44 px o más: {medida}')
+                if medida['camara'] is not None:
+                    self.assertGreaterEqual(medida['camara'], 43.9, f'la cámara, de 44 px o más: {medida}')
+
+    def test_en_el_telefono_mas_angosto_tambien_cabe(self):
+        """A 320 px (el teléfono más chico que se prueba en la tienda) el texto de ayuda cabe en la caja de verdad del
+        campo, con la «×» de borrar fuera mientras está vacío (vacío reservaba su sitio sin verse)."""
+        with self._chrome_movil(320) as browser:
+            browser.navigate_to(self.base_url() + '/shop', wait_stop=True)
+            self.assertTrue(browser._wait_ready())
+            medida = self._evaluar(browser, self.MEDIR_PLACEHOLDER)
+        self.assertEqual(medida['placeholder'], PLACEHOLDER)
+        self.assertEqual(medida['equis'], 'none', 'vacío, el campo no reserva sitio para la «×» de borrar')
+        self.assertLessEqual(medida['texto'], medida['caja'], f'se cortaría: {medida}')
+        self.assertGreaterEqual(medida['letra'], 16)
+        self.assertGreaterEqual(min(medida['lupa']), 43.9, f'la lupa, de 44 px o más: {medida}')
+        if medida['camara'] is not None:
+            self.assertGreaterEqual(medida['camara'], 43.9, f'la cámara, de 44 px o más: {medida}')
 
 
 @tagged('post_install', '-at_install')

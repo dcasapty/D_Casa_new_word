@@ -83,7 +83,19 @@ ABRIR = """
     const capa = $('.o_dcasa_ubic_capa'), abrir = $('.o_dcasa_ubic_abrir');
     const s = { antes: { capa: capa.open, mapa: !!caja('.o_dcasa_ubic_mapa'), buscador: !!caja('.o_dcasa_ubic_buscar'),
                          guia: $('.o_dcasa_ubic_guia').textContent.replace(/\\s+/g, ' ').trim(),
-                         alto_abrir: Math.round(caja(abrir).height), resumen: resumen() } };
+                         alto_abrir: Math.round(caja(abrir).height), resumen: resumen(),
+                         // Los dos pasos, numerados: la pastilla del 1 va antes del botón y la del 2 antes del
+                         // número de casa. Al «Escribir» no hay pasos.
+                         pasos: [...document.querySelectorAll('.o_dcasa_ubic_paso')].filter((e) => caja(e))
+                             .map((e) => e.textContent.trim()),
+                         orden_pasos: caja('.o_dcasa_ubic_guia .o_dcasa_ubic_paso').bottom <= caja(abrir).top
+                             && caja(abrir).bottom <= caja('.o_dcasa_ubic_paso_casa').top
+                             && caja('.o_dcasa_ubic_paso_casa').bottom <= caja('#o_dcasa_referencia').top } };
+    $('#o_dcasa_modo_escrita').click();
+    await esperar(100);
+    s.antes.pasos_al_escribir = [...document.querySelectorAll('.o_dcasa_ubic_paso')].filter((e) => caja(e)).length;
+    $('#o_dcasa_modo_mapa').click();
+    await esperar(100);
     // Lo que la capa tiene que tapar: la cabecera de la tienda y la barra (o el botón) de «Confirmar».
     abrir.scrollIntoView({ block: 'center' });
     await esperar(300);
@@ -241,13 +253,24 @@ OTRO_DISTRITO = """
     const s = { ve: ver(), cruce: $('.o_dcasa_ubic_cruce').textContent,
                 botones: [visible('.o_dcasa_ubic_si'), entero('.o_dcasa_ubic_cruce_si'),
                           entero('.o_dcasa_ubic_cruce_no'),
-                          Math.round(caja('.o_dcasa_ubic_cruce_no').height)] };
+                          Math.round(caja('.o_dcasa_ubic_cruce_no').height)],
+                // Los dos en UNA fila (también a 320 px), sin que el texto se corte, y el mapa que queda a la vista.
+                fila: ['.o_dcasa_ubic_cruce_si', '.o_dcasa_ubic_cruce_no'].map((q) => {
+                    const e = $(q), r = caja(e);
+                    return [Math.round(r.top), Math.round(r.left), Math.round(r.right), e.scrollWidth <= e.clientWidth];
+                }),
+                alto_mapa: Math.round(caja('.o_dcasa_ubic_mapa_marco').height) };
     $('.o_dcasa_ubic_cruce_no').click();
     s.otra_casa = [document.activeElement.className, $('.o_dcasa_ubic_aviso').textContent, $('.o_dcasa_ubic_capa').open,
                    ocultos()[3]];
     $('.o_dcasa_ubic_cruce_si').click();
     await esperar(200);
     s.es_aqui = [$('.o_dcasa_ubic_capa').open, ocultos().slice(3), resumen(), $('[name=street]').value];
+    // De vuelta en el formulario: cada botón dice qué cambia.
+    const cambiar = $('.o_dcasa_ubic_cambiar_punto');
+    s.cambiar = [cambiar.textContent.trim(), cambiar.scrollWidth <= cambiar.clientWidth,
+                 Math.round(caja(cambiar).height), caja(cambiar).right <= caja('.o_dcasa_ubic_punto_datos').right];
+    s.corregir = $('.o_dcasa_ubic_corregir').textContent.trim();
     return s;
 })()
 """
@@ -421,8 +444,13 @@ class TestCapaDelMapa(_SinClaves, ChromeMovilCase):
                 antes, capa = r['antes'], r['capa']
                 self.assertEqual((antes['capa'], antes['mapa'], antes['buscador']), (False, False, False),
                                  f'{donde}: en el formulario no hay mapa ni buscador')
-                self.assertEqual(antes['guia'], 'Toca «Marcar en el mapa»: tu calle y tu ciudad se llenan solas. Solo '
-                                                'falta tu número de casa.')
+                self.assertEqual(antes['guia'], 'Paso 1 de 2 Toca «Marcar en el mapa»: tu calle y tu ciudad se llenan '
+                                                'solas.')
+                self.assertEqual(antes['pasos'], ['Paso 1 de 2', 'Paso 2 de 2'],
+                                 f'{donde}: marcar el punto se lee como el primer paso, no como una opción')
+                self.assertTrue(antes['orden_pasos'],
+                                f'{donde}: paso 1, el botón, paso 2 y el número de casa, en orden')
+                self.assertEqual(antes['pasos_al_escribir'], 0, f'{donde}: al «Escribir» no hay pasos')
                 self.assertGreaterEqual(antes['alto_abrir'], 56, '«Marcar en el mapa», un botón grande')
                 self.assertEqual((antes['resumen']['datos'], antes['resumen']['abrir']), (False, True))
                 self.assertTrue(capa['modal'], f'{donde}: es un diálogo modal (lo de atrás no se puede tocar)')
@@ -599,6 +627,13 @@ class TestCapaDelMapa(_SinClaves, ChromeMovilCase):
                 self.assertFalse(si, '«📍 Es aquí» / «🏠 Es otra casa» en lugar de «Sí, aceptar»')
                 self.assertTrue(es_aqui and otra_casa, f'{donde}: los dos botones, enteros en la pantalla')
                 self.assertGreaterEqual(alto, 48)
+                (arriba_si, _izq, derecha_si, cabe_si), (arriba_no, izquierda_no, _der, cabe_no) = r['fila']
+                self.assertEqual(arriba_si, arriba_no, f'{donde}: los dos botones en UNA fila {r["fila"]}')
+                self.assertLessEqual(derecha_si, izquierda_no, f'{donde}: uno al lado del otro, sin montarse')
+                self.assertTrue(cabe_si and cabe_no, f'{donde}: el texto de los dos botones cabe entero {r["fila"]}')
+                if tamano[:2] == (320, 640):
+                    # Con los botones uno debajo del otro quedaban 188 px de mapa; en una fila, 58 más.
+                    self.assertGreaterEqual(r['alto_mapa'], 240, f'{donde}: el mapa no queda en una tira')
                 foco, aviso, abierta, confirmada = r['otra_casa']
                 self.assertIn('o_dcasa_ubic_buscar', foco, '«Es otra casa» lleva al buscador')
                 self.assertEqual(aviso, '🔍 Busca la barriada de esa casa 👆 (o vuelve y toca «Escribir»)')
@@ -608,6 +643,11 @@ class TestCapaDelMapa(_SinClaves, ChromeMovilCase):
                 self.assertEqual(ocultos, ['1', '1'], 'solo «📍 Es aquí» manda el sí del cruce')
                 self.assertTrue(resumen['datos'] and resumen['listo'])
                 self.assertEqual(calle, 'San Ensayito, calle 8', 'lo escrito manda')
+                texto, cabe, alto_cambiar, dentro = r['cambiar']
+                self.assertEqual(texto, 'Cambiar punto', 'el botón de la tarjeta dice qué cambia: el punto del mapa')
+                self.assertTrue(cabe and dentro, f'{donde}: «Cambiar punto» cabe entero en la tarjeta')
+                self.assertGreaterEqual(alto_cambiar, 48)
+                self.assertEqual(r['corregir'], 'Corregir calle', 'y el del renglón de la dirección, la calle')
 
     def test_7_sin_senal_se_reintenta_en_la_hoja(self):
         r = self._recorrer(SIN_SENAL, TAMANOS[0])

@@ -238,6 +238,18 @@ $dcasa-ubic-control: #8C93A6;               // borde de un campo: 3:1 sobre blan
         }
     }
 
+    // «📍 Es aquí» / «🏠 Es otra casa» van SIEMPRE en una fila, también en el teléfono de 320 px: con 140 px de base
+    // cada uno no cabían (la hoja deja 288) y, uno debajo del otro, la hoja crecía 58 px y el mapa quedaba en una tira
+    // de 188 px. Se reparten el ancho a partes iguales; el texto más largo mide unos 100 px y cabe en los 139.
+    .o_dcasa_ubic_cruce_botones {
+        flex-wrap: nowrap;
+
+        > * {
+            flex: 1 1 0;
+            min-width: 0;
+        }
+    }
+
     .o_dcasa_ubic_cruce_si,
     .o_dcasa_ubic_cruce_no,
     .o_dcasa_ubic_reintentar,
@@ -273,6 +285,24 @@ $dcasa-ubic-control: #8C93A6;               // borde de un campo: 3:1 sobre blan
         b {
             font-weight: 700;
         }
+    }
+
+    // «Paso 1 de 2» (marcar el punto) y «Paso 2 de 2» (el número de casa): una pastilla plana en azul noche.
+    .o_dcasa_ubic_paso {
+        display: inline-block;
+        margin-right: 6px;
+        padding: 2px 10px;
+        border-radius: 999px;
+        background: $dcasa-ubic-navy;
+        color: #fff;
+        font-size: 13px;
+        font-weight: 700;
+        line-height: 1.5;
+        white-space: nowrap;
+    }
+
+    .o_dcasa_ubic_paso_casa {
+        margin: 14px 0 0;
     }
 
     // Con el punto confirmado, la calle y la ciudad que llenó el mapa se resumen en un renglón.
@@ -349,8 +379,9 @@ $dcasa-ubic-control: #8C93A6;               // borde de un campo: 3:1 sobre blan
 .o_dcasa_ubicacion {
     .o_dcasa_ubic_punto_datos {
         display: flex;
+        flex-wrap: wrap;   // en el teléfono angosto «Cambiar punto» baja a su renglón y la zona no se parte en tres
         align-items: center;
-        gap: 12px;
+        gap: 8px 12px;
         padding: 10px 14px;
         border: 2px solid $dcasa-ubic-azul;
         border-radius: 18px;
@@ -362,7 +393,7 @@ $dcasa-ubic-control: #8C93A6;               // borde de un campo: 3:1 sobre blan
     }
 
     .o_dcasa_ubic_punto_textos {
-        flex: 1 1 auto;
+        flex: 1 1 150px;
         min-width: 0;
 
         .o_dcasa_ubic_dato {
@@ -784,6 +815,11 @@ html.o_dcasa_con_capa {
     .o_dcasa_chat_no {
         min-height: 48px;
     }
+}
+
+// Al «Escribir», el número de casa se va con la calle y la ciudad: ahí no hay pasos que numerar.
+.o_dcasa_ubic_casa_fuera .o_dcasa_ubic_paso_casa {
+    display: none;
 }
 
 // «Cambiar» de la página del pedido con la casa marcada: un botón de 48 px (era un enlace de 70×26: auditoría 2).

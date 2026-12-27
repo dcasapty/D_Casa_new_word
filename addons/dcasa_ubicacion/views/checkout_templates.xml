@@ -58,15 +58,17 @@
                              pantalla completa (más abajo) y el punto solo entra al formulario con el «Sí, aceptar» de
                              esa capa. -->
                         <div class="o_dcasa_ubic_punto" aria-live="polite">
-                            <p class="o_dcasa_ubic_guia">Toca <b>«Marcar en el mapa»</b>: tu calle y tu ciudad se llenan solas.
-                                Solo falta tu número de casa.</p>
+                            <!-- Con «Mapa» son dos pasos y los dos hacen falta para seguir (los exige «Confirmar»): marcar
+                                 el punto y escribir el número de casa. Se numeran para que «Marcar en el mapa» se lea
+                                 como el primer paso y no como una opción (pedido de las tiendas hermanas, 2026-12-27). -->
+                            <p class="o_dcasa_ubic_guia"><span class="o_dcasa_ubic_paso">Paso 1 de 2</span> Toca <b>«Marcar en el mapa»</b>: tu calle y tu ciudad se llenan solas.</p>
                             <div class="o_dcasa_ubic_punto_datos d-none">
                                 <div class="o_dcasa_ubic_punto_textos">
                                     <p class="o_dcasa_ubic_dato"><t t-call="dcasa_ubicacion.icono"><t t-set="icono" t-value="'pin'"/></t><span class="o_dcasa_ubic_punto_zona"/></p>
                                     <p class="o_dcasa_ubic_dato o_dcasa_ubic_dato_precio"><t t-call="dcasa_ubicacion.icono"><t t-set="icono" t-value="'camion'"/></t><span class="o_dcasa_ubic_punto_precio"/></p>
                                 </div>
                                 <button type="button" class="btn btn-outline-primary o_dcasa_ubic_cambiar o_dcasa_ubic_cambiar_punto"
-                                        aria-haspopup="dialog">Cambiar</button>
+                                        aria-haspopup="dialog">Cambiar punto</button>
                             </div>
                             <!-- El punto que tiene el formulario necesita algo (lo escrito nombra otro distrito, no hay
                                  señal…): se dice aquí y se resuelve en el mapa. -->
@@ -75,10 +77,12 @@
                                 <t t-call="dcasa_ubicacion.icono"><t t-set="icono" t-value="'mapa'"/></t>Marcar en el mapa</button>
                             <p class="o_dcasa_ubic_ok d-none"><t t-call="dcasa_ubicacion.icono"><t t-set="icono" t-value="'listo'"/></t>Listo</p>
                             <!-- Con el punto aceptado, la calle y la ciudad que llenó el mapa se esconden y se resumen aquí:
-                                 así se ve que ya están y que solo falta el número de casa. «Corregir» las vuelve a abrir. -->
+                                 así se ve que ya están y que solo falta el número de casa. «Corregir calle» las vuelve a abrir
+                                 (el punto se cambia con «Cambiar punto», en la tarjeta de arriba: cada botón dice qué
+                                 cambia). -->
                             <p class="o_dcasa_ubic_resumen d-none">
                                 <span class="o_dcasa_ubic_resumen_texto"/>
-                                <button type="button" class="btn btn-link o_dcasa_ubic_corregir">Corregir</button>
+                                <button type="button" class="btn btn-link o_dcasa_ubic_corregir">Corregir calle</button>
                             </p>
                         </div>
                         <!-- La capa del mapa: un diálogo a pantalla completa (en la computadora, grande y centrado). Arriba,
@@ -153,6 +157,8 @@
                          casa aunque el punto esté bien. Al «Escribir», todo este grupo se va después de la ciudad
                          (checkout_ubicacion.js: ponerCasa). -->
                     <div class="o_dcasa_ubic_casa">
+                    <!-- «Paso 2 de 2» solo con «Mapa» (al «Escribir» este grupo se va con la calle y no hay pasos). -->
+                    <p class="o_dcasa_ubic_paso_casa" aria-hidden="true"><span class="o_dcasa_ubic_paso">Paso 2 de 2</span></p>
                     <label class="col-form-label o_dcasa_ubic_etiqueta" for="o_dcasa_referencia">
                         <t t-call="dcasa_ubicacion.icono"><t t-set="icono" t-value="'casa'"/></t>Número de casa e indicaciones</label>
                     <input type="text" id="o_dcasa_referencia" name="dcasa_referencia" class="form-control" required="required"
