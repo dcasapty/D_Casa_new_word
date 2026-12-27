@@ -402,6 +402,56 @@ instruccion}`; el Worker las trata como escritura (dos llamadas iguales en un tu
 | El QR abre una página **permanente** que deja marcar «entregado» sin iniciar sesión | La página se cierra tras la entrega y no cambia nada |
 | El precio de la zona no entra en la cotización | El precio del envío del checkout sale del punto |
 
+## La franja de confirmar (2026-12-27, acuerdo de las tiendas hermanas)
+
+**Lo que pasaba:** en la página de la dirección, «Sí, aceptar» vivía en una tarjeta debajo del mapa **y** del buscador,
+escondida hasta que llegaba la zona. Quien movía el mapa a mano no la veía aparecer (quedaba bajo la barra fija), y
+«Confirmar» daba por bueno un punto, una zona y un precio de envío que nadie miró. La tienda hermana MidaPTY lo programó
+primero; aquí se trajo y se comprobó contra este código.
+
+**Cómo queda** (`views/checkout_templates.xml`, `static/src/interactions/checkout_ubicacion.js`, `scss/ubicacion.scss`):
+
+1. **Orden:** buscador → mapa → franja de confirmar. El buscador subió encima del mapa.
+2. **La franja** (`.o_dcasa_ubic_tarjeta`) va pegada al borde de abajo del mapa, en el mismo marco, **debajo y no
+   encima** (no tapa el logo ni los controles de Google). Existe desde que abre la página, apagada
+   (`o_dcasa_ubic_sin_punto`).
+3. **Dice siempre qué falta:** «📍 Toca «Mi ubicación» o busca tu barriada», «🔍 Acércate más…», «👆 Ahora mueve el mapa
+   hasta tu puerta», «Viendo tu zona…». Con la zona lista muestra **la zona y el precio del envío** y se enciende «Sí,
+   aceptar».
+4. En la franja viven también el aviso de **otro distrito** («📍 Es aquí» / «🏠 Es otra casa») y «📶 Sin señal. Toca para
+   reintentar».
+5. El renglón vacío del aviso de cruce ya no ocupa sitio.
+6. **La página no se mueve mientras se arrastra el mapa.** Al llegar la zona baja lo justo, y solo si el botón quedó
+   tapado (`alinear(null, true)`); nunca sube. El aviso de «qué falta» que «Confirmar» pone encima del mapa se quita
+   sin que el mapa salte bajo el dedo (`sinSalto`).
+7. **«Confirmar» con un punto puesto a mano** (buscó y movió, o arrastró el mapa) y sin el «sí» pregunta **una vez**, en
+   la misma franja: «👆 ¿Es aquí? Mira la zona y el envío, y toca «Sí, aceptar»». El segundo «Confirmar» cuenta como el
+   «sí». Con la ubicación exacta del teléfono, o con el punto que ya traía, sigue de largo como antes.
+8. El mapa y la franja caben juntos entre la cabecera y la barra fija de «Confirmar». Para eso, en un teléfono bajo
+   (hasta 760 px de alto) el mapa mide el 31 % del alto de la pantalla (unos 200 px a 640) en vez del 40 %; en los más
+   altos y en la computadora mide lo de siempre. Con el aviso de otro distrito (texto largo y dos botones) puede no
+   caber todo: ahí manda el botón.
+
+**Las flechas.** El aviso del mapa ahora sale en la franja y el buscador quedó arriba: «busca tu barriada 👇» apuntaba al
+revés. `mapa_entrega.js` recibe `buscadorArriba` (el checkout lo manda en `true`) y escribe 👆 / «aquí arriba 👆»; la
+página del enlace (`/u`) no lo manda y conserva 👇, porque ahí el aviso sigue encima del buscador. Lo que «Confirmar»
+escribe **encima** del mapa («Ahora mueve el mapa hasta tu puerta») lleva 👇. Regla: una flecha se revisa cada vez que
+se mueve de sitio el texto o lo que señala.
+
+**No cambió** la lógica de zonas ni de precios: solo dónde y cómo se muestra y se confirma.
+
+**La página del enlace (`/u`) queda como estaba.** Tiene su propio mapa y un solo botón «Sí, aquí es» al final de la
+página, apagado hasta que todo esté (con su renglón de «qué falta»). La tarjeta de zona y precio aparece debajo del
+buscador, así que al mover el mapa a mano también puede quedar fuera de la vista; pero para llegar al botón hay que
+bajar pasando por ella, y no hay un segundo botón que confirme sin verla. Traerle la franja es rehacer su orden, sus
+estilos (van dentro de la plantilla) y sus pruebas: **pendiente**, no se hizo aquí.
+
+**Pruebas:** `tests/test_franja.py` mide en Chrome, a 320×640, 360×640, 390×664 y 1366×650, por los tres caminos («Mi
+ubicación», buscar y mover, mover a mano): el pin y el botón se ven a la vez, el mapa y la franja caben enteros, la
+página no se mueve al arrastrar, la pregunta sale una sola vez, lo más alto (aviso de «aproximado» + zona + precio + botón, sin mapa) cabe a 320×640, y las
+flechas. **Estas pruebas solo corren con `websocket-client` y un Chrome**; desde hoy el CI lo instala (ver
+`docs/CONTEXTO_AGENTICO.md`).
+
 ## Dónde está cada cosa
 
 | Pieza | Archivo |
@@ -415,7 +465,7 @@ instruccion}`; el Worker las trata como escritura (dos llamadas iguales en un tu
 | El mapa (navegador) | `static/src/lib/mapa_entrega.js` |
 | Juan y Brian | `models/herramientas.py`, `models/herramientas_casa.py`, `controllers/juan.py`; la auditoría tapada en `dcasa_brian/models/{registro,accion}.py` |
 | Quién recibe, teléfono, foto y «Avisar que llegué» | `motor/casa.py`, `models/res_partner.py`, `views/casa_views.xml`, `views/casa_iconos_templates.xml` |
-| Pruebas | `tests/` (`test_motor`, `test_modelos`, `test_rutas`, `test_brecha_envio`, `test_avisos`, `test_casa_chofer`, `test_auditoria_datos`, `test_auditoria_cliente` con el checkout por HTTP y el navegador) |
+| Pruebas | `tests/` (`test_motor`, `test_modelos`, `test_rutas`, `test_brecha_envio`, `test_avisos`, `test_casa_chofer`, `test_auditoria_datos`, `test_auditoria_cliente` con el checkout por HTTP y el navegador, `test_franja` con la franja de confirmar medida en Chrome) |
 | Los avisos de la entrega (pedir el punto al comprar, «🚚 Sale hoy») | `models/avisos.py`, `models/herramientas_avisos.py`, `views/avisos_views.xml`, `data/avisos_data.xml`; la respuesta en `juan/src/dcasa/prompt.ts` |
 | Borde | `edge/src/routing.ts` (sin caché, secreto fuera del registro), `edge/src/handler.ts` (las dos claves) |
 | Diseño y plan de esta adaptación | [superpowers/specs/2026-11-26-ubicacion-dcasa-diseno.md](superpowers/specs/2026-11-26-ubicacion-dcasa-diseno.md), [superpowers/plans/2026-11-26-ubicacion-dcasa-plan.md](superpowers/plans/2026-11-26-ubicacion-dcasa-plan.md) |

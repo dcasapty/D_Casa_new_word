@@ -24,7 +24,8 @@
  * window.DcasaMapaEntrega.montar(opciones) → { punto(), conMapa(), centrar(lat, lon, zoom, origen, precision),
  *                                              destruir() }
  *   opciones: { mapa: Element|null, clave: string, nonce: string, botonGps: Element, aviso: Element,
- *               permiso: Element|null, alCambiar(estado), alSinMapa(motivo), alFallarGps(codigo) }
+ *               permiso: Element|null, alCambiar(estado), alSinMapa(motivo), alFallarGps(codigo),
+ *               buscadorArriba: bool (el aviso va debajo del buscador: las flechas de «busca tu barriada» apuntan 👆) }
  * window.DcasaMapaEntrega.distanciaM(a, b): los metros entre dos puntos {lat, lon}. tactil(): ¿es un teléfono?
  *   estado: { lat, lon, origen, precision, zoom, bueno, motivo, aproximado }
  *   motivo (si no es bueno): sin_punto, lejos, buscado, impreciso, impreciso_sin_mapa.
@@ -137,6 +138,10 @@
     var sinMapaYa = false;
     var ultimoPuesto = null; // el último punto que dio el GPS o la búsqueda (por si Google no da el centro)
     var avisado = null; // lo último que se le avisó a la página (un «idle» igual no es un punto nuevo)
+    // ¿Hacia dónde queda el buscador desde el aviso? En /u el aviso va ENCIMA del buscador (👇); en el checkout el aviso
+    // vive en la franja de confirmar, DEBAJO del mapa y del buscador (👆). Una flecha al revés manda a buscar donde no es.
+    var FLECHA = op.buscadorArriba ? "👆" : "👇";
+    var AQUI = op.buscadorArriba ? "aquí arriba 👆" : "aquí abajo 👇";
 
     function bueno() {
       if (estado.lat === null) return { bueno: false, motivo: "sin_punto" };
@@ -169,8 +174,8 @@
       else if (p.motivo === "impreciso_sin_mapa")
         texto(op.aviso, tactil()
           ? "📍 Tu teléfono no da la ubicación exacta. Activa la ubicación precisa y toca «Mi ubicación» en tu " +
-            "puerta, o busca tu barriada 👇"
-          : "📍 La computadora no da la ubicación exacta: busca tu barriada 👇 o usa tu celular");
+            "puerta, o busca tu barriada " + FLECHA
+          : "📍 La computadora no da la ubicación exacta: busca tu barriada " + FLECHA + " o usa tu celular");
       else if (p.aproximado)
         texto(op.aviso, "📍 Es aproximado (tu barriada). En tu puerta, toca «Mi ubicación» para que sea exacto");
       else texto(op.aviso, "");
@@ -187,7 +192,7 @@
       if (op.mapa) op.mapa.classList.add("o_dcasa_mapa_sin_mapa");
       if (op.alSinMapa) op.alSinMapa(motivo);
       if (estado.lat === null) {
-        texto(op.aviso, "🗺️ El mapa no cargó. Toca «Mi ubicación» o busca tu barriada 👇");
+        texto(op.aviso, "🗺️ El mapa no cargó. Toca «Mi ubicación» o busca tu barriada " + FLECHA);
         if (op.alCambiar) op.alCambiar(estadoParaFuera());
       } else {
         estado.zoom = null;
@@ -313,7 +318,7 @@
 
     function usarGps() {
       if (!navigator.geolocation) {
-        falloGps(0, "👆 Mueve el mapa hasta tu casa", "Busca tu barriada aquí abajo 👇");
+        falloGps(0, "👆 Mueve el mapa hasta tu casa", "Busca tu barriada " + AQUI);
         return;
       }
       texto(op.aviso, "📍 Buscando…");
@@ -329,16 +334,16 @@
           } catch (e) {
             // Nunca dejar «Buscando…» colgado.
             falloGps(2, "No la encontramos: 👆 mueve el mapa o busca tu barriada",
-              "No la encontramos: intenta otra vez o busca tu barriada 👇");
+              "No la encontramos: intenta otra vez o busca tu barriada " + FLECHA);
           }
         },
         function (error) {
           if (error && error.code === 1) {
             falloGps(1, "🔒 Sin permiso de ubicación: 👆 mueve el mapa o busca tu barriada",
-              "🔒 Sin permiso de ubicación: busca tu barriada aquí abajo 👇");
+              "🔒 Sin permiso de ubicación: busca tu barriada " + AQUI);
           } else {
             falloGps((error && error.code) || 2, "No la encontramos: 👆 mueve el mapa o busca tu barriada",
-              "No la encontramos: intenta otra vez o busca tu barriada 👇");
+              "No la encontramos: intenta otra vez o busca tu barriada " + FLECHA);
           }
         },
         { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 }

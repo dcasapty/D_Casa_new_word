@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
     <!-- Checkout: «¿Dónde te entregamos?» antes de la calle (docs/UBICACION.md). Dos maneras: «Marcar en el mapa» (GPS o
-         mover el mapa bajo el pin fijo, con buscador de barriadas y «¿Es aquí?») o «Escribirla». El punto viaja en campos
+         mover el mapa bajo el pin fijo, con buscador de barriadas arriba y la franja de confirmar pegada abajo) o «Escribirla». El punto viaja en campos
          ocultos dentro del mismo formulario (Odoo lo manda entero con FormData) y lo guarda
          controllers/checkout.py. Lo que el cliente escribe en la calle manda: el mapa solo la llena si está vacía.
          La lógica está en static/src/interactions/checkout_ubicacion.js. -->
@@ -58,6 +58,16 @@
                             <t t-call="dcasa_ubicacion.icono"><t t-set="icono" t-value="'gps'"/></t>Mi ubicación</button>
                         <!-- Como en /u (auditoría 2): un regalo no es «Mi ubicación». -->
                         <p class="o_dcasa_ubic_mini">¿Es para otra casa? Búscala 👇</p>
+                        <!-- El orden (acuerdo de las tiendas hermanas, 2026-12-27): buscador → mapa → franja de confirmar. Antes
+                             el buscador iba entre el mapa y el botón: o se veía el pin o se veía «Sí, aceptar», casi nunca
+                             los dos, y al mover el mapa a mano la tarjeta aparecía fuera de la vista. -->
+                        <div class="o_dcasa_ubic_con_icono">
+                            <t t-call="dcasa_ubicacion.icono"><t t-set="icono" t-value="'buscar'"/></t>
+                            <input type="search" class="form-control o_dcasa_ubic_buscar" autocomplete="off" maxlength="60"
+                                   placeholder="Buscar barriada o lugar" aria-label="Buscar barriada, PH o un lugar conocido"/>
+                        </div>
+                        <ul class="o_dcasa_ubic_lista list-unstyled"/>
+                        <p class="o_dcasa_ubic_permiso"/>
                         <div class="o_dcasa_ubic_mapa_marco">
                             <div class="o_dcasa_ubic_mapa" role="application" aria-label="Mapa: muévelo hasta tu puerta"/>
                             <span class="o_dcasa_ubic_pista"><t t-call="dcasa_ubicacion.icono"><t t-set="icono" t-value="'mover'"/></t>Mueve el mapa</span>
@@ -66,15 +76,12 @@
                                 <circle cx="18" cy="17" r="6" fill="#FED00F"/>
                             </svg>
                         </div>
-                        <p class="o_dcasa_ubic_aviso" aria-live="polite"/>
-                        <p class="o_dcasa_ubic_permiso"/>
-                        <div class="o_dcasa_ubic_con_icono">
-                            <t t-call="dcasa_ubicacion.icono"><t t-set="icono" t-value="'buscar'"/></t>
-                            <input type="search" class="form-control o_dcasa_ubic_buscar" autocomplete="off" maxlength="60"
-                                   placeholder="Buscar barriada o lugar" aria-label="Buscar barriada, PH o un lugar conocido"/>
-                        </div>
-                        <ul class="o_dcasa_ubic_lista list-unstyled"/>
-                        <div class="o_dcasa_ubic_tarjeta d-none" aria-live="polite">
+                        <!-- La franja de confirmar: pegada al borde de abajo del mapa (debajo, no encima: no tapa el logo ni los
+                             controles de Google) y a la vista desde el principio, apagada, diciendo qué falta. Con la zona y
+                             el precio del envío se enciende «Sí, aceptar». Aquí viven también el aviso de cruce (escribió
+                             otro distrito) y el «sin señal». -->
+                        <div class="o_dcasa_ubic_tarjeta o_dcasa_ubic_sin_punto" aria-live="polite">
+                            <p class="o_dcasa_ubic_aviso"/>
                             <p class="o_dcasa_ubic_pregunta">¿Esta es tu dirección?</p>
                             <p class="o_dcasa_ubic_dato o_dcasa_ubic_dato_zona"><t t-call="dcasa_ubicacion.icono"><t t-set="icono" t-value="'pin'"/></t><span class="o_dcasa_ubic_zona"/></p>
                             <p class="o_dcasa_ubic_dato o_dcasa_ubic_dato_precio"><t t-call="dcasa_ubicacion.icono"><t t-set="icono" t-value="'camion'"/></t><span class="o_dcasa_ubic_precio"/></p>

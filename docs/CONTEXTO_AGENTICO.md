@@ -3212,3 +3212,36 @@ comprime** en producción (`br`): lo único sin comprimir son las 4 fuentes TTF 
 - **Chatman: dos sesiones de D'CASA salen con el mismo nombre** (misma llave). Antes de programar algo aprobado ahí,
   `tomar_hilo` y decir quién eres: la otra sesión había escrito «con el sí, lo hago en una rama aparte».
 
+
+## Lo que enseñó «la franja de confirmar» del mapa (2026-12-27)
+
+- **El CI ya instala `websocket-client` en «Tests de Odoo»** (`.github/workflows/ci.yml`, un paso aparte, solo para
+  pruebas; la imagen de producción no lo lleva). Hasta hoy Odoo saltaba en silencio todas las pruebas de navegador
+  («websocket-client module is not installed») en las tres tiendas. **Ojo en la primera corrida:** al encenderlas pueden
+  salir rojos viejos que nadie veía (más arriba hay dos apuntados: `TestInicioTableroEnElNavegador` y
+  `test_03_capturas_de_referencia`), y el trabajo tardará más. Aquí solo se corrió entero `dcasa_ubicacion`; los demás
+  módulos con Chrome no se corrieron. Si el Chrome de la máquina de GitHub no aparece, Odoo vuelve a saltarlas («Chrome
+  executable not found»): mirar el registro de esa primera corrida y contar los «skipped».
+- **Para correrlas aquí** (lo que funcionó el 27 dic): `pg_ctlcluster 16 main start` y un rol `odoo`; Odoo en la
+  versión del submódulo (`git fetch --depth 1 origin <sha de vendor/odoo>` en una carpeta aparte y `ODOO_DIR=…`); un
+  venv de Python 3.12 con `requirements.txt` sin `python-ldap` ni `psycopg2`, más `psycopg2-binary` y
+  `websocket-client`; y `ODOO_BROWSER_BIN=/opt/pw-browsers/chromium` (Odoo lo lee antes de buscar en el `PATH`).
+  Para repetir una sola clase sin reinstalar: `odoo-bin -d <base> -u dcasa_ubicacion --test-enable
+  --test-tags=/dcasa_ubicacion:TestFranjaDeConfirmar --stop-after-init`.
+- **Una página que «no termina de cargar» 1 de cada ~15 veces en Chrome:** la prueba abría el carrito y se iba al
+  checkout mientras el carrito todavía bajaba su JavaScript (`web.assets_frontend_lazy`). La navegación corta esa
+  descarga, Chrome deja tomada la entrada de su caché y la página siguiente espera unos 20 s por el mismo archivo:
+  `is-ready` no llega. **Arreglo:** esperar el `is-ready` de la página anterior antes de navegar (`abrir_checkout`).
+- **Una flecha en un texto es una posición.** Al subir el buscador encima del mapa, «busca tu barriada 👇» quedó al
+  revés. El archivo del mapa lo comparten el checkout y `/u`, que tienen el aviso en sitios distintos: la flecha sale de
+  una opción (`buscadorArriba`), no de un texto fijo. Cada vez que se mueve un bloque, buscar `👇` y `👆`.
+- **Quitar un renglón que está encima de lo que el cliente toca mueve lo que toca.** El aviso de «qué falta» va encima
+  del mapa; al quitarlo mientras arrastraba, el mapa subía 20 px. Se mide el mapa antes y después y se corrige el
+  desplazamiento en el mismo instante (`sinSalto`).
+- **Editar el código mientras corre `scripts/test.sh` da fallas falsas** (ya estaba apuntado; volvió): las pruebas de
+  navegador leen el JavaScript al abrir la página, a mitad de la corrida. Para capturas de antes y después sin tocar
+  el worktree: copiar `addons/` y `scripts/` a una carpeta aparte (`git archive HEAD addons scripts`) y poner ahí la
+  prueba temporal que toma las fotos (`Page.captureScreenshot`).
+- **Al traer un parche de una tienda hermana:** `git apply --exclude` lo que difiere y ese archivo a mano; después,
+  medir de verdad. El parche pasaba sus pruebas y aun así aquí salieron tres cosas: las flechas, el mapa que no cabía
+  entero a 320 × 640 y el salto del mapa.

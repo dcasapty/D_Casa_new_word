@@ -635,7 +635,8 @@ CALLE_VACIA = """
     navigator.geolocation.getCurrentPosition = (ok) =>
         ok({ coords: { latitude: 8.95, longitude: -79.70, accuracy: 10 } });
     $('.o_dcasa_ubic_gps').click();
-    await hasta(() => !!$('.o_dcasa_ubic_zona').textContent.trim() && $('.o_dcasa_ubic_zona').textContent !== '…');
+    const zona = () => $('.o_dcasa_ubic_zona').textContent.trim();
+    await hasta(() => !!zona() && !/^Viendo/.test(zona()));
     // Lo que deja el mapa cuando no sabe la barriada ni el distrito (sin tabla, como en staging): los dos vacíos.
     poner('street', ''); poner('city', '');
     poner('dcasa_referencia', 'Casa 3');
@@ -677,6 +678,10 @@ class TestNavegadorAuditoria2(_SinClaves, ChromeMovilCase):
             browser._websocket_request('Page.addScriptToEvaluateOnNewDocument', params={'source': MAPA_FALSO})
         browser.navigate_to(self.base_url() + '/shop/cart', wait_stop=True)
         self.assertTrue(browser._wait_ready())
+        # Que el carrito termine de cargar su JavaScript ANTES de irse al checkout: si la navegación corta esa descarga
+        # a medias, Chrome deja tomada la entrada de su caché y la página siguiente espera ~20 s por el mismo archivo
+        # («is-ready» no llegaba: 1 de cada ~15 aperturas, 2026-12-27).
+        self._evaluar(browser, LISTO)
         self._evaluar(browser, f"""fetch('/shop/cart/add', {{method: 'POST', headers: {{'Content-Type':
             'application/json'}}, body: JSON.stringify({{jsonrpc: '2.0', method: 'call', params: {self.carrito}}})}})
             .then((r) => r.status)""")
