@@ -56,7 +56,8 @@
     }
     .o_dcasa_pago_motivos { margin-bottom: 8px; }
     .o_dcasa_pago_otro .form-control { flex: 1 1 180px; width: auto; }
-    .o_dcasa_error { grid-column: 1 / -1; margin: 0; }
+    .o_dcasa_error { grid-column: 1 / -1; margin: 0; white-space: pre-line; }
+    .o_dcasa_pago_oferta { grid-column: 1 / -1; .btn { min-height: 44px; } }
 
     // --- Lista o columnas (solo en la computadora) -----------------------------------------------------------------
     .o_dcasa_pagos_vista {

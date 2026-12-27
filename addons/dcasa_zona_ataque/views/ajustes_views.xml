@@ -44,6 +44,7 @@
                             <field name="juan_contesta_plantillas" groups="sales_team.group_sale_manager"/>
                             <field name="horas_seguimiento_1"/>
                             <field name="horas_seguimiento_2"/>
+                            <field name="agente_contesta_por_su_persona" groups="sales_team.group_sale_manager"/>
                             <field name="firma_por_usuario"/>
                             <field name="firma_de_la_zona"/>
                             <field name="minutos_turno"/>

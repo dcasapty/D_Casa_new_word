@@ -2405,3 +2405,19 @@ derecha termina antes del botón de Brian; y la hora que escoges en «Programar�
 
 Pruebas: `test_comprobante_conversaciones.py`, `test_linea_del_pedido_navegador.py` y `dcasa_choferes/tests/test_pedido_linea.py`.
 Capturas: `docs/capturas/linea_pedido_*.png` (con `DCASA_CAPTURAS_DIR`).
+
+## El agente de IA de una persona contesta por ella (2026-12-26, apagado de fábrica)
+
+Ajustes de la Zona › «El agente de IA de una persona contesta los chats de esa persona» (solo lo cambia Gerencia).
+
+- **Apagado (como siempre):** si un cliente espera a una persona de la Zona, o una persona tiene el chat, un agente de
+  IA ya no escribe ahí.
+- **Encendido:** el agente de IA que es cuenta de ESA misma persona (unidas con `unir_cuentas_de_la_zona`) sí puede
+  contestar, por el QR o por el WhatsApp oficial con la ventana abierta. El chat sigue a nombre de la persona y sigue
+  marcado «espera a una persona» hasta que ella lo atienda.
+- **No cambia:** los chats de otras personas, la ventana de 24 horas, «No contactar», la guardia de precios, la pausa
+  de la Zona y que un agente nunca confirma pagos. Un agente sin persona, o de otra persona, sigue bloqueado.
+
+La regla vive en `_za_exigir_turno` (`addons/dcasa_zona_ataque/models/caso_api.py`); pruebas en
+`tests/test_agentes_za_conversaciones.py`.
+

@@ -10,4 +10,35 @@
         <field name="model_id" ref="model_dcasa_bitacora_bodega"/>
         <field name="domain_force">[('company_id', 'in', company_ids)]</field>
     </record>
+
+    <!-- Ventas por permitir: quien pidió ve lo suyo; Gerencia y administradores, todo. Nadie lo escribe a mano. -->
+    <record id="regla_permiso_venta_propia" model="ir.rule">
+        <field name="name">Venta por permitir: quien la pidió ve la suya</field>
+        <field name="model_id" ref="model_dcasa_permiso_venta"/>
+        <field name="groups" eval="[(4, ref('base.group_user'))]"/>
+        <field name="domain_force">[('solicitante_id', '=', user.id)]</field>
+    </record>
+    <record id="regla_permiso_venta_gerencia" model="ir.rule">
+        <field name="name">Venta por permitir: Gerencia ve todas</field>
+        <field name="model_id" ref="model_dcasa_permiso_venta"/>
+        <field name="groups" eval="[(4, ref('dcasa_base.group_gerencia')), (4, ref('base.group_system'))]"/>
+        <field name="domain_force">[(1, '=', 1)]</field>
+    </record>
+    <record id="regla_permiso_venta_empresa" model="ir.rule">
+        <field name="name">Venta por permitir: empresas permitidas</field>
+        <field name="model_id" ref="model_dcasa_permiso_venta"/>
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+    </record>
+    <record id="regla_permiso_venta_linea_propia" model="ir.rule">
+        <field name="name">Producto de venta por permitir: quien la pidió ve la suya</field>
+        <field name="model_id" ref="model_dcasa_permiso_venta_linea"/>
+        <field name="groups" eval="[(4, ref('base.group_user'))]"/>
+        <field name="domain_force">[('permiso_id.solicitante_id', '=', user.id)]</field>
+    </record>
+    <record id="regla_permiso_venta_linea_gerencia" model="ir.rule">
+        <field name="name">Producto de venta por permitir: Gerencia ve todos</field>
+        <field name="model_id" ref="model_dcasa_permiso_venta_linea"/>
+        <field name="groups" eval="[(4, ref('dcasa_base.group_gerencia')), (4, ref('base.group_system'))]"/>
+        <field name="domain_force">[(1, '=', 1)]</field>
+    </record>
 </odoo>

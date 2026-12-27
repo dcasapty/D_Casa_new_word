@@ -13,6 +13,13 @@ import { useSubEnv } from "@odoo/owl";
 import { patch } from "@web/core/utils/patch";
 import { registry } from "@web/core/registry";
 import { Dialog } from "@web/core/dialog/dialog";
+import {
+    ClientErrorDialog,
+    ErrorDialog,
+    NetworkErrorDialog,
+    RedirectWarningDialog,
+    RPCErrorDialog,
+} from "@web/core/errors/error_dialogs";
 import { View } from "@web/views/view";
 import { ActionHelper } from "@web/views/action_helper";
 import { ListRenderer } from "@web/views/list/list_renderer";
@@ -84,6 +91,34 @@ for (const Ayuda of [SaleActionHelper, StockActionHelper]) {
 }
 
 Dialog.defaultProps = { ...Dialog.defaultProps, title: "D'CASA" };
+
+// Los avisos y errores de Odoo traen su nombre en el título («Advertencia de Odoo», «Error del servidor de Odoo»).
+// Aquí no: un aviso con botón («Pedir permiso a Gerencia») se llama «Aviso» y a los demás se les quita el nombre.
+export function tituloSinOdoo(titulo, siQuedaVacio = "Aviso") {
+    const limpio = String(titulo ?? "").replace(/\s*\b(?:(?:de|del|from|of)\s+)?Odoo\b\s*/gi, " ").trim();
+    return limpio || siQuedaVacio;
+}
+patch(RedirectWarningDialog.prototype, {
+    setup() {
+        super.setup();
+        if (/odoo/i.test(String(this.title))) {
+            this.title = "Aviso";
+        }
+    },
+});
+patch(RPCErrorDialog.prototype, {
+    inferTitle() {
+        super.inferTitle();
+        if (this.title) {
+            this.title = tituloSinOdoo(this.title, "Error");
+        }
+    },
+});
+// Estos traen el título fijo en la clase (un texto que se traduce al pintarlo): se limpia al leerlo, no antes.
+for (const Ventana of [ErrorDialog, ClientErrorDialog, NetworkErrorDialog]) {
+    const original = Ventana.title;
+    Object.defineProperty(Ventana, "title", { configurable: true, get: () => tituloSinOdoo(original, "Error") });
+}
 
 const menuUsuario = registry.category("user_menuitems");
 for (const clave of ["documentation", "support", "shortcuts", "odoo_account"]) {

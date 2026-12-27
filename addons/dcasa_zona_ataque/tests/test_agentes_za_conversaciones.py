@@ -221,6 +221,63 @@ class TestResponder(ConversacionesCase):
         self.bien(self.agente_zona, 'pasar_a_persona', {'caso_id': self.caso.id, 'nota': 'Quiere negociar'})
         self.assertIn('espera a una persona', self.no_sale(self.agente_zona, self.chat))
 
+    # -- El agente de IA de una persona contesta por ella (Ajustes de la Zona, apagado de fábrica; 2026-12-26) --
+
+    def el_agente_es_de(self, persona, encendido=True):
+        self.agente_zona.sudo().dcasa_za_cuenta_de_id = persona
+        self.za.sudo().agente_contesta_por_su_persona = encendido
+
+    def test_el_agente_de_la_persona_contesta_aunque_espere_a_esa_persona(self):
+        self.bien(self.agente_zona, 'pasar_a_persona', {'caso_id': self.caso.id, 'nota': 'Quiere negociar'})
+        self.caso.sudo().espera_persona_a_id = self.persona
+        self.el_agente_es_de(self.persona)
+        self.bien(self.agente_zona, 'responder_conversacion', {'conversacion_id': self.chat.id, 'texto': RESPUESTA})
+        self.assertTrue(self.envios(), 'salió por el Worker')
+        self.assertTrue(self.caso.espera_persona, 'sigue esperando a la persona: el agente no la reemplaza')
+        self.assertNotEqual(self.caso.reclamado_por, self.agente_zona, 'el agente no se queda con el chat')
+
+    def test_el_agente_de_la_persona_contesta_el_oficial_que_espera_a_esa_persona(self):
+        """El caso que reportó Stacy: Juan pasó el WhatsApp oficial a una persona y la ventana sigue abierta."""
+        self.del_cliente(self.oficial, 'Quiero hablar con una vendedora', minutos=3)
+        self.caso.sudo().write({'espera_persona': True, 'espera_persona_a_id': self.persona.id})
+        self.assertIn('espera a una persona', self.no_sale(self.agente_zona, self.oficial), 'apagado, como siempre')
+        self.el_agente_es_de(self.persona)
+        datos = self.bien(self.agente_zona, 'responder_conversacion', {
+            'conversacion_id': self.oficial.id, 'texto': RESPUESTA})
+        self.assertEqual(datos['canal'], 'whatsapp_cloud')
+        self.assertEqual([e['canal'] for e in self.envios()], ['whatsapp_cloud'])
+        self.assertTrue(self.caso.espera_persona)
+
+    def test_el_agente_de_la_persona_contesta_el_chat_que_ella_tiene_y_sigue_siendo_de_ella(self):
+        self.Caso.with_user(self.persona).za_tomar(self.caso.id)
+        self.el_agente_es_de(self.persona)
+        self.bien(self.agente_zona, 'responder_conversacion', {'conversacion_id': self.chat.id, 'texto': RESPUESTA})
+        self.assertEqual(self.caso.reclamado_por, self.persona)
+
+    def test_apagado_el_agente_de_la_persona_sigue_sin_escribir(self):
+        self.Caso.with_user(self.persona).za_tomar(self.caso.id)
+        self.el_agente_es_de(self.persona, encendido=False)
+        self.assertIn('Lo atiende Pamela Zona', self.no_sale(self.agente_zona, self.chat))
+
+    def test_el_agente_de_otra_persona_o_sin_persona_no_pasa(self):
+        self.Caso.with_user(self.persona).za_tomar(self.caso.id)
+        self.za.sudo().agente_contesta_por_su_persona = True
+        self.assertIn('Lo atiende Pamela Zona', self.no_sale(self.agente_zona, self.chat), 'sin persona')
+        self.otro_agente_zona.sudo().dcasa_za_cuenta_de_id = self.gerente
+        self.assertIn('Lo atiende Pamela Zona', self.no_sale(self.otro_agente_zona, self.chat), 'de otra')
+
+    def test_si_espera_a_otra_persona_el_agente_no_escribe(self):
+        self.bien(self.agente_zona, 'pasar_a_persona', {'caso_id': self.caso.id, 'nota': 'Quiere negociar'})
+        self.caso.sudo().espera_persona_a_id = self.gerente
+        self.el_agente_es_de(self.persona)
+        self.assertIn('espera a una persona', self.no_sale(self.agente_zona, self.chat))
+
+    def test_con_la_pausa_de_la_zona_tampoco_pasa_el_agente_de_la_persona(self):
+        self.Caso.with_user(self.persona).za_tomar(self.caso.id)
+        self.el_agente_es_de(self.persona)
+        self.za._pausar(self.persona)
+        self.assertIn('pausada', self.no_sale(self.agente_zona, self.chat))
+
     def test_con_la_zona_pausada_no_sale_nada(self):
         self.za._pausar(self.persona)
         mensaje = self.no_sale(self.agente_zona, self.chat)

@@ -15,6 +15,9 @@ Control de lo que sale o cambia en la bodega sin una venta (etapa 4 de PRIORIDAD
 * **Hueco del Inventario físico cerrado**: «Inventario físico», «Desechos», «Deshacer el ajuste» y el desecho desde
   una entrega son de Gerencia (menús y servidor), y ningún movimiento hacia o desde «Ajuste de inventario» lo hace
   quien no es Gerencia, ni por RPC.
+* **Ventas por permitir**: cuando «Lo apartado no se vende» frena a una persona del equipo, puede pedir permiso a
+  Gerencia; Gerencia contesta en el Inicio («Sí, véndela» / «No», con la opción de corregir las existencias), todo
+  queda anotado y lo que quedó sin cuadrar sale en «Productos por contar» (docs/VENTAS_POR_PERMITIR.md).
 * **Alertas diarias por Telegram a Gerencia** (stock bajo, ajustes grandes, cierre de mes y mermas sobre el tope):
   apagadas de fábrica y sin umbrales: cada una sale solo si la dueña la enciende y pone su umbral.
 """,
@@ -34,6 +37,7 @@ Control de lo que sale o cambia en la bodega sin una venta (etapa 4 de PRIORIDAD
         'views/merma_views.xml',
         'views/bitacora_views.xml',
         'views/inventario_views.xml',
+        'views/permiso_venta_views.xml',
         'wizard/resumen_views.xml',
         'wizard/reclamo_views.xml',
         'views/menus.xml',

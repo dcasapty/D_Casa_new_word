@@ -17,6 +17,7 @@
 | Operar el sitio: costos, respaldos, qué hacer si se cae, cómo subir fotos | [OPERACION.md](OPERACION.md) |
 | Usar el Escáner de códigos de barras y las etiquetas | [BARRAS.md](BARRAS.md) |
 | Dar de baja mermas, daños, muestras y regalos; ver la bitácora de bodega; encender las alertas de bodega por Telegram | [EXISTENCIAS.md](EXISTENCIAS.md) |
+| Permitir (o no) la venta de un producto apartado para otro pedido: «Ventas por permitir» y «Productos por contar» | [VENTAS_POR_PERMITIR.md](VENTAS_POR_PERMITIR.md) |
 | Atender conversaciones con Juan: la bandeja, el reparto entre vendedoras, el CRM que se ajusta solo | [JUAN_ODOO.md](JUAN_ODOO.md) |
 | Los canales de Juan: WhatsApp por la API oficial, Telegram, conectar Messenger e Instagram | [JUAN_CANALES.md](JUAN_CANALES.md) |
 | El WhatsApp interno (avisos a los trabajadores por el QR) y validar pagos por WhatsApp o en el Inicio | [WHATSAPP_INTERNO.md](WHATSAPP_INTERNO.md) |

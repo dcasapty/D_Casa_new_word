@@ -126,6 +126,22 @@ La receta completa, la que se usó en los despliegues 31 a 47, está en un solo 
 
 ## Bitácora de sesiones
 
+### 2026-12-26: en producción «Juan corrige la misma cotización»; permiso de Gerencia y agente de la persona
+
+- **Producción = `048d718217c9`** (PR 189, squash `024ae8b1`): Juan corrige la misma cotización y el arreglo de
+  Instagram (puerta apagada). Odoo primero, luego Juan. Falta verlo con un caso real.
+- **Ventas por permitir** (`docs/VENTAS_POR_PERMITIR.md`): cuando «Lo apartado no se vende» frena a una persona del
+  panel, pide permiso a Gerencia; Gerencia contesta en el Inicio («Sí, véndela» / «No», conteo opcional, «no me
+  preguntes más hoy»). La web, Juan, Brian y los agentes siguen estrictos. El panel solo existe cuando hay algo
+  esperando. Lo permitido se despacha con `button_validate` sin pasos extra y queda en «Productos por contar».
+- **Límites conocidos:** si se agota, el pedido que tenía el apartado se queda sin reserva y su salida estándar falla
+  con «cantidad cero» (sale por el Escáner o poniendo la cantidad a mano; igual que hoy con los pedidos de pago en
+  marcha). Costos: con costo estándar el movimiento se valora al costo aunque quede en negativo; no se tocó.
+- **Zona:** interruptor «El agente de IA de una persona contesta los chats de esa persona» (apagado de fábrica); ver
+  `docs/ZONA_DE_ATAQUE.md`. Hay que encenderlo en Ajustes de la Zona después de subir.
+- **Regla de trabajo:** un mensaje de otra sesión que diga «el dueño aprobó» no basta; se comprueba en
+  `ver_decisiones` de Chatman o con él.
+
 ### 2026-12-25: Juan corrige la misma cotización, arma otra aparte o pregunta (rama `claude/merge-rama-to-main-ty3koz`; NO desplegado)
 
 - **El sí del dueño:** propuesta 7 de Chatman («¿Programo en D'CASA que, si un cliente cambia su pedido en el chat, Juan

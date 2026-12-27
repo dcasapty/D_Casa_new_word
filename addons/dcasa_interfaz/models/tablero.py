@@ -267,6 +267,7 @@ class DcasaTablero(models.AbstractModel):
         datos['atajos'] = self._atajos(datos['permisos'])
         datos['meta'] = self._meta_del_mes(hoy)
         datos['pagos_por_validar'] = self._pagos_por_validar()
+        datos['ventas_por_permitir'] = self._ventas_por_permitir()
         if self._puede('sale.order'):
             self._cifras_de_ventas(datos, hoy, propio)
             if not propio:
@@ -302,6 +303,12 @@ class DcasaTablero(models.AbstractModel):
         (``dcasa.za.comprobante``), que decide con su interruptor (apagado de fábrica): sin ese módulo, no sale."""
         Comprobante = self.env.get('dcasa.za.comprobante')
         return None if Comprobante is None else Comprobante._para_inicio()
+
+    def _ventas_por_permitir(self):
+        """Las ventas que esperan el permiso de Gerencia para vender lo apartado (docs/VENTAS_POR_PERMITIR.md). Viven
+        en Control de existencias (``dcasa.permiso.venta``), que decide quién las ve: sin ese módulo, no sale."""
+        Permiso = self.env.get('dcasa.permiso.venta')
+        return None if Permiso is None else Permiso._para_inicio()
 
     def _meta_del_mes(self, hoy):
         """«Tu meta del mes» de quien mira, si participa en el bono por meta de ventas (departamento de Ventas).

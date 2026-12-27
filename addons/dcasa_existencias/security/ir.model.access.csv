@@ -5,3 +5,11 @@ access_config_admin,ajustes de bodega admin,model_dcasa_existencias_config,base.
 access_bitacora_gerencia,bitacora de bodega gerencia,model_dcasa_bitacora_bodega,stock.group_stock_manager,1,0,0,0
 access_resumen_gerencia,resumen de mermas gerencia,model_dcasa_merma_resumen,stock.group_stock_manager,1,1,1,0
 access_reclamo_gerencia,reclamo de mermas gerencia,model_dcasa_merma_reclamo,stock.group_stock_manager,1,1,1,0
+access_permiso_venta_equipo,venta por permitir equipo,model_dcasa_permiso_venta,base.group_user,1,0,0,0
+access_permiso_venta_gerencia,venta por permitir gerencia,model_dcasa_permiso_venta,dcasa_base.group_gerencia,1,1,0,0
+access_permiso_venta_admin,venta por permitir admin,model_dcasa_permiso_venta,base.group_system,1,1,0,0
+access_permiso_venta_linea_equipo,producto de venta por permitir equipo,model_dcasa_permiso_venta_linea,base.group_user,1,0,0,0
+access_permiso_venta_linea_gerencia,producto de venta por permitir gerencia,model_dcasa_permiso_venta_linea,dcasa_base.group_gerencia,1,1,0,0
+access_permiso_venta_linea_admin,producto de venta por permitir admin,model_dcasa_permiso_venta_linea,base.group_system,1,1,0,0
+access_permiso_venta_hoy_gerencia,permiso del dia gerencia,model_dcasa_permiso_venta_hoy,dcasa_base.group_gerencia,1,0,0,0
+access_permiso_venta_hoy_admin,permiso del dia admin,model_dcasa_permiso_venta_hoy,base.group_system,1,0,0,0
