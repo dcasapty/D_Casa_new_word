@@ -126,6 +126,17 @@ La receta completa, la que se usó en los despliegues 31 a 47, está en un solo 
 
 ## Bitácora de sesiones
 
+### 2026-12-27 (después): la opción B del mapa de entrega, «la capa» (su worktree; NO subida, NO desplegada, sin PR)
+
+- **Qué es:** el dueño vio la franja (opción A) y pidió comparar con el patrón de las aplicaciones de pedidos: el mapa
+  como un paso a pantalla completa con una hoja abajo. Quedó programado un commit encima de A: en el formulario, un
+  botón «Marcar en el mapa» (o el resumen del punto con «Cambiar»); la capa trae volver, buscador, mapa, etiqueta sobre
+  el pin, «Mi ubicación» y la hoja con la zona, el precio y «Sí, aceptar». El punto solo entra al formulario con ese
+  «sí». Detalle, comparación y desventajas: `docs/UBICACION.md` › «El mapa de la dirección: dos opciones».
+- **No cambió** la lógica de zonas ni de precios (`controllers/checkout.py`), ni la página `/u`.
+- **Falta:** que la dueña escoja entre A y B con las capturas; y, si es B, verla con Google de verdad, en Safari y en
+  un teléfono (nada de eso se pudo comprobar aquí).
+
 ### 2026-12-27: la franja de confirmar del mapa de entrega (rama de trabajo; NO subida, NO desplegada, sin PR)
 
 - **Qué es:** en la dirección de la tienda, el orden pasa a buscador → mapa → franja de confirmar. La franja va pegada

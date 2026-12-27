@@ -3245,3 +3245,31 @@ comprime** en producción (`br`): lo único sin comprimir son las 4 fuentes TTF 
 - **Al traer un parche de una tienda hermana:** `git apply --exclude` lo que difiere y ese archivo a mano; después,
   medir de verdad. El parche pasaba sus pruebas y aun así aquí salieron tres cosas: las flechas, el mapa que no cabía
   entero a 320 × 640 y el salto del mapa.
+
+
+## Lo que enseñó «la capa del mapa» (opción B del checkout, 2026-12-27)
+
+- **`<dialog>` con `showModal()` da gratis casi todo lo de un diálogo**: queda en la capa superior (encima de la
+  cabecera y de cualquier barra fija, sin pelear por `z-index`), lo de atrás queda inerte, y Escape y el «atrás» de
+  Android llegan como el evento `cancel`. **Dos cosas no las da:** (1) con Tab el foco pasa por la barra del navegador
+  antes de volver (se atrapa a mano, `atraparElFoco`); (2) la página de atrás **se sigue desplazando** con la rueda o
+  el dedo: hay que quitarle el desplazamiento.
+- **`overflow: hidden` va solo en `<html>`.** Puesto también en `<body>` y `#wrapwrap` (que miden el 100 % del alto),
+  la página perdió su alto y saltó arriba del todo al abrir la capa: al cerrarla el cliente quedaba en otro sitio. La
+  prueba lo mide: `scrollY` igual antes y después de abrir.
+- **Una prueba de «no se desplaza» hecha con `scrollBy` no prueba nada** (el código siempre puede desplazar). Se manda
+  el gesto de verdad por CDP (`Input.dispatchMouseEvent` tipo `mouseWheel`; en el teléfono `Input.dispatchTouchEvent`)
+  y se comprueba además que **el mismo gesto sí mueve la página con la capa cerrada**. `Input.synthesizeScrollGesture`
+  no movió nada en ningún caso en este Chrome: habría dado un verde falso.
+- **Un botón apagado de Bootstrap no recibe el puntero** (`pointer-events: none`): `elementFromPoint` en su centro
+  devuelve lo que tiene detrás. Para probar que «nada lo tapa» hay que aceptar a su padre cuando está apagado.
+- **El mapa de mentira no es Google:** `setCenter(getCenter())` le pasaba un objeto con métodos (`lat()`), y el falso
+  esperaba el literal `{lat, lng}`. Al re-centrar se manda siempre el literal, que Google también acepta.
+- **Un mapa creado dentro de algo escondido** (la capa cerrada) mide 0 × 0. Al abrir se le avisa (`alMostrar()`:
+  `resize` y volver a poner el centro). Con el mapa de mentira no se puede comprobar: **mirarlo en staging con Google**.
+- **Borrador y punto del formulario son dos cosas.** Mientras el mapa vivía en la página, mover el mapa era cambiar el
+  punto, y hubo que inventar «des-confirmar», la pregunta única y el ancla. Con la capa, lo que se mueve es un
+  borrador (`ultimo`) y el formulario guarda el suyo (`elMio`): solo «Sí, aceptar» copia uno en otro, y «Volver»
+  devuelve el mapa al del formulario. Varias protecciones de la opción A sobran, y se quitaron.
+- **Dos agentes corriendo pruebas a la vez en la misma máquina:** cada uno con su base y su puerto (`DB_NAME`,
+  `HTTP_PORT` de `scripts/test.sh`); `dcasa_test` y el 8169 son los de fábrica y se pisan.

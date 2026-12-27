@@ -22,10 +22,14 @@
  *     clave mala, «Mi ubicación» se quedaba en «Buscando…» para siempre (auditoría 1).
  *
  * window.DcasaMapaEntrega.montar(opciones) → { punto(), conMapa(), centrar(lat, lon, zoom, origen, precision),
- *                                              destruir() }
+ *                                              alMostrar(), destruir() }
  *   opciones: { mapa: Element|null, clave: string, nonce: string, botonGps: Element, aviso: Element,
  *               permiso: Element|null, alCambiar(estado), alSinMapa(motivo), alFallarGps(codigo),
- *               buscadorArriba: bool (el aviso va debajo del buscador: las flechas de «busca tu barriada» apuntan 👆) }
+ *               buscadorArriba: bool (el aviso va debajo del buscador: las flechas de «busca tu barriada» apuntan 👆),
+ *               capa: bool (el mapa llena una capa a pantalla completa, la del checkout: ahí la página no se desplaza
+ *                     debajo, así que el mapa se mueve con UN dedo, y los botones de acercar de Google van arriba a la
+ *                     derecha y solo en la computadora, para no chocar con el botón redondo de «Mi ubicación») }
+ *   alMostrar(): la capa se acaba de abrir. El mapa se creó escondido (sin tamaño): que Google lo mida y vuelva al punto.
  * window.DcasaMapaEntrega.distanciaM(a, b): los metros entre dos puntos {lat, lon}. tactil(): ¿es un teléfono?
  *   estado: { lat, lon, origen, precision, zoom, bueno, motivo, aproximado }
  *   motivo (si no es bueno): sin_punto, lejos, buscado, impreciso, impreciso_sin_mapa.
@@ -254,11 +258,18 @@
     if (op.mapa && op.clave) {
       cargarGoogle(op.clave, op.nonce).then(function (maps) {
         if (!vivo || sinMapaYa) return;
-        mapa = new maps.Map(op.mapa, {
-          center: PANAMA, zoom: 12, gestureHandling: tactil() ? "cooperative" : "greedy", clickableIcons: false,
-          disableDefaultUI: true, zoomControl: true, mapTypeControl: true,
+        var opciones = {
+          center: PANAMA, zoom: 12, gestureHandling: tactil() && !op.capa ? "cooperative" : "greedy",
+          clickableIcons: false, disableDefaultUI: true, zoomControl: true, mapTypeControl: true,
           mapTypeControlOptions: { mapTypeIds: ["roadmap", "hybrid"] },
-        });
+        };
+        if (op.capa) {
+          // En la capa, abajo a la derecha va «Mi ubicación»: los botones de acercar suben (en el teléfono sobran: se
+          // acerca con dos dedos).
+          opciones.zoomControl = !tactil();
+          if (maps.ControlPosition) opciones.zoomControlOptions = { position: maps.ControlPosition.RIGHT_TOP };
+        }
+        mapa = new maps.Map(op.mapa, opciones);
         op.mapa.classList.add("o_dcasa_mapa_listo");
         mapa.addListener("dragstart", function () {
           porCodigo = false;
@@ -299,7 +310,7 @@
 
     // En el teléfono el mapa se mueve con dos dedos: la pista lo dice (con un dedo baja la página).
     var pista = op.mapa && op.mapa.parentElement && op.mapa.parentElement.querySelector(".o_dcasa_ubic_pista, .pista");
-    if (pista && tactil()) {
+    if (pista && tactil() && !op.capa) {
       var nodos = pista.childNodes;
       for (var i = nodos.length - 1; i >= 0; i--) {
         if (nodos[i].nodeType === 3 && nodos[i].textContent.trim()) {
@@ -352,12 +363,32 @@
 
     if (op.botonGps) op.botonGps.addEventListener("click", usarGps);
 
+    // La capa del checkout se acaba de abrir: el mapa se creó con la capa cerrada (sin tamaño). Se le avisa a Google
+    // que mida otra vez y se vuelve a poner el centro (el punto, o donde estaba). No es un punto nuevo: no avisa.
+    function alMostrar() {
+      if (!mapa) return;
+      try {
+        var eventos = window.google && window.google.maps && window.google.maps.event;
+        if (eventos && eventos.trigger) eventos.trigger(mapa, "resize");
+        var c = mapa.getCenter();
+        var centro = estado.lat !== null ? { lat: estado.lat, lng: estado.lon }
+          : c && typeof c.lat === "function" ? { lat: c.lat(), lng: c.lng() } : null;
+        if (centro) {
+          porCodigo = true;
+          mapa.setCenter(centro);
+        }
+      } catch (e) {
+        // si el mapa se rompió, el próximo movimiento pasa al modo sin mapa (tomarCentro)
+      }
+    }
+
     return {
       punto: estadoParaFuera,
       conMapa: function () {
         return !!mapa;
       },
       centrar: centrar,
+      alMostrar: alMostrar,
       destruir: function () {
         vivo = false;
         var i = alRechazarClave.indexOf(alFallarLaClave);
