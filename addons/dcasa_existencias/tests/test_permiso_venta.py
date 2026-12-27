@@ -681,6 +681,28 @@ class TestEntregarLoPermitido(PermisoComun):
         self.assertEqual(self.silla.qty_available, -1)
         self.assertEqual((linea.quedaron, linea.por_contar, linea.motivo_contar), (-1, True, 'negativo'))
 
+    def test_el_pedido_que_se_quedo_sin_su_apartado_tambien_sale(self):
+        """Pedido del dueño (2026-12-26): al que le recortaron el apartado no le sale «cantidad cero» al entregar."""
+        self.env['stock.quant']._update_available_quantity(self.silla, self.ubicacion, -9)        # queda 1
+        orden_a = self.cotizacion(self.cliente_a, (self.silla, 1))
+        orden_a.action_confirm()                                                                  # apartada
+        orden = self.cotizacion(self.cliente_b, (self.silla, 2))
+        self.del_inicio().inicio_permitir(self.pedir(orden).id)
+        orden.picking_ids.with_user(self.gerencia).button_validate()
+        salida_a = orden_a.picking_ids
+        self.assertEqual(salida_a.move_ids.quantity, 0, 'se quedó sin su apartado')
+        self.assertIs(salida_a.with_user(self.gerencia).button_validate(), True)
+        self.assertEqual((salida_a.state, salida_a.move_ids.quantity), ('done', 1))
+        self.assertEqual(self.silla.qty_available, -2)
+
+    def test_un_producto_que_no_esta_por_contar_no_sale_sin_apartado(self):
+        """Solo lo que quedó por contar por un permiso: lo demás sigue como en Odoo."""
+        self.env['stock.quant']._update_available_quantity(self.silla, self.ubicacion, -10)       # queda 0
+        orden = self.cotizacion(self.cliente_a, (self.silla, 1))
+        orden.action_confirm()
+        with self.assertRaises(UserError):
+            orden.picking_ids.with_user(self.gerencia).button_validate()
+
     def test_lo_que_la_persona_marco_a_mano_se_respeta(self):
         salida, _linea = self.permitido()
         movimiento = salida.move_ids

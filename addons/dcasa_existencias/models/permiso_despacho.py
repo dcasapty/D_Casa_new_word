@@ -201,6 +201,27 @@ class StockPicking(models.Model):
                     if movimiento.product_uom.compare(movimiento.quantity, movimiento.product_uom_qty) < 0:
                         movimiento.quantity = movimiento.product_uom_qty
 
+    def _dcasa_llenar_lo_recortado(self):
+        """El pedido que TENÍA el apartado y se quedó sin él porque Gerencia permitió vender esas unidades a otro
+        (pedido del dueño, 2026-12-26): también sale con su cantidad pedida. Solo las salidas de una venta, solo los
+        productos que siguen «por contar» por un permiso, y solo si nadie marcó nada a mano."""
+        Linea = self.env['dcasa.permiso.venta.linea'].sudo()
+        for entrega in self.filtered(lambda e: e.state not in ('done', 'cancel', 'draft')):
+            if entrega.picking_type_code != 'outgoing' or not entrega.sale_id:
+                continue
+            movimientos = entrega.move_ids.filtered(lambda m: m.state not in ('done', 'cancel'))
+            if any(movimientos.mapped('picked')):
+                continue
+            cortos = movimientos.filtered(
+                lambda m: m.product_id.tracking == 'none'
+                and m.product_uom.compare(m.quantity, m.product_uom_qty) < 0)
+            if not cortos:
+                continue
+            por_contar = Linea.search([('producto_id', 'in', cortos.product_id.ids),
+                                       ('por_contar', '=', True)]).producto_id
+            for movimiento in cortos.filtered(lambda m: m.product_id in por_contar):
+                movimiento.quantity = movimiento.product_uom_qty
+
     def _dcasa_apartado_de_otros(self, productos):
         """``{producto: lo apartado para otras salidas}``, para saber si esta entrega le quitó a otro."""
         if not productos:
@@ -236,6 +257,7 @@ class StockPicking(models.Model):
         try:
             with self.env.cr.savepoint():
                 self._dcasa_llenar_lo_permitido()
+                self._dcasa_llenar_lo_recortado()
                 for entrega in self.filtered(lambda e: e.state not in ('done', 'cancel')):
                     lineas = entrega._dcasa_lineas_permitidas()
                     if lineas:
