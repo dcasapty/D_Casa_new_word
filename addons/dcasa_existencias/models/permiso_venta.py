@@ -38,6 +38,12 @@ _logger = logging.getLogger(__name__)
 
 GERENCIA = ('dcasa_base.group_gerencia', 'base.group_system')
 MAX_EN_INICIO = 20
+# Dos indicadores que manda una pantalla del panel en el contexto. Ninguno da permiso de nada: ``OFRECE`` solo cambia
+# la FORMA del aviso del freno (con botón, como al tocar «Confirmar»; lo manda «Pagos por validar» del Inicio) y
+# ``SIN_RECARGA`` solo dice qué hacer al cerrar la ficha. Quien no los manda (WhatsApp, Juan, Brian, MCP) recibe el
+# aviso de siempre, que es un ``UserError``.
+OFRECE = 'dcasa_ofrece_permiso'
+SIN_RECARGA = 'dcasa_permiso_sin_recarga'
 ZONA_HORARIA = 'America/Panama'
 ESTADOS = [
     ('esperando', 'Esperando a Gerencia'),
@@ -403,8 +409,17 @@ class DcasaPermisoVenta(models.Model):
         return True
 
     @api.model
+    def _despues(self):
+        """Lo que sigue al cerrar un aviso de aquí: volver a leer la pantalla de detrás (el pedido) o, si quien abrió
+        la ficha sigue con lo suyo (un pago por validar del Inicio manda ``dcasa_permiso_sin_recarga``), solo cerrar."""
+        if self.env.context.get(SIN_RECARGA):
+            return {'type': 'ir.actions.act_window_close'}
+        return {'type': 'ir.actions.client', 'tag': 'soft_reload'}
+
+    @api.model
     def _desde_un_boton(self):
-        """¿La llamada viene de un botón de una pantalla del panel? Solo ahí el aviso puede traer un botón."""
+        """¿La llamada viene de un botón de una pantalla del panel? Solo ahí (o si la pantalla lo pide con ``OFRECE``)
+        el aviso puede traer un botón."""
         try:
             return bool(request) and request.httprequest.path.startswith('/web/dataset/call_button')
         except RuntimeError:
@@ -432,7 +447,7 @@ class DcasaPermisoVenta(models.Model):
         else:
             extra = self.env._('Si la mercancía sí está en bodega, pide permiso a Gerencia para venderla.')
             boton = self.env._('Pedir permiso a Gerencia')
-        if self._desde_un_boton():
+        if self._desde_un_boton() or self.env.context.get(OFRECE):
             accion = self.env.ref('dcasa_existencias.accion_permiso_desde_%s' % (
                 'pedido' if objetivo._name == 'sale.order' else 'factura'))
             raise RedirectWarning(f'{texto}\n\n{extra}', accion.id, boton, {
@@ -452,13 +467,15 @@ class DcasaPermisoVenta(models.Model):
         return {'type': 'ir.actions.client', 'tag': 'display_notification', 'params': {
             'type': 'success', 'title': self.env._('Listo: Gerencia ya lo ve'),
             'message': self.env._('La venta queda esperando. Te avisamos cuando Gerencia conteste.'),
-            'next': {'type': 'ir.actions.client', 'tag': 'soft_reload'}}}
+            'next': self._despues()}}
 
     def _abrir_ficha(self):
         self.ensure_one()
         return {'type': 'ir.actions.act_window', 'res_model': self._name, 'res_id': self.id, 'view_mode': 'form',
                 'views': [(self.env.ref('dcasa_existencias.permiso_venta_ficha').id, 'form')], 'target': 'new',
-                'name': self.env._('¿Vendemos lo apartado?')}
+                'name': self.env._('¿Vendemos lo apartado?'),
+                # Los botones de la ficha heredan este contexto: así saben si al terminar recargan o solo cierran.
+                'context': {SIN_RECARGA: bool(self.env.context.get(SIN_RECARGA))}}
 
     # ------------------------------------------------------------------
     # Contestar (Gerencia)
@@ -581,7 +598,7 @@ class DcasaPermisoVenta(models.Model):
         return {'type': 'ir.actions.client', 'tag': 'display_notification', 'params': {
             'type': tipo, 'title': titulo, 'message': mensaje,
             # Cierra la ficha y vuelve a leer el pedido que está detrás (ya confirmado, o con su renglón).
-            'next': {'type': 'ir.actions.client', 'tag': 'soft_reload'}}}
+            'next': self._despues()}}
 
     def action_permitir(self):
         """«Sí, véndela» de la ficha."""

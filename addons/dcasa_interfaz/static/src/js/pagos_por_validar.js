@@ -41,9 +41,10 @@ export class PagosPorValidar extends Component {
         this.ui = useState(useService("ui"));
         // `abierto`: el pago que se está contestando y qué se tocó ("si" y "otro" piden confirmar; "no", el motivo).
         // `soltado`: la columna donde se soltó ese pago (espera su confirmación ahí). `arrastrando` y `sobre`: solo
-        // mientras se arrastra.
+        // mientras se arrastra. `oferta`: el botón que trae el aviso cuando «Lo apartado no se vende» frena la venta de
+        // ese pago («Pedir permiso a Gerencia» o, si quien valida es de Gerencia, «Decidir ahora»).
         this.state = useState({
-            datos: this.props.datos, abierto: null, que: "", motivo: "", ocupado: false, error: "",
+            datos: this.props.datos, abierto: null, que: "", motivo: "", ocupado: false, error: "", oferta: null,
             vista: vistaRecordada(), soltado: "", arrastrando: null, sobre: "",
         });
         const reloj = browser.setInterval(() => this.refrescar(), CADA_CUANTO);
@@ -151,11 +152,11 @@ export class PagosPorValidar extends Component {
     // ------------------------------------------------------------------
 
     abrir(fila, que) {
-        Object.assign(this.state, { abierto: fila.id, que, motivo: "", error: "", soltado: "" });
+        Object.assign(this.state, { abierto: fila.id, que, motivo: "", error: "", oferta: null, soltado: "" });
     }
 
     volver() {
-        Object.assign(this.state, { abierto: null, que: "", motivo: "", error: "", soltado: "" });
+        Object.assign(this.state, { abierto: null, que: "", motivo: "", error: "", oferta: null, soltado: "" });
     }
 
     siEntro(fila) {
@@ -178,18 +179,51 @@ export class PagosPorValidar extends Component {
         if (this.state.ocupado) {
             return;
         }
-        Object.assign(this.state, { ocupado: true, error: "" });
+        Object.assign(this.state, { ocupado: true, error: "", oferta: null });
         try {
-            const datos = await this.orm.call("dcasa.za.comprobante", metodo, argumentos);
+            // `dcasa_ofrece_permiso`: si «Lo apartado no se vende» frena la venta, que el aviso traiga su botón (igual
+            // que al tocar «Confirmar» en el pedido). No da permiso de nada: solo cambia la forma del aviso.
+            const datos = await this.orm.call("dcasa.za.comprobante", metodo, argumentos, {
+                context: { dcasa_ofrece_permiso: true },
+            });
             this.volver();
             this.state.datos = datos;
             this.aviso.add(listo, { type: "success" });
         } catch (error) {
             // No se registró nada: se dice aquí mismo, al lado del pago.
-            this.state.error = error?.data?.message || "No se pudo guardar. Revisa la conexión y vuelve a intentar.";
+            const datos = error?.data;
+            if (datos?.name === "odoo.exceptions.RedirectWarning" && Array.isArray(datos.arguments)) {
+                // El aviso trae un botón: el texto, la acción, cómo se llama el botón y a qué pedido va.
+                const [texto, accion, boton, contexto] = datos.arguments;
+                Object.assign(this.state, {
+                    error: texto,
+                    oferta: { accion, boton, contexto: contexto || {}, repetir: { metodo, argumentos, listo } },
+                });
+            } else {
+                this.state.error = datos?.message || "No se pudo guardar. Revisa la conexión y vuelve a intentar.";
+            }
         } finally {
             this.state.ocupado = false;
         }
+    }
+
+    /**
+     * El botón del aviso del freno. Quien no es de Gerencia deja la venta esperando el permiso (y, cuando Gerencia
+     * conteste, vuelve a tocar «Sí entró»). A Gerencia se le abre la ficha «¿Vendemos lo apartado?»: al cerrarla se
+     * repite sola la validación del pago, con el mismo monto que vio. El servidor vuelve a revisar todo: si dijo «Sí,
+     * véndela», el pago se registra; si dijo «No» o cerró, el freno sigue y el pago no se toca.
+     */
+    async ofrecer() {
+        const oferta = this.state.oferta;
+        if (!oferta || this.state.ocupado) {
+            return;
+        }
+        Object.assign(this.state, { error: "", oferta: null });
+        const { metodo, argumentos, listo } = oferta.repetir;
+        await this.action.doAction(oferta.accion, {
+            additionalContext: { ...oferta.contexto, dcasa_permiso_sin_recarga: true },
+            onClose: () => this.contestar(metodo, argumentos, listo),
+        });
     }
 
     verComprobante(fila) {
