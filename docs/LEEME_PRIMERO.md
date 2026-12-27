@@ -126,6 +126,35 @@ La receta completa, la que se usó en los despliegues 31 a 47, está en un solo 
 
 ## Bitácora de sesiones
 
+### 2026-12-27 (después): la opción B del mapa de entrega, «la capa» (su worktree; NO subida, NO desplegada, sin PR)
+
+- **Qué es:** el dueño vio la franja (opción A) y pidió comparar con el patrón de las aplicaciones de pedidos: el mapa
+  como un paso a pantalla completa con una hoja abajo. Quedó programado un commit encima de A: en el formulario, un
+  botón «Marcar en el mapa» (o el resumen del punto con «Cambiar»); la capa trae volver, buscador, mapa, etiqueta sobre
+  el pin, «Mi ubicación» y la hoja con la zona, el precio y «Sí, aceptar». El punto solo entra al formulario con ese
+  «sí». Detalle, comparación y desventajas: `docs/UBICACION.md` › «El mapa de la dirección: dos opciones».
+- **No cambió** la lógica de zonas ni de precios (`controllers/checkout.py`), ni la página `/u`.
+- **Falta:** que la dueña escoja entre A y B con las capturas; y, si es B, verla con Google de verdad, en Safari y en
+  un teléfono (nada de eso se pudo comprobar aquí).
+
+### 2026-12-27: la franja de confirmar del mapa de entrega (rama de trabajo; NO subida, NO desplegada, sin PR)
+
+- **Qué es:** en la dirección de la tienda, el orden pasa a buscador → mapa → franja de confirmar. La franja va pegada
+  debajo del mapa, existe desde el principio apagada, dice siempre qué falta y, al estar lista, muestra la zona y el
+  precio del envío con «Sí, aceptar». «Confirmar» con un punto puesto a mano y sin el «sí» pregunta una vez. Detalle y
+  los 8 puntos del acuerdo con las tiendas hermanas: `docs/UBICACION.md` › «La franja de confirmar». Viene de un parche
+  de MidaPTY; aquí se comprobó y se le sumaron tres arreglos (las flechas de «busca tu barriada», el mapa más bajo en
+  teléfonos bajos para que quepa con la franja y que el mapa no salte al quitarse el aviso de arriba).
+- **No cambió** la lógica de zonas ni de precios. **No se tocó** la página del enlace (`/u`): queda apuntada.
+- **Es un cambio de diseño: falta el «sí» del dueño a las capturas** de antes y después (celular 390×664 y 320×640,
+  computadora 1366×650). El mapa de las capturas es de prueba (sin Google): falta verla una vez con el mapa de verdad
+  en staging.
+- **Pruebas:** `scripts/test.sh dcasa_ubicacion` con Chrome de verdad: 0 fallas de 231 (30 aperturas de Chrome; las dos
+  omitidas son las de siempre: sin `dcasa_mi_cuenta` y sin `wkhtmltopdf`). `ruff`, XML y `actionlint` limpios. No se
+  corrió la suite entera ni el CI.
+- **El CI ahora instala `websocket-client`** en «Tests de Odoo»: las pruebas de navegador dejan de saltarse. **En la
+  primera corrida pueden salir rojos viejos de otros módulos** (`docs/CONTEXTO_AGENTICO.md`, al final).
+
 ### 2026-12-26: en producción «Juan corrige la misma cotización»; permiso de Gerencia y agente de la persona
 
 - **Producción = `048d718217c9`** (PR 189, squash `024ae8b1`): Juan corrige la misma cotización y el arreglo de

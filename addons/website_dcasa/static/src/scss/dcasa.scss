@@ -3174,6 +3174,35 @@ $dcasa-negro: #000000;
     }
 }
 
+// El texto de ayuda del buscador del cajón del menú («Busca un mueble») cabe entero en un teléfono angosto. A 360 px,
+// con la cámara de «Busca con una foto» dentro de la caja, se leía «Busca un mue…» (primera corrida del CI con
+// navegador, 2026-12-27: el texto mide 130,4 px y la prueba le contaba 105). Dos causas, medidas en Chrome:
+//  1. Odoo le deja al campo 23 px de relleno a la derecha, pensados para una caja que termina en la lupa. Aquí lo que
+//     sigue es la cámara, que ya trae su propio aire: bastan 6 px.
+//  2. Un campo de búsqueda reserva sitio para su «×» de borrar aunque esté vacío y no se vea. Vacío no hay nada que
+//     borrar: la «×» vuelve en cuanto se escribe.
+// La letra se queda en 16 px (menos, y el iPhone acerca la pantalla al tocar el campo) y la lupa en 44 px o más.
+#top_menu_collapse_mobile .oe_search_box {
+    padding-right: .375rem;
+
+    &:placeholder-shown::-webkit-search-cancel-button {
+        display: none;
+    }
+}
+
+// En el teléfono más angosto (320 px) hacen falta 14 px más: salen del relleno de la lupa (queda de 44 px, el mínimo
+// para el dedo) y de 4 px del relleno izquierdo del campo. Las clases de Odoo (ps-3, pe-3) llevan «!important».
+@media (max-width: 359.98px) {
+    #top_menu_collapse_mobile .oe_search_box {
+        padding-left: .75rem !important;
+    }
+
+    #top_menu_collapse_mobile .oe_search_button {
+        min-width: 2.75rem;
+        padding-inline: .75rem !important;
+    }
+}
+
 @media (max-width: 991.98px) {
     input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="hidden"]),
     select,

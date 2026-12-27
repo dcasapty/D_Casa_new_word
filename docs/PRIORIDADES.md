@@ -11,6 +11,22 @@ la producción. Apruébalo y punto.»); la revisión adversarial no se salta (re
 **Excepción desde el 2026-11-20: todo cambio de diseño se le muestra en capturas antes/después y espera su «sí»** («antes de cualquier cosa o
 cambio en el diseño me gustaría verlo antes»; ver LEEME_PRIMERO §2).
 
+## Estado al 2026-12-27: el mapa de la dirección tiene dos opciones y falta que la dueña escoja
+
+La **opción A** (la franja, abajo) y la **opción B** (la capa a pantalla completa, programada después en su propio
+worktree, un commit encima de A) están descritas y comparadas en `docs/UBICACION.md` › «El mapa de la dirección: dos
+opciones». Ninguna está subida ni desplegada. Falta: (1) que la dueña vea las capturas de las dos y escoja; (2) con la
+escogida, el CI completo, staging **con el mapa de Google de verdad** y un teléfono físico (B no lo tiene comprobado),
+y su «sí» para subir.
+
+## Estado al 2026-12-27: la franja de confirmar del mapa (en su rama, sin subir ni desplegar)
+
+Traída de MidaPTY por acuerdo de las tiendas hermanas (`docs/UBICACION.md` › «La franja de confirmar»). Es un **cambio de
+diseño**: espera (1) que el dueño vea las capturas de antes y después y diga «sí»; (2) el CI completo de la rama, que
+desde este cambio **corre las pruebas de navegador** (pueden salir rojos viejos de otros módulos: se arreglan o se
+anotan, no se apagan); (3) staging y su «sí» para subir, de noche. Pendiente aparte: la página del enlace (`/u`) tiene
+la zona y el precio debajo del buscador; no se tocó.
+
 ## Estado al 2026-12-25: Juan corrige la misma cotización (en la rama de trabajo, sin desplegar)
 
 Programado con el sí del dueño en Chatman (propuesta 7). Espera: (1) el CI completo de la rama; (2) **su sí para subirlo**,

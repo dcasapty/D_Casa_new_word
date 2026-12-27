@@ -27,6 +27,7 @@ import contextlib
 import io
 import json
 import logging
+import math
 import os
 import pathlib
 import re
@@ -366,8 +367,15 @@ class TestContratoVisual(HttpCase):
         return resultado.get('value')
 
     def _capturar(self, browser, caja, alto_ventana):
-        """PNG del recorte `caja` (px CSS), acotado a la ventana."""
-        alto = min(caja['height'], alto_ventana - caja['y'])
+        """PNG del recorte `caja` (px CSS), acotado a la ventana.
+
+        El alto se recorta a píxeles ENTEROS (hacia abajo). El hero del celular mide una fracción: `min-height: 88svh`
+        de una ventana de 844 px son 742,72 px. Con un alto fraccionario, cuántas filas trae la captura lo decide el
+        redondeo de Chrome, y cambió entre versiones: el que generó la referencia daba 742 filas y Chrome 158 da 743
+        (la misma página, píxel por píxel, con una fila más abajo). Eso solo ya ponía en rojo «la hero cambió de
+        tamaño» (2026-12-27, primera corrida del CI con navegador). Con el alto entero no depende del redondeo, y el
+        tamaño sigue exigiéndose EXACTO: si la portada crece o se encoge un píxel entero, la prueba lo dice."""
+        alto = math.floor(min(caja['height'], alto_ventana - caja['y']))
         datos = browser._websocket_request('Page.captureScreenshot', params={
             'format': 'png', 'captureBeyondViewport': False,
             'clip': {'x': caja['x'], 'y': caja['y'], 'width': caja['width'], 'height': alto, 'scale': 1},

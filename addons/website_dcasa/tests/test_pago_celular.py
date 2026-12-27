@@ -103,23 +103,38 @@ class TestPagoEnElCelular(PagoVisualDatos, ChromeMovilCase):
     def setUpClass(cls):
         super().setUpClass()
         cls.preparar_pago()
+        # Lo que el navegador manda a «/shop/cart/add», leído AQUÍ y no con el navegador abierto. Mientras Chrome está
+        # abierto, las peticiones de la página usan el MISMO cursor que la prueba (Odoo suelta su candado para eso): si
+        # el hilo de la prueba lee la base a la vez que la página todavía baja sus fotos, las dos lecturas se pisan y
+        # sale al azar «psycopg2.ProgrammingError: no results to fetch» (CI del 2026-12-27, a 390 px: a 360 había
+        # pasado, y la segunda vuelta ya no tenía el producto en memoria). Regla: con el navegador abierto, la prueba
+        # no toca la base; lo que necesita lo lee antes, o después de cerrarlo.
+        cls.carrito = {'plantilla': cls.producto.product_tmpl_id.id, 'producto': cls.producto.id}
 
     def _hasta_el_pago(self, browser):
+        """Entra, llena el carrito y abre el pago. No lee la base (el navegador está abierto): el pedido se busca
+        después de cerrarlo, con ``_el_pedido``."""
         self.authenticate(CORREO, CLAVE, browser=browser)
         browser.navigate_to(self.base_url() + '/shop', wait_stop=True)
         self.assertTrue(browser._wait_ready(), '/shop no terminó de cargar')
-        self.assertEqual(self._evaluar(browser, AGREGAR_AL_CARRITO % {
-            'plantilla': self.producto.product_tmpl_id.id, 'producto': self.producto.id}), 'ok')
+        self.assertEqual(self._evaluar(browser, AGREGAR_AL_CARRITO % self.carrito), 'ok')
         browser.navigate_to(self.base_url() + '/shop/payment', wait_stop=True)
         self.assertTrue(browser._wait_ready(), '/shop/payment no terminó de cargar')
+
+    def _el_pedido(self):
+        """El carrito que armó la tienda. Solo con el navegador ya cerrado."""
+        self.env.invalidate_all()
         return self.env['sale.order'].search(
             [('partner_id', '=', self.cliente.id), ('website_id', '=', self.website.id)], order='id desc', limit=1)
 
     def test_el_boton_de_pagar_se_ve_sin_deslizar_y_cae_en_la_zona_del_pulgar(self):
         for ancho in ANCHOS:
-            with self.subTest(ancho=ancho), self._chrome_movil(ancho) as browser:
-                orden = self._hasta_el_pago(browser)
-                medidas = self._evaluar(browser, MEDIR)
+            with self.subTest(ancho=ancho):
+                with self._chrome_movil(ancho) as browser:
+                    self._hasta_el_pago(browser)
+                    medidas = self._evaluar(browser, MEDIR)
+                orden = self._el_pedido()
+                self.assertTrue(orden, 'la tienda armó el carrito')
                 self.assertEqual(medidas['ancho'], ancho)
                 self.assertLessEqual(medidas['desplazable'], ancho + 1,
                                      f'la página mide {medidas["desplazable"]}px: se arrastraría de lado')
