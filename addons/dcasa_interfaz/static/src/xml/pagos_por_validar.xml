@@ -146,5 +146,10 @@
                 </form>
             </div>
             <p t-if="state.error and state.abierto === fila.id" class="o_dcasa_error" role="alert" t-out="state.error"/>
+            <!-- «Lo apartado no se vende» frenó la venta de este pago: el aviso trae su botón (docs/VENTAS_POR_PERMITIR.md). -->
+            <div t-if="state.oferta and state.abierto === fila.id" class="o_dcasa_pago_acciones o_dcasa_pago_oferta">
+                <button type="button" class="btn btn-primary o_dcasa_pago_permiso" t-att-disabled="state.ocupado"
+                        t-on-click="ofrecer" t-out="state.oferta.boton"/>
+            </div>
     </t>
 </templates>

@@ -89,5 +89,14 @@ cantidad y de quién era el apartado. Se ve en **Ventas › Ventas por permitir*
   cero»): sale por el Escáner de bodega, que escribe la cantidad marcada, o poniendo la cantidad a mano.
 - Después de entregar lo permitido, la salida del otro pedido puede quedar sin nada apartado: no se valida sola hasta
   que haya existencias (o se cuente). Para eso está «Productos por contar».
-- El aviso con botón solo sale cuando la persona toca un botón del panel. Por otros caminos (por ejemplo, Caja
-  validando un pago) sale el aviso de siempre con la indicación: «Abre el pedido y toca "Pedir permiso a Gerencia"».
+- El aviso con botón sale cuando la persona toca un botón del panel («Confirmar» en el pedido) y en **«Sí entró» de
+  «Pagos por validar»** (2026-12-27): ahí mismo, en el pago, sale «Pedir permiso a Gerencia» o, si quien valida es de
+  Gerencia, «Decidir ahora», que abre la ficha. Cuando Gerencia dice «Sí, véndela» en esa ficha, **el pago se valida
+  solo**, con el monto que ya había visto (el servidor vuelve a revisar todo); si dice «No» o cierra, no se registra
+  nada. A Caja, después de pedir el permiso, le toca volver a tocar «Sí entró» cuando Gerencia conteste. Un pago nunca
+  queda a medias: si el freno para la venta, no hay pago ni comprobante marcado.
+- Por WhatsApp interno, Juan, Brian o el MCP el aviso sigue siendo el texto de siempre («Abre el pedido y toca "Pedir
+  permiso a Gerencia"»): el botón solo sale si la pantalla lo pide (`dcasa_ofrece_permiso` en el contexto), y eso no
+  da permiso de nada.
+- El aviso con botón se llama «Aviso» (antes «Advertencia de Odoo»). En el registro del servidor Odoo lo anota como
+  error (`RedirectWarning` no es un `UserError`): es ruido, no una falla.
