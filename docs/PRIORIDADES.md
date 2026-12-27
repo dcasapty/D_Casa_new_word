@@ -11,6 +11,16 @@ la producción. Apruébalo y punto.»); la revisión adversarial no se salta (re
 **Excepción desde el 2026-11-20: todo cambio de diseño se le muestra en capturas antes/después y espera su «sí»** («antes de cualquier cosa o
 cambio en el diseño me gustaría verlo antes»; ver LEEME_PRIMERO §2).
 
+## Estado al 2026-12-27 (noche): el mapa B está EN PRODUCCIÓN `196ff172cf4a`
+
+El dueño escogió la opción B (mapa a pantalla completa con una hoja abajo) y pidió llevarla a producción con staging
+sano. PR #191 (squash `46af4ea7`, árbol idéntico al commit probado), CI/CD 52163607572 en verde con Chrome encendido
+(«Tests de Odoo» 3 h 08) y staging sano; Desplegar 52189113284 a producción con respaldo previo: sano, base al día y
+600 s de vigilancia. **Falta:** verla con el mapa de Google de verdad y en un iPhone (teclado sobre el buscador, botón
+«atrás», mapa gris, permiso de ubicación negado): la red de la sesión no llega a la tienda, así que nadie la ha visto
+fuera de las pruebas. La página `/u/<token>` de los enlaces de ubicación sigue con el mapa de antes (pregunta abierta
+al dueño). Lo de abajo queda como historia.
+
 ## Estado al 2026-12-27: el mapa de la dirección tiene dos opciones y falta que la dueña escoja
 
 La **opción A** (la franja, abajo) y la **opción B** (la capa a pantalla completa, programada después en su propio

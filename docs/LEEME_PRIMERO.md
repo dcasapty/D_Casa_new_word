@@ -564,6 +564,16 @@ La receta completa, la que se usó en los despliegues 31 a 47, está en un solo 
 - El relevo no tenía las herramientas del chat interno (MCP `D_CASA`): no se dejaron notas allí.
 - **Sigue:** RELEVO_RONDA_2.md §6 (plantillas de la API oficial de Meta, pendientes del dueño y de programación) y PRIORIDADES.md.
 
+### 2026-12-27 (noche): EL MAPA B EN PRODUCCIÓN `196ff172cf4a` (PR #191, squash `46af4ea7`, Desplegar 52189113284)
+
+- **Qué cambió para la dueña:** en «Dirección», el mapa se abre a pantalla completa con el botón de aceptar siempre a la
+  vista; el buscador del menú del celular ya no corta su texto. Detalle en `docs/UBICACION.md`.
+- **Las pruebas de navegador corren de verdad en el CI** (`websocket-client`): la corrida pasó de 1 h 20 a más de 3 h.
+  Encenderlas destapó cuatro causas de rojo viejas; están en `docs/CONTEXTO_AGENTICO.md` (2026-12-27).
+- **Receta seguida tal cual:** CI/CD 52163607572 con staging (sano), squash con `sha` del commit probado, árbol de `main`
+  igual al probado, Desplegar desde `main` con `imagen_digest` del resumen de staging y `app_version` de 40 de la rama.
+  Odoo estuvo fuera unos 4 minutos. Sin comprobar: Google Maps real y iPhone.
+
 ### 2026-12-11 (noche): una sola «entrega completa», auditada antes de subir — HOY NO SE DESPLIEGA
 - **Decisión del dueño (el 11 dic, ~6:55 p. m. de Panamá = 23:55 UTC; lo pidió en la conversación):** hoy no se sube nada. Todo lo construido se junta en UNA sola
   «entrega completa» y antes de subirla se le pasa una auditoría a fondo (pruebas locales, rendimiento y memoria, código, factorización, constantes, documentación, limpieza
