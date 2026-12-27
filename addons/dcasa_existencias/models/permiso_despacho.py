@@ -217,10 +217,13 @@ class StockPicking(models.Model):
                 and m.product_uom.compare(m.quantity, m.product_uom_qty) < 0)
             if not cortos:
                 continue
-            por_contar = Linea.search([('producto_id', 'in', cortos.product_id.ids),
-                                       ('por_contar', '=', True)]).producto_id
-            for movimiento in cortos.filtered(lambda m: m.product_id in por_contar):
-                movimiento.quantity = movimiento.product_uom_qty
+            # Lo que ESTE pedido vendió con permiso tiene su propio tope (``_dcasa_llenar_lo_permitido``): no se
+            # rellena por aquí, o saldría más de lo que Gerencia permitió.
+            por_contar = Linea.search([('producto_id', 'in', cortos.product_id.ids), ('por_contar', '=', True)
+                                       ]).producto_id - entrega._dcasa_lineas_permitidas().producto_id
+            for movimiento in cortos:
+                if movimiento.product_id in por_contar:
+                    movimiento.quantity = movimiento.product_uom_qty
 
     def _dcasa_apartado_de_otros(self, productos):
         """``{producto: lo apartado para otras salidas}``, para saber si esta entrega le quitó a otro."""
