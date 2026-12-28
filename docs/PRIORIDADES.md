@@ -11,6 +11,14 @@ la producción. Apruébalo y punto.»); la revisión adversarial no se salta (re
 **Excepción desde el 2026-11-20: todo cambio de diseño se le muestra en capturas antes/después y espera su «sí»** («antes de cualquier cosa o
 cambio en el diseño me gustaría verlo antes»; ver LEEME_PRIMERO §2).
 
+## Estado al 2026-12-28: la página del enlace (`/u`) a pantalla completa (en su worktree; NO subida, NO desplegada)
+
+El patrón de la opción B llevado a la página que abren los clientes desde el chat (`docs/UBICACION.md` › «La página del
+enlace (`/u`) a pantalla completa»). Un commit local sobre `f404003`, sin push ni PR. Es un **cambio de diseño**:
+espera (1) que el dueño vea las capturas de antes y después y diga «sí»; (2) el CI completo de la rama; (3) staging
+**con el mapa de Google de verdad** y un teléfono físico (iPhone y Android): ni el mapa real, ni Safari, ni el teclado
+de verdad están comprobados (el teclado de las pruebas es simulado); (4) su «sí» para subir.
+
 ## Estado al 2026-12-27 (noche): el mapa B está EN PRODUCCIÓN `196ff172cf4a`
 
 El dueño escogió la opción B (mapa a pantalla completa con una hoja abajo) y pidió llevarla a producción con staging

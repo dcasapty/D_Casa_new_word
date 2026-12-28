@@ -3316,3 +3316,40 @@ viejas y nadie las veía porque Odoo saltaba esas pruebas.
   (la misma causa que la del carrito de `abrir_checkout`, más arriba).
 - **Los contratos visuales en el CI quedaron lejos del tope:** 1,6 % como mucho con tolerancia de 6 %.
 
+
+## Lo que enseñó llevar `/u` a pantalla completa (2026-12-28)
+
+- **`height: var(--alto, 100dvh)` no cae al renglón anterior.** Una declaración con `var()` siempre es válida al leerla;
+  si el navegador no conoce `dvh`, queda inválida al calcular y el alto pasa a `auto`, no al `100vh` de la línea de
+  arriba. El respaldo va en la variable: `:root { --alto: 100vh }` y, dentro de `@supports (height: 100dvh)`,
+  `--alto: 100dvh`. Con `calc(… + env(…))` sí sirve repetir la propiedad (sin `env` la declaración entera se descarta).
+- **La CSP sin `'unsafe-inline'` no deja atributos `style`, pero sí el CSSOM.** `html.style.setProperty('--alto', …)`
+  funciona con `style-src 'nonce-…'`. Para estilos nuevos desde un guion (en una prueba): un `<style>` con el `nonce`
+  de la página.
+- **Un texto dentro de un comentario de `<style>` también es HTML.** Una prueba vieja busca `html.index('Mi
+  ubicación')` para comprobar el orden de los pasos; un comentario de CSS con esas palabras, en la cabeza de la página,
+  la habría roto. Los comentarios de la plantilla (XML) no salen; los de CSS y JavaScript sí.
+- **El pin fijo al centro depende del tamaño de la caja del mapa.** Si algo cambia ese tamaño (una hoja que crece, el
+  teclado) el centro puede correrse y eso es «el cliente movió el mapa» para el código. Tres defensas, las tres en uso:
+  (1) lo que cambia mucho tiene un sitio de alto fijo (la pregunta y la zona con el precio comparten uno); (2) lo que se
+  despliega (los resultados del buscador) va **sobre** el mapa, no a su lado; (3) `alCambiarElTamano()` en
+  `mapa_entrega.js` sostiene el punto. **La capa del checkout (opción B) no llama a `alCambiarElTamano()`** y su hoja
+  también crece al llegar la zona: si en staging con Google se ve que el punto se corre ahí, es la misma cura.
+- **Para probar que algo «no cuenta» hay que probar que lo mismo, sin la defensa, sí cuenta.** La prueba del cambio de
+  tamaño corre el centro del mapa de mentira tres veces: tras un cambio de tamaño (no se pide otra zona), sin cambio de
+  tamaño (sí se pide) y con el dedo puesto (no se devuelve).
+- **`display: contents` deja reordenar piezas anidadas.** Sin mapa la hoja deja de ser una caja y sus piezas pasan a ser
+  hijas del mismo `flex` que el buscador: con `order` el título sube y el respaldo baja, sin duplicar HTML ni mover
+  nodos con JavaScript. Ojo: una caja con `display: contents` no tiene medidas (`getBoundingClientRect` da ceros).
+- **Un elemento «tapado» a 1 px sigue teniendo caja.** La prueba decía que el título seguía «a la vista» porque medía
+  1 × 1 dentro de la pantalla. Para «se ve» hay que pedir más de 1 px.
+- **El teclado del teléfono no se puede probar aquí de verdad.** Chrome por CDP cambia el alto de la ventana entera
+  (también `dvh`), no solo el área visible. La prueba redefine `visualViewport.height` y dispara su `resize`: comprueba
+  el código de la página, no el navegador. Queda dicho en `docs/UBICACION.md` como no comprobado.
+- **Capturas de antes y después sin tocar el worktree:** `git archive HEAD addons scripts` a una carpeta («antes»),
+  una copia de `addons/` («después») y la misma prueba temporal en las dos, etiquetada aparte (`--test-tags=capturas_u`),
+  que lee de variables de entorno la carpeta y el modo. Una base por árbol (`createdb -T` de una ya instalada ahorra
+  la instalación). El mapa de mentira es una caja vacía: una cuadrícula gris puesta por la prueba hace que se note.
+- **Aquí no había ni Odoo ni venv** (el submódulo `vendor/odoo` viene vacío en un worktree nuevo): la receta de la
+  entrada del 27 de diciembre («Para correrlas aquí») funcionó tal cual en unos 6 minutos.
+

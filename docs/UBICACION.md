@@ -443,8 +443,8 @@ El patrón es el de las aplicaciones de pedidos a domicilio; los colores y las l
    foco a ese botón. La «pregunta única» de la opción A desapareció: ya no hay un punto movido a mano que «Confirmar»
    pueda tragarse.
 8. **En la capa el mapa se mueve con un dedo** (`gestureHandling: "greedy"`): no hay página que bajar. Dentro del
-   formulario (opción A) y en `/u` sigue pidiendo dos dedos en el teléfono. Lo decide la opción `capa` de
-   `mapa_entrega.js`.
+   formulario (opción A) pedía dos dedos en el teléfono. Lo decide la opción `capa` de `mapa_entrega.js` (desde el
+   2026-12-28 también la manda `/u`, que ya ocupa la pantalla: más abajo).
 9. **Sin mapa de Google** (sin clave, o no cargó) la capa sirve igual: buscador arriba y «Mi ubicación» como botón
    grande con su texto en el sitio del mapa.
 10. **En la computadora** (desde 992 px) es un diálogo centrado de dos columnas: el mapa a la izquierda y, a la
@@ -477,9 +477,8 @@ físico y el teclado en pantalla sobre el buscador.
 el botón no sabe que hay mapa); depende de `<dialog>` (Safari 15.4 o más; en uno más viejo cae a una capa fija sin
 foco atrapado); y es código nuevo sin rodar, mientras A viene probada de la tienda hermana.
 
-**La página del enlace (`/u`)** no se tocó. Este patrón le serviría incluso más que al checkout: esa página **es**
-solo el mapa (no hay formulario al que volver), así que podría ser directamente el mapa a pantalla completa con la
-hoja abajo, sin capa. Queda pendiente y es decisión aparte.
+**La página del enlace (`/u`)** recibió este mismo patrón el 2026-12-28, sin capa (esa página **es** solo el mapa: no
+hay formulario al que volver). Está descrita en «La página del enlace (`/u`) a pantalla completa», más abajo.
 
 ### Opción A: la franja de confirmar (acuerdo de las tiendas hermanas; commit `ab7eb66`)
 
@@ -513,7 +512,8 @@ primero; aquí se trajo y se comprobó contra este código.
 
 **Las flechas.** El aviso del mapa ahora sale en la franja y el buscador quedó arriba: «busca tu barriada 👇» apuntaba al
 revés. `mapa_entrega.js` recibe `buscadorArriba` (el checkout lo manda en `true`) y escribe 👆 / «aquí arriba 👆»; la
-página del enlace (`/u`) no lo manda y conserva 👇, porque ahí el aviso sigue encima del buscador. Lo que «Confirmar»
+página del enlace (`/u`) no lo mandaba y conservaba 👇, porque ahí el aviso iba encima del buscador (desde el
+2026-12-28 también lo manda: su buscador quedó arriba). Lo que «Confirmar»
 escribe **encima** del mapa («Ahora mueve el mapa hasta tu puerta») lleva 👇. Regla: una flecha se revisa cada vez que
 se mueve de sitio el texto o lo que señala.
 
@@ -523,13 +523,99 @@ se mueve de sitio el texto o lo que señala.
 página, apagado hasta que todo esté (con su renglón de «qué falta»). La tarjeta de zona y precio aparece debajo del
 buscador, así que al mover el mapa a mano también puede quedar fuera de la vista; pero para llegar al botón hay que
 bajar pasando por ella, y no hay un segundo botón que confirme sin verla. Traerle la franja es rehacer su orden, sus
-estilos (van dentro de la plantilla) y sus pruebas: **pendiente**, no se hizo aquí.
+estilos (van dentro de la plantilla) y sus pruebas: **pendiente**, no se hizo aquí. *(Hecho el 2026-12-28 con el
+patrón de la opción B: la sección que sigue.)*
 
 **Pruebas de A:** `tests/test_franja.py` (existe en `ab7eb66`; en la opción B lo reemplaza `test_capa_mapa.py`) mide en Chrome, a 320×640, 360×640, 390×664 y 1366×650, por los tres caminos («Mi
 ubicación», buscar y mover, mover a mano): el pin y el botón se ven a la vez, el mapa y la franja caben enteros, la
 página no se mueve al arrastrar, la pregunta sale una sola vez, lo más alto (aviso de «aproximado» + zona + precio + botón, sin mapa) cabe a 320×640, y las
 flechas. **Estas pruebas solo corren con `websocket-client` y un Chrome**; desde hoy el CI lo instala (ver
 `docs/CONTEXTO_AGENTICO.md`).
+
+## La página del enlace (`/u`) a pantalla completa (2026-12-28)
+
+La página que abre el cliente desde WhatsApp o Instagram («marca tu casa») usa ahora el patrón de la opción B, que el
+dueño aprobó en el carrito. El motivo es el mismo: quien movía el mapa a mano no veía «Sí, aquí es», que quedaba al
+final de una página larga (con el mapa, el buscador, la tarjeta, el número de casa y lo opcional encima). **No cambió
+nada del servidor**: las rutas, lo que mandan y reciben, las zonas, los precios y los textos de precio son los mismos;
+los estados «tope», «usado» y «ya no sirve» y la página del chofer no se tocaron.
+
+**Con mapa (el enlace vigente y la clave de Google):** la página ocupa la pantalla y **no se desplaza**. De arriba
+abajo:
+
+1. La franja azul con el nombre de la tienda (más baja que antes).
+2. **El buscador** de barriadas. Sus resultados caen sobre el mapa: no lo empujan ni le cambian el tamaño.
+3. **El mapa**, en todo lo que queda, con el pin fijo al centro y **encima del pin una etiqueta** con lo que el sistema
+   lee: «Mueve el mapa», «Viendo tu zona…» o la barriada. Se mueve con **un dedo** (no hay página que bajar debajo).
+4. **«② Mi ubicación» flota sobre el mapa**, abajo a la derecha, **con su nombre a la vista** (en el carrito es un
+   botón redondo sin texto). Aquí el mensaje del chat dice «2️⃣ Toca «Mi ubicación» y permite»: el botón tiene que
+   leerse igual.
+5. **La hoja**, siempre a la vista, pegada abajo. Arriba, un sitio de alto fijo: la pregunta «¿Dónde te entregamos?»
+   mientras no hay zona y, con la zona, **la zona y el precio del envío**. Debajo, el paso 3. Y un **pie que nunca se
+   desplaza**: el error, la línea de **qué falta** («👆 Mueve el mapa hasta tu puerta», «🔍 Acércate más en el mapa»,
+   «🏠 Escribe tu número de casa»…) y **«Sí, aquí es»**, apagado hasta que no falte nada.
+
+**Dónde vive el número de casa (el paso 3 del chat).** En la hoja, entre la zona y el botón. En el teléfono **sale
+cuando el sistema reconoce la zona por primera vez** y ya no se esconde: mientras el cliente mueve el mapa, el mapa
+tiene todo el sitio; cuando ya hay zona y precio, la hoja crece y muestra «③ Número de casa e indicaciones» con su
+campo, y «Sí, aquí es» sigue a la vista debajo. No hay un toque intermedio: los pasos siguen siendo los del mensaje
+(abrir, «Mi ubicación», escribir la casa y «Sí, aquí es»). También sale si hay que mandar la dirección por WhatsApp
+(sin permiso de ubicación o barriada que no está en la tabla), porque ese mensaje lleva la casa. En la computadora y
+sin mapa está desde el principio.
+
+**Lo opcional** (quién recibe, otro teléfono, la foto) va plegado en el teléfono detrás de un renglón, «＋ Quién
+recibe, teléfono y foto»; abierto, se desplaza **dentro** de la hoja y el botón no se va. En la computadora va abierto.
+
+**El teclado.** `dvh` no cuenta el teclado del teléfono. La página escucha `visualViewport` y, con el teclado afuera,
+toma el alto del área que de verdad se ve: la hoja (el campo y el botón) queda encima del teclado; mientras se escribe
+en la hoja, la franja azul y el buscador ceden su sitio. «Listo» en el teclado suelta el campo.
+
+**El punto no se corre cuando el mapa cambia de tamaño.** El pin va al centro de la caja del mapa; si la caja cambia
+de tamaño (la hoja crece, sale el teclado) y el mapa conserva su esquina en vez de su centro, la casa marcada cambiaría
+sin que nadie tocara nada. `mapa_entrega.js` tiene `alCambiarElTamano()`: vuelve a poner el punto que había y, durante
+un momento, un «idle» que traiga otro centro se devuelve a ese punto sin avisar un punto nuevo. Con el dedo en el mapa
+no hace nada. La hoja no se monta sobre el mapa (no tapa el logo ni la letra chica de Google) y deja al mapa unos
+200 px como mínimo.
+
+**Si «guardar» falla**, el respaldo («Copiar mi ubicación», «Mandarla por WhatsApp») sale en la hoja, justo **encima**
+del pie, y el error dice «Mándanos tu ubicación aquí arriba 👆». El botón no se mueve. Sin mapa sigue **debajo** del
+botón y el texto dice «aquí abajo 👇», como antes.
+
+**En la computadora (desde 992 px)** y en un teléfono acostado: el mapa grande a la izquierda y un panel de 420 px a
+la derecha con el buscador y la hoja. Los botones miden lo que el panel.
+
+**Sin mapa** (sin la clave de Google, o Google no cargó: `body.sin-mapa`) vuelve a ser una página que baja con scroll,
+en el mismo orden: el título, el buscador, «② Mi ubicación» como botón grande, «¿Es para otra casa? Búscala arriba 👆»,
+la zona y el precio, el número de casa, lo opcional y el botón. El pie va **pegado al borde de abajo** mientras la
+página baja, así que «Sí, aquí es» también está siempre a la vista.
+
+**Tres cosas que cambiaron de sitio y por qué:**
+
+- El buscador subió. El aviso del mapa vive en la hoja, debajo: las flechas de «busca tu barriada» ahora apuntan 👆
+  (`buscadorArriba`), y «¿Es para otra casa? Búscala» dice «arriba 👆» y solo sale sin mapa.
+- El aviso del mapa y la línea de «qué falta» decían casi lo mismo («Ahora mueve el mapa hasta tu puerta» / «Mueve el
+  mapa hasta tu puerta»). En la hoja no cabe repetirlo: cuando los dos dicen lo mismo se ve solo «qué falta».
+- La página lleva `viewport-fit=cover` y respeta las zonas seguras del iPhone (`env(safe-area-inset-*)`). Solo esta
+  página y solo con el enlace vigente; sus estilos van en una plantilla aparte (`marcar_estilos`) que la del chofer no
+  carga.
+
+**Pruebas** (`tests/test_enlace_pantalla.py`, en Chrome, a 320 × 640, 390 × 844 y 1366 × 650, y una a 844 × 390):
+recién abierta nada se desplaza ni se desborda y el botón está a la vista, apagado, con lo que falta; tras mover el
+mapa a mano el botón sigue dentro de la pantalla, y con la zona se ven a la vez el número de casa y el botón; con la
+casa se enciende y guarda; el punto no se corre cuando el mapa cambia de tamaño (y el mismo corrimiento sin cambio de
+tamaño sí cuenta); con el teclado simulado, el campo y el botón quedan en lo que se ve; si «guardar» falla, el respaldo
+sale sin mover el botón; lo buscado cae sobre el mapa y pide moverlo; y sin mapa sirve con el buscador y «Mi
+ubicación». Las pruebas que ya había de `/u` (`test_auditoria_cliente`, `test_auditoria_2_cliente`) siguen sin cambios.
+
+**Lo que no está comprobado:** el mapa de Google de verdad (cómo se porta al cambiar de tamaño y dónde quedan sus
+controles; aquí se usa un mapa de mentira), Safari de iPhone y un teléfono físico, y **el teclado de verdad** (el de la
+prueba es simulado: `visualViewport` se encoge a mano). Hay que verlo en staging en un iPhone y un Android antes de
+darlo por bueno. Si el truco del teclado no funcionara en algún navegador, el campo se ve igual (el navegador lo trae
+a la vista) y el botón aparece al cerrar el teclado.
+
+**Desventajas:** la hoja crece una vez (al llegar la primera zona) y el mapa se encoge en ese momento; en una pantalla
+muy baja (320 × 640 con las barras del navegador) el mapa queda en unos 200 px cuando ya se ve el número de casa; y un
+dedo que roza el mapa mueve el punto (la hoja lo dice enseguida: la etiqueta, la zona y el precio cambian).
 
 ## Dónde está cada cosa
 
@@ -544,7 +630,7 @@ flechas. **Estas pruebas solo corren con `websocket-client` y un Chrome**; desde
 | El mapa (navegador) | `static/src/lib/mapa_entrega.js` |
 | Juan y Brian | `models/herramientas.py`, `models/herramientas_casa.py`, `controllers/juan.py`; la auditoría tapada en `dcasa_brian/models/{registro,accion}.py` |
 | Quién recibe, teléfono, foto y «Avisar que llegué» | `motor/casa.py`, `models/res_partner.py`, `views/casa_views.xml`, `views/casa_iconos_templates.xml` |
-| Pruebas | `tests/` (`test_motor`, `test_modelos`, `test_rutas`, `test_brecha_envio`, `test_avisos`, `test_casa_chofer`, `test_auditoria_datos`, `test_auditoria_cliente` con el checkout por HTTP y el navegador, `test_capa_mapa` con la capa del mapa medida en Chrome) |
+| Pruebas | `tests/` (`test_motor`, `test_modelos`, `test_rutas`, `test_brecha_envio`, `test_avisos`, `test_casa_chofer`, `test_auditoria_datos`, `test_auditoria_cliente` con el checkout por HTTP y el navegador, `test_capa_mapa` con la capa del mapa medida en Chrome, `test_enlace_pantalla` con la página `/u` a pantalla completa) |
 | Los avisos de la entrega (pedir el punto al comprar, «🚚 Sale hoy») | `models/avisos.py`, `models/herramientas_avisos.py`, `views/avisos_views.xml`, `data/avisos_data.xml`; la respuesta en `juan/src/dcasa/prompt.ts` |
 | Borde | `edge/src/routing.ts` (sin caché, secreto fuera del registro), `edge/src/handler.ts` (las dos claves) |
 | Diseño y plan de esta adaptación | [superpowers/specs/2026-11-26-ubicacion-dcasa-diseno.md](superpowers/specs/2026-11-26-ubicacion-dcasa-diseno.md), [superpowers/plans/2026-11-26-ubicacion-dcasa-plan.md](superpowers/plans/2026-11-26-ubicacion-dcasa-plan.md) |

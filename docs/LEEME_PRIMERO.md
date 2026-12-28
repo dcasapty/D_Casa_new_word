@@ -126,6 +126,19 @@ La receta completa, la que se usó en los despliegues 31 a 47, está en un solo 
 
 ## Bitácora de sesiones
 
+### 2026-12-28: la página del enlace (`/u`) a pantalla completa (su worktree; NO subida, NO desplegada, sin PR)
+
+- **Qué:** la página «marca tu casa» que Juan y las vendedoras mandan por el chat usa el patrón de la opción B: el mapa
+  ocupa la pantalla, el buscador arriba, «② Mi ubicación» flotando sobre el mapa y una hoja abajo siempre a la vista
+  con la zona, el envío, el número de casa (sale al reconocer la zona) y «Sí, aquí es». Sin mapa sigue siendo una
+  página que baja, con el botón pegado abajo. En la computadora, mapa a la izquierda y panel a la derecha.
+- **No cambió:** el servidor (rutas, zonas, precios, textos de precio), los estados tope/usado/no sirve ni la página
+  del chofer.
+- **Pruebas:** `tests/test_enlace_pantalla.py` (Chrome, tres tamaños y un teléfono acostado); `dcasa_ubicacion` entero
+  con Chrome en local. El CI completo no se corrió.
+- **Falta:** el «sí» del dueño con las capturas, el CI de la rama, y verla en staging con Google de verdad y en un
+  teléfono (el teclado de las pruebas es simulado). Detalle en `docs/UBICACION.md` y `docs/CONTEXTO_AGENTICO.md`.
+
 ### 2026-12-27 (después): la opción B del mapa de entrega, «la capa» (su worktree; NO subida, NO desplegada, sin PR)
 
 - **Qué es:** el dueño vio la franja (opción A) y pidió comparar con el patrón de las aplicaciones de pedidos: el mapa
