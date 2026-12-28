@@ -411,6 +411,15 @@ class BrianHerramientasJuan(models.AbstractModel):
             # tachado y el nombre de la campaña, cada uno en su llave. Mismas cifras, ninguna nueva.
             ficha.update({'precio_tarjeta_texto': precio_corto, 'precio_normal_texto': P.precio_texto(normal, False),
                           'campana': campana})
+        sitio = self._j_website()
+        web = sitio._dcasa_descuento_web_de(plantilla) if sitio else None
+        if web:
+            # Descuento de un día solo en la página (website_dcasa, descuento_web.py). El precio de la ficha sigue
+            # siendo el que cobra una cotización por el chat.
+            ficha['oferta_web'] = (
+                f"Hoy, comprando en la página, tiene {web['porcentaje']:g} % de descuento: "
+                f"{P.precio_texto(web['precio'], mas_itbms)}. No vale en cotizaciones por el chat ni en la tienda, y "
+                'no incluye el envío.')
         return ficha
 
     @api.model

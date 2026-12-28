@@ -11,6 +11,11 @@ la producción. Apruébalo y punto.»); la revisión adversarial no se salta (re
 **Excepción desde el 2026-11-20: todo cambio de diseño se le muestra en capturas antes/después y espera su «sí»** («antes de cualquier cosa o
 cambio en el diseño me gustaría verlo antes»; ver LEEME_PRIMERO §2).
 
+## Estado al 2026-12-28: 15 % solo en la web para el 1 de enero (en su rama, sin desplegar; TIENE FECHA)
+
+Tiene que estar en producción la noche del 30 de diciembre a más tardar. Espera el «sí» del dueño; después CI, staging,
+subir de noche y encenderlo en la pantalla (pasos en la bitácora del 2026-12-28, `docs/LEEME_PRIMERO.md`).
+
 ## Estado al 2026-12-27: el mapa de la dirección tiene dos opciones y falta que la dueña escoja
 
 La **opción A** (la franja, abajo) y la **opción B** (la capa a pantalla completa, programada después en su propio

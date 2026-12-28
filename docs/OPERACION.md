@@ -1188,6 +1188,15 @@ productos sueltos, por Brian o por Juan), el colchón toma su precio en combo.
   «· ahorras $X») y bajo el subtotal sale **«Ahorro por combo cama + colchón (ya incluido en los precios)»**. La página
   que ve el cliente con el enlace de la cotización también lo dice. Las notas de crédito no lo dicen.
 
+**Descuento solo en la web** (2026-12-28, para el 15 % del 1 de enero de 2027). En la misma pantalla: porcentaje, *Empieza*
+y *Termina* con hora. Lo cobra solo el carrito de la página (regla en % de la tarifa marcada `dcasa_solo_web`, escondida
+para cotizaciones, enlaces de pago, Punto de Venta, Juan, Brian y la Zona); la ficha y la lista muestran el normal
+tachado. No lo llevan los colchones, los combos, los servicios (el envío), lo marcado en la campaña si las fechas se
+cruzan, lo que ya tiene un precio anterior tachado ni lo que se ponga en «Tampoco lo llevan». «Ver cuáles» abre la
+lista de los que sí. Los carritos abiertos cambian al empezar, al terminar y al pagar; un pedido hecho ese día conserva
+su precio. Juan y Andrés lo dicen aparte (`oferta_web`). Para apagarlo antes: porcentaje en 0. Código:
+`website_dcasa/models/descuento_web.py`.
+
 **El combo de la campaña** (Oferta de Reyes Magos, 2026-12-09). Una cama de la campaña puede llevar su propio combo:
 en *Sitio web › Campaña del sitio › Productos*, las columnas **Colchones del combo** (los de su medida que entran) y
 **Precio del combo** (el total cama + un colchón del anuncio, **sin ITBMS**). Mientras rige la campaña, si en la

@@ -46,6 +46,28 @@
                             campaña. Solo lo cambian Gerencia y los administradores.
                         </div>
                     </group>
+                    <group string="Descuento solo en la web" name="descuento_web">
+                        <group>
+                            <field name="dcasa_web_descuento"/>
+                            <field name="dcasa_web_desde" options="{'show_seconds': false}"/>
+                            <field name="dcasa_web_hasta" options="{'show_seconds': false}"/>
+                        </group>
+                        <group>
+                            <field name="dcasa_web_sin_ids" widget="many2many_tags" options="{'no_create': True}"/>
+                            <label for="dcasa_web_count"/>
+                            <div>
+                                <field name="dcasa_web_count" class="oe_inline"/> productos
+                                <button name="action_productos_web" type="object" string="Ver cuáles" class="btn-link"
+                                        invisible="not dcasa_web_count"/>
+                            </div>
+                        </group>
+                        <div colspan="2" class="text-muted">
+                            Para un día especial de compras por internet. Lo cobra solo el carrito de la página: las
+                            cotizaciones, los enlaces de pago y la tienda siguen con su precio de siempre. No lo llevan
+                            los colchones, los combos, el envío ni lo que ya está en la campaña de arriba. Se enciende y
+                            se apaga solo a la hora que pongas; para apagarlo antes, deja el porcentaje en 0.
+                        </div>
+                    </group>
                     <field name="tarifas_apagadas" invisible="1"/>
                     <div class="alert alert-warning" role="alert" invisible="not tarifas_apagadas">
                         <strong>Las tarifas de Odoo están apagadas:</strong> los productos salen en la campaña con su
