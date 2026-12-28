@@ -202,6 +202,8 @@ class TestComboWebEnElNavegador(ComboWebColoresCommon, ChromeMovilCase):
     def setUpClass(cls):
         super().setUpClass()
         cls.sitio.add_to_cart_action = 'stay'   # agregar la cama deja a la persona en la ficha (como el sitio de hoy)
+        # Se lee antes de abrir Chrome: con él abierto la prueba no toca la base (dcasa_base/tests/navegador.py).
+        cls.ficha_cama, cls.ficha_colores = cls.plantilla_cama.website_url, cls.cama_colores.website_url
 
     @contextlib.contextmanager
     def _chrome_escritorio(self, ancho=1366, alto=900, sin_javascript=False):
@@ -226,7 +228,7 @@ class TestComboWebEnElNavegador(ComboWebColoresCommon, ChromeMovilCase):
             yield browser
 
     def _recorrido(self, browser):
-        browser.navigate_to(self.base_url() + self.plantilla_cama.website_url, wait_stop=True)
+        browser.navigate_to(self.base_url() + self.ficha_cama, wait_stop=True)
         self.assertTrue(browser._wait_ready(), 'la ficha no terminó de cargar')
         return self._evaluar(browser, RECORRIDO, timeout=120)
 
@@ -300,8 +302,11 @@ class TestComboWebEnElNavegador(ComboWebColoresCommon, ChromeMovilCase):
             self.assertLessEqual(r['selector']['abajo'], 0.75 * r['ventana'][1])
 
     def test_en_el_telefono_390(self):
+        # Se comprueba con Chrome ya cerrado: ``_comprobar_recorrido`` lee la base (el combo de la cama), y con la
+        # página abierta sus peticiones usan la misma conexión que la prueba (``dcasa_base/tests/navegador.py``).
         with self._chrome_movil(390) as browser:
-            self._comprobar_recorrido(self._recorrido(browser), telefono=True)
+            r = self._recorrido(browser)
+        self._comprobar_recorrido(r, telefono=True)
 
     def test_en_el_telefono_angosto_360(self):
         with self._chrome_movil(360) as browser:
@@ -311,11 +316,12 @@ class TestComboWebEnElNavegador(ComboWebColoresCommon, ChromeMovilCase):
 
     def test_en_la_computadora_1366(self):
         with self._chrome_escritorio(1366, 900) as browser:
-            self._comprobar_recorrido(self._recorrido(browser), telefono=False)
+            r = self._recorrido(browser)
+        self._comprobar_recorrido(r, telefono=False)
 
     def test_con_dos_colores_cada_variante_trae_su_combo_y_el_boton_cambia_con_la_cantidad(self):
         with self._chrome_movil(390) as browser:
-            browser.navigate_to(self.base_url() + self.cama_colores.website_url, wait_stop=True)
+            browser.navigate_to(self.base_url() + self.ficha_colores, wait_stop=True)
             self.assertTrue(browser._wait_ready(), 'la ficha no terminó de cargar')
             r = self._evaluar(browser, CAMBIAR_DE_COLOR, timeout=120)
         combos = {c['cama'].id: c for c in self.cama_colores._dcasa_combo_web_variantes(self.sitio, self.tarifa)}
@@ -335,7 +341,7 @@ class TestComboWebEnElNavegador(ComboWebColoresCommon, ChromeMovilCase):
 
     def test_las_flechas_del_teclado_cambian_de_opcion_y_se_ve_el_foco(self):
         with self._chrome_escritorio(1366, 900) as browser:
-            browser.navigate_to(self.base_url() + self.plantilla_cama.website_url, wait_stop=True)
+            browser.navigate_to(self.base_url() + self.ficha_cama, wait_stop=True)
             self.assertTrue(browser._wait_ready(), 'la ficha no terminó de cargar')
             self.assertTrue(self._evaluar(browser, LISTO), 'el JavaScript de la ficha arrancó')
             self.assertTrue(self._evaluar(browser, TECLADO)['enfocado'])
@@ -353,7 +359,7 @@ class TestComboWebEnElNavegador(ComboWebColoresCommon, ChromeMovilCase):
 
     def test_sin_javascript_el_formulario_del_combo_es_la_compra(self):
         with self._chrome_escritorio(1366, 900, sin_javascript=True) as browser:
-            browser.navigate_to(self.base_url() + self.plantilla_cama.website_url, wait_stop=True)
+            browser.navigate_to(self.base_url() + self.ficha_cama, wait_stop=True)
             r = self._evaluar(browser, SIN_JS)
         self.assertTrue(r['boton'], 'sin JavaScript se ve el botón que envía el formulario del combo')
         self.assertTrue(r['existeLaForma'])

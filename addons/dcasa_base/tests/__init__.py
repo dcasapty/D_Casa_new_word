@@ -25,3 +25,4 @@ from . import test_enlace_factura
 from . import test_transaccion_de_pago
 from . import test_calentar
 from . import test_entrega_palabras
+from . import test_navegador_base_quieta

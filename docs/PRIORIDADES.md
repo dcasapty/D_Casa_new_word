@@ -11,6 +11,14 @@ la producción. Apruébalo y punto.»); la revisión adversarial no se salta (re
 **Excepción desde el 2026-11-20: todo cambio de diseño se le muestra en capturas antes/después y espera su «sí»** («antes de cualquier cosa o
 cambio en el diseño me gustaría verlo antes»; ver LEEME_PRIMERO §2).
 
+## Estado al 2026-12-28: las pruebas con navegador ya no tocan la base con Chrome abierto (en su worktree; NO subido)
+
+El rojo al azar del CI completo («no results to fetch») tiene causa, regla y ayudante (`base_quieta`,
+`docs/CONTEXTO_AGENTICO.md`). Un commit local sobre `dcced52`, solo pruebas y documentación; sin push ni PR. Espera:
+(1) el CI completo de la rama (aquí se corrieron con Chrome los módulos tocados, no las 3 horas); (2) vigilar el
+segundo rojo al azar, que no es de la base y quedó sin causa demostrada (una página que no arranca tras navegar con
+la anterior a medias).
+
 ## Estado al 2026-12-28: la página del enlace (`/u`) a pantalla completa (en su worktree; NO subida, NO desplegada)
 
 El patrón de la opción B llevado a la página que abren los clientes desde el chat (`docs/UBICACION.md` › «La página del

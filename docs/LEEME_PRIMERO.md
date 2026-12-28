@@ -102,6 +102,12 @@ La receta completa, la que se usó en los despliegues 31 a 47, está en un solo 
   un pago ni un chat (savepoint); las plantillas y envíos nuevos salen APAGADOS de fábrica; las cifras que no dio el dueño se hacen
   ajustes editables, nunca se inventan. Las lecciones de la noche del 10 al 11 de diciembre (disco, pruebas, Muse, firmas, frenos)
   están en [CONTEXTO_AGENTICO.md](CONTEXTO_AGENTICO.md) › «Lo que enseñaron las entregas del 10 y 11 de diciembre».
+- **Pruebas con Chrome: con el navegador abierto, la prueba no toca la base.** Las peticiones de la página y la
+  prueba comparten una sola conexión; leer un campo, buscar o escribir a mitad de página falla al azar con
+  `no results to fetch` (rojos del CI del 27 y 28 de diciembre). Lo que se necesita se lee antes de abrir, se
+  comprueba después de cerrar o va dentro de `with self._base_quieta():` (`dcasa_base/tests/navegador.py`). Y antes
+  de navegar a otra página o de cerrar Chrome se espera el `is-ready` de la abierta. Detalle en
+  [CONTEXTO_AGENTICO.md](CONTEXTO_AGENTICO.md) › ««no results to fetch»: con Chrome abierto, la prueba no toca la base».
 - **El `<body>` del panel es una rejilla (barra lateral + contenido).** Lo que Odoo o una librería cuelgan del
   `<body>` para medir cae en la columna de la barra (68 px) y mide mal: así se cortaban las fechas de todas las listas
   (2026-11-11). `barra_lateral.scss` hace que lo que no es de la rejilla ocupe el ancho entero; no quitar esa regla.
@@ -125,6 +131,20 @@ La receta completa, la que se usó en los despliegues 31 a 47, está en un solo 
 | Todo lo demás | [README.md](README.md) (índice de `docs/`) |
 
 ## Bitácora de sesiones
+
+### 2026-12-28: barrido de las pruebas con navegador contra «no results to fetch» (su worktree; NO subido, sin PR)
+
+- **Qué:** el CI completo salía rojo al azar porque algunas pruebas tocaban la base con Chrome abierto (CI
+  52211954266, `test_analitica_eventos_navegador.py`). Se agregó el ayudante `base_quieta`
+  (`dcasa_base/tests/navegador.py`; `self._base_quieta()` en `ChromeMovilCase`) con su prueba, se arregló esa clase y
+  se revisaron los 36 archivos de prueba que abren un navegador: 10 corregidos (lo que se podía, leído antes de abrir
+  o comprobado después de cerrar; lo demás, dentro del ayudante). Ninguna aserción se quitó ni se aflojó.
+- **No cambió:** nada del sistema; solo pruebas y documentación.
+- **Pruebas:** con Chrome en local, `website_dcasa` y `dcasa_ubicacion` enteros y los archivos con navegador de los
+  demás módulos. El CI completo no se corrió.
+- **Queda:** un segundo rojo al azar, que no es de la base (una página que no arranca su JavaScript tras navegar con
+  la anterior a medias), visto solo con la máquina muy cargada y sin causa demostrada. Detalle y regla en
+  `docs/CONTEXTO_AGENTICO.md`.
 
 ### 2026-12-28: la página del enlace (`/u`) a pantalla completa (su worktree; NO subida, NO desplegada, sin PR)
 

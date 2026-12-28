@@ -162,6 +162,13 @@ class TestElBotonDeYappyEnElNavegador(PagoVisualDatos, ChromeMovilCase):
         self.assertTrue(browser._wait_ready(), '/shop no terminó de cargar')
         self.assertEqual(self._evaluar(browser, AGREGAR_AL_CARRITO % {
             'plantilla': self.plantilla_id, 'producto': self.producto_id}), 'ok')
+        # Antes de irse a otra página, la abierta termina de arrancar (regla del 2026-12-27): con la máquina cargada,
+        # dejar /shop a medias hizo que el pago no arrancara su JavaScript (el botón de Yappy no llegó a existir).
+        self._correr(browser, ESPERAR + """
+            return (async () => {
+                await hasta(() => document.body.getAttribute('is-ready') === 'true', 200);
+                return 1;
+            })();""")
         browser.navigate_to(self.base_url() + '/shop/payment', wait_stop=True)
         self.assertTrue(browser._wait_ready(), '/shop/payment no terminó de cargar')
         self._correr(browser, ESPERAR + """
@@ -173,10 +180,12 @@ class TestElBotonDeYappyEnElNavegador(PagoVisualDatos, ChromeMovilCase):
         self.assertEqual(self._evaluar(browser, PREPARAR_EL_FALSO % {'falla_el_script': falla_el_script}), 'listo')
         # El pedido se busca con el navegador abierto: las peticiones de la página usan el mismo cursor que la prueba y
         # dos lecturas a la vez fallan al azar («no results to fetch», CI del 2026-12-27 en website_dcasa). La página
-        # ya terminó de cargar; por si queda alguna petición en curso, se espera a que acabe antes de leer.
+        # ya terminó de cargar; se espera a que acaben las peticiones en curso y, con ``_base_quieta``, las que lleguen
+        # mientras se lee esperan su turno.
         self._wait_remaining_requests()
-        return self.env['sale.order'].sudo().search(
-            [('partner_id', '=', self.cliente.id), ('website_id', '=', self.website.id)], order='id desc', limit=1)
+        with self._base_quieta():
+            return self.env['sale.order'].sudo().search(
+                [('partner_id', '=', self.cliente.id), ('website_id', '=', self.website.id)], order='id desc', limit=1)
 
     def _esperar_la_pagina_de_estado(self, browser):
         """Espera a que ``/payment/status`` termine de arrancar (su JavaScript ya pidió todo lo que pide al abrir)."""

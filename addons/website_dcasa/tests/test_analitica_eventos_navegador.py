@@ -23,6 +23,7 @@ from odoo.tests.common import HOST, ChromeBrowser
 from .test_analitica_navegador import ACEPTADAS, ESPERAR_LISTA, ID, SOLO_NECESARIAS, VIGILAR_ERRORES
 
 CLAVE = 'clave-cliente-ga4-nav-123'
+LOGIN = 'cliente_ga4_nav'
 CUENTA_INICIOS = 'return { n: eventos().filter((e) => e[0] === "begin_checkout").length };'
 # Los eventos de comercio que recibió gtag (sin consent/js/config), tal como los ve Google.
 EVENTOS = ESPERAR_LISTA + """
@@ -43,12 +44,16 @@ class TestEventosGA4Navegador(HttpCase):
             'sale_ok': True, 'taxes_id': [Command.clear()], 'default_code': 'REF-PROVEEDOR-NAV',
             'website_sequence': -1000, 'public_categ_ids': [Command.set(categoria.ids)]})
         cls.codigo = cls.mesa.dcasa_codigo_publico
+        # Con Chrome abierto el hilo de la prueba no toca la base (las peticiones de la página usan su misma conexión:
+        # «no results to fetch», CI 52211954266): lo que el navegador necesita de la mesa se lee aquí.
+        cls.mesa_id, cls.plantilla_id = cls.mesa.id, cls.mesa.product_tmpl_id.id
+        cls.ficha = cls.mesa.product_tmpl_id.website_url
         panama = cls.env.ref('base.pa')
         cls.cliente_partner = cls.env['res.partner'].create({
             'name': 'CLIENTE GA4 NAV', 'email': 'cliente.ga4.nav@example.com', 'phone': '6000-7777',
             'street': 'Calle de Prueba 1', 'city': 'La Chorrera', 'country_id': panama.id})
         cls.cliente = cls.env['res.users'].create({
-            'name': 'CLIENTE GA4 NAV', 'login': 'cliente_ga4_nav', 'password': CLAVE,
+            'name': 'CLIENTE GA4 NAV', 'login': LOGIN, 'password': CLAVE,
             'partner_id': cls.cliente_partner.id, 'group_ids': [Command.set([cls.env.ref('base.group_portal').id])]})
 
     def setUp(self):
@@ -79,7 +84,7 @@ class TestEventosGA4Navegador(HttpCase):
                 atexit.enter_context(patch.object(
                     WebsocketConnectionHandler, 'websocket_allowed', return_value=True))
             if entrar:
-                self.authenticate(self.cliente.login, CLAVE, browser=browser)
+                self.authenticate(LOGIN, CLAVE, browser=browser)
             else:
                 self.authenticate(None, None, browser=browser)
             self.cr.flush()
@@ -87,11 +92,18 @@ class TestEventosGA4Navegador(HttpCase):
             browser._websocket_request('Page.addScriptToEvaluateOnNewDocument', params={'source': VIGILAR_ERRORES})
             if cookie:
                 browser.set_cookie('website_cookies_bar', cookie, '/', HOST)
+            self._hay_pagina = False
             yield browser
 
     def _abrir(self, browser, ruta):
+        # Antes de irse a otra página se espera a que la abierta termine de arrancar (regla del 2026-12-27 en
+        # docs/CONTEXTO_AGENTICO.md): dejarla a medias cortaba sus descargas y, con la máquina cargada, la confirmación
+        # que venía después no llegaba a arrancar su JavaScript (purchase no salía: «[]»).
+        if self._hay_pagina:
+            self._evaluar(browser, '(async () => {' + ESPERAR_LISTA + 'return 1; })()')
         browser.navigate_to(self.base_url() + ruta, wait_stop=True)
         self.assertTrue(browser._wait_ready(), f'{ruta} no terminó de cargar')
+        self._hay_pagina = True
 
     def _evaluar(self, browser, expresion, timeout=90):
         res = browser._websocket_request('Runtime.evaluate', params={
@@ -109,7 +121,7 @@ class TestEventosGA4Navegador(HttpCase):
     def _carrito(self, browser, cantidad=2):
         """Pone la mesa en el carrito del cliente (con la misma llamada que hace la tienda) y abre la tienda."""
         self._abrir(browser, '/shop')
-        parametros = json.dumps({'product_template_id': self.mesa.product_tmpl_id.id, 'product_id': self.mesa.id,
+        parametros = json.dumps({'product_template_id': self.plantilla_id, 'product_id': self.mesa_id,
                                  'quantity': cantidad})
         self._evaluar(browser, '(async () => {' + f"""
             const r = await fetch('/shop/cart/add', {{method: 'POST', headers: {{'Content-Type': 'application/json'}},
@@ -124,7 +136,7 @@ class TestEventosGA4Navegador(HttpCase):
 
     def test_1_la_ficha_manda_view_item_y_agregar_manda_add_to_cart_con_el_codigo_publico(self):
         with self._chrome(cookie=ACEPTADAS) as browser:
-            self._abrir(browser, self.mesa.product_tmpl_id.website_url)
+            self._abrir(browser, self.ficha)
             r = self._en_pagina(browser, """
                 const boton = document.querySelector(
                     '#add_to_cart, a#add_to_cart, .js_add_cart a.a-submit, #product_detail .a-submit');
@@ -258,8 +270,18 @@ class TestEventosGA4Navegador(HttpCase):
             self._abrir(browser, '/shop/checkout')
             self._abrir(browser, '/shop/confirmation')
             r = self._en_pagina(browser, """
-                return { confirmacion: !!document.querySelector('div[name="order_confirmation"]'),
-                         eventos: eventos() };
+                const confirmacion = !!document.querySelector('div[name="order_confirmation"]');
+                // purchase lo manda el JavaScript de Odoo al arrancar la confirmación: con la máquina cargada llega
+                // después del «is-ready» (aquí se vio vacío con cuatro corridas a la vez). Se espera a que salga.
+                for (let i = 0; confirmacion && i < 100 && !eventos().some((e) => e[0] === 'purchase'); i++) {
+                    await esperar(100);
+                }
+                if (confirmacion) { await esperar(300); }   // por si saliera dos veces: la prueba exige una
+                return { confirmacion, eventos: eventos(), estado: {
+                    listo: document.body.getAttribute('is-ready'), gtag: typeof window.gtag,
+                    capa: llamadas().map((c) => c[0]), errores: sessionStorage.getItem('dcasaErrores'),
+                    perezosos: [...document.scripts].map((x) => [x.src.split('/').pop(), x.dataset.src || '']),
+                    ga: document.querySelector('[data-dcasa-ga]')?.getAttribute('data-dcasa-ga') } };
             """)
             self.assertEqual(self._errores(browser), [])
         pedido = self.env['sale.order'].search(
@@ -267,7 +289,7 @@ class TestEventosGA4Navegador(HttpCase):
         if not r['confirmacion']:
             self.skipTest('La confirmación no se dibuja sin un pago empezado: la cubre test_seo.TestEventosDeCompraGA4')
         compras = [e for e in r['eventos'] if e[0] == 'purchase']
-        self.assertEqual(len(compras), 1, f'purchase se mandó una vez: {r["eventos"]}')
+        self.assertEqual(len(compras), 1, f'purchase se mandó una vez: {r["eventos"]} · {r["estado"]}')
         datos = compras[0][1]
         self.assertEqual(datos['transaction_id'], pedido.name)
         self.assertEqual((datos['currency'], datos['value']), ('USD', 240.0))

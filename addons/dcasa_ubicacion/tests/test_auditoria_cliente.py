@@ -523,7 +523,10 @@ class TestNavegadorDelCliente(_SinClaves, ChromeMovilCase):
             'name': 'Caja del navegador', 'list_price': 20, 'type': 'consu', 'sale_ok': True, 'is_published': True})
 
     def abrir_enlace(self, browser):
-        _enlace, url = self.env['dcasa.ubicacion.enlace']._crear(self.cliente)
+        # Chrome ya está abierto: el enlace se crea sin pisarse con una petición de la página y queda escrito en la
+        # base antes de abrirlo (``dcasa_base/tests/navegador.py``).
+        with self._base_quieta():
+            _enlace, url = self.env['dcasa.ubicacion.enlace']._crear(self.cliente)
         browser.navigate_to(self.base_url() + '/u/' + url.rsplit('/u/', 1)[1], wait_stop=True)
         self.assertTrue(browser._wait_ready())
 

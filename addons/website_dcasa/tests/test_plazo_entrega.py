@@ -519,15 +519,18 @@ class TestEnElCelular(PlazoEnLaTienda, ChromeMovilCase):
         cls.preparar_tienda()
 
     def test_el_plazo_se_lee_entero_sin_deslizar_de_lado(self):
+        # Los ids se leen antes de abrir Chrome: con el navegador abierto la prueba no toca la base (las peticiones
+        # de la página usan su misma conexión; ``dcasa_base/tests/navegador.py``).
+        carrito = {'plantilla': self.mueble.product_tmpl_id.id, 'producto': self.mueble.id}
+        entrega_id = self.domicilio.id
         for ancho in ANCHOS:
             with self.subTest(ancho=ancho), self._chrome_movil(ancho) as browser:
                 self.authenticate(CORREO, CLAVE, browser=browser)
                 browser.navigate_to(self.base_url() + '/shop', wait_stop=True)
                 self.assertTrue(browser._wait_ready(), '/shop no terminó de cargar')
-                self.assertEqual(self._evaluar(browser, AGREGAR_AL_CARRITO % {
-                    'plantilla': self.mueble.product_tmpl_id.id, 'producto': self.mueble.id}), 'ok')
+                self.assertEqual(self._evaluar(browser, AGREGAR_AL_CARRITO % carrito), 'ok')
                 # El paso de entrega se pide sin abrirlo (su JavaScript podría elegir otro método después).
-                self.assertEqual(self._evaluar(browser, PONER_ENTREGA % self.domicilio.id), 'ok')
+                self.assertEqual(self._evaluar(browser, PONER_ENTREGA % entrega_id), 'ok')
                 browser.navigate_to(self.base_url() + '/shop/payment', wait_stop=True)
                 self.assertTrue(browser._wait_ready(), '/shop/payment no terminó de cargar')
                 medida = self._evaluar(browser, MEDIR_PLAZO)
@@ -616,11 +619,12 @@ class TestCapturasDelPlazo(PlazoEnLaTienda, ChromeMovilCase):
                     self.assertEqual(self._evaluar(browser, PONER_ENTREGA % entrega_id), 'ok')
                     for pantalla, ruta in (('entrega', '/shop/checkout'), ('pago', '/shop/payment')):
                         self._ir_y_fotografiar(browser, destino, ruta, f'{pantalla}-{equipo}-{momento}')
-                    orden = self.env['sale.order'].sudo().search(
-                        [('partner_id', '=', self.cliente.id), ('website_id', '=', self.website.id)],
-                        order='id desc', limit=1)
-                    self.assertEqual(self._evaluar(browser, PAGAR_CON_YAPPY % dict(
-                        ids, orden=orden.id, token=orden._portal_ensure_token())), 'ok')
+                    with self._base_quieta():      # la página sigue abierta: se lee sin pisarse con sus peticiones
+                        orden = self.env['sale.order'].sudo().search(
+                            [('partner_id', '=', self.cliente.id), ('website_id', '=', self.website.id)],
+                            order='id desc', limit=1)
+                        pago = dict(ids, orden=orden.id, token=orden._portal_ensure_token())
+                    self.assertEqual(self._evaluar(browser, PAGAR_CON_YAPPY % pago), 'ok')
                     self._ir_y_fotografiar(browser, destino, '/shop/payment/validate',
                                            f'confirmacion-{equipo}-{momento}')
 
