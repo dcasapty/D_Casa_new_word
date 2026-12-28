@@ -149,8 +149,24 @@ class TestDescuentoWeb(DescuentoWebCommon):
         with self.assertRaises(AccessError):
             self.campana.with_user(self.vendedora).write({'dcasa_web_descuento': 50})
         self.encender()
+        with self.assertRaises(AccessError):
+            self.campana.with_user(self.vendedora).action_productos_web()
+        self.assertTrue(self.campana.with_user(self.gerencia).action_productos_web()['domain'])
         with self.assertRaises(UserError):
             self.reglas(self.mesa).with_user(self.gerencia).sudo(False).write({'percent_price': 50})
+
+    def test_preguntar_por_cada_producto_no_cuesta_consultas_si_no_hay_descuento(self):
+        """Juan y «Lo más buscado» lo preguntan por cada producto; al encender y apagar se entera enseguida."""
+        plantilla = self.mesa.product_tmpl_id
+        self.encender(porcentaje=0)
+        self.assertIsNone(self.sitio._dcasa_descuento_web_de(plantilla))
+        self.env.flush_all()
+        with self.assertQueryCount(0):
+            self.sitio._dcasa_descuento_web_de(plantilla)
+        self.encender()
+        self.assertEqual(self.sitio._dcasa_descuento_web_de(plantilla)['porcentaje'], 15)
+        self.encender(porcentaje=0)
+        self.assertIsNone(self.sitio._dcasa_descuento_web_de(plantilla))
 
     def test_programa_los_momentos(self):
         self.encender(desde=1, hasta=2)

@@ -53,6 +53,9 @@ class TestEventosGA4Navegador(HttpCase):
 
     def setUp(self):
         super().setUp()
+        # Se lee antes de abrir el navegador: con una página abierta, sus peticiones usan el mismo cursor desde otro
+        # hilo y una lectura a la vez falla.
+        self.mesa_plantilla_id = self.mesa.product_tmpl_id.id
         parche = patch.dict(os.environ, {'DCASA_ENTORNO': 'produccion'})
         parche.start()
         self.addCleanup(parche.stop)
@@ -109,7 +112,7 @@ class TestEventosGA4Navegador(HttpCase):
     def _carrito(self, browser, cantidad=2):
         """Pone la mesa en el carrito del cliente (con la misma llamada que hace la tienda) y abre la tienda."""
         self._abrir(browser, '/shop')
-        parametros = json.dumps({'product_template_id': self.mesa.product_tmpl_id.id, 'product_id': self.mesa.id,
+        parametros = json.dumps({'product_template_id': self.mesa_plantilla_id, 'product_id': self.mesa.id,
                                  'quantity': cantidad})
         self._evaluar(browser, '(async () => {' + f"""
             const r = await fetch('/shop/cart/add', {{method: 'POST', headers: {{'Content-Type': 'application/json'}},

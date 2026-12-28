@@ -519,13 +519,16 @@ class TestEnElCelular(PlazoEnLaTienda, ChromeMovilCase):
         cls.preparar_tienda()
 
     def test_el_plazo_se_lee_entero_sin_deslizar_de_lado(self):
+        # Se lee antes de abrir el navegador: con una página abierta, sus peticiones usan el mismo cursor desde otro
+        # hilo y una lectura a la vez falla («no results to fetch»).
+        plantilla_id = self.mueble.product_tmpl_id.id
         for ancho in ANCHOS:
             with self.subTest(ancho=ancho), self._chrome_movil(ancho) as browser:
                 self.authenticate(CORREO, CLAVE, browser=browser)
                 browser.navigate_to(self.base_url() + '/shop', wait_stop=True)
                 self.assertTrue(browser._wait_ready(), '/shop no terminó de cargar')
                 self.assertEqual(self._evaluar(browser, AGREGAR_AL_CARRITO % {
-                    'plantilla': self.mueble.product_tmpl_id.id, 'producto': self.mueble.id}), 'ok')
+                    'plantilla': plantilla_id, 'producto': self.mueble.id}), 'ok')
                 # El paso de entrega se pide sin abrirlo (su JavaScript podría elegir otro método después).
                 self.assertEqual(self._evaluar(browser, PONER_ENTREGA % self.domicilio.id), 'ok')
                 browser.navigate_to(self.base_url() + '/shop/payment', wait_stop=True)

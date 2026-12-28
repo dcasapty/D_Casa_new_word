@@ -836,6 +836,9 @@ LISTA_BLANCA = {
         'Abre la campaña del sitio actual; si falta, la crea como el usuario (ACL: Gerencia y administradores). '
         + SIN_SUDO,
     ('website_dcasa', 'dcasa.campana', 'action_productos'): ACCION_VENTANA,
+    ('website_dcasa', 'dcasa.campana', 'action_productos_web'):
+        'Devuelve la lista de productos con el descuento de la web; exige poder leer la campaña (check_access; ACL: '
+        'Gerencia y administradores) antes de armarla en sudo. No escribe nada.',
     ('website_dcasa', 'dcasa.campana', 'action_empezar_de_cero'):
         'Botón: exige quien cambia precios (_exigir_precios) y el ACL antes de escribir los productos. ' + SIN_SUDO,
     ('website_dcasa', 'dcasa.campana', 'create'):

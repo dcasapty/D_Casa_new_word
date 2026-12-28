@@ -17,7 +17,7 @@ sigue la Oferta de Reyes Magos): un porcentaje, desde cuándo y hasta cuándo (c
   ponen al día al empezar, al terminar y al pagar, con lo mismo que ya usa la campaña.
 * Un pedido de la página que ya no es carrito (pagado, o apartado ese día) se queda con el precio con que se hizo.
 """
-from odoo import api, fields, models
+from odoo import api, fields, models, tools
 from odoo.exceptions import ValidationError
 from odoo.http import request
 from odoo.tools import float_round
@@ -60,8 +60,21 @@ class DcasaCampana(models.Model):
             campana.dcasa_web_count = len(campana._dcasa_descuento_web_productos()) \
                 if campana.dcasa_web_descuento else 0
 
+    @api.model_create_multi
+    def create(self, vals_list):
+        campanas = super().create(vals_list)
+        self.env.registry.clear_cache()   # _dcasa_descuento_web_ventana
+        return campanas
+
+    def unlink(self):
+        resultado = super().unlink()
+        self.env.registry.clear_cache()   # _dcasa_descuento_web_ventana
+        return resultado
+
     def write(self, vals):
         resultado = super().write(vals)
+        if (CAMPOS_DESCUENTO_WEB | {'website_id'}) & set(vals):
+            self.env.registry.clear_cache()   # _dcasa_descuento_web_ventana
         if CAMPOS_DESCUENTO_WEB & set(vals):
             self.env['product.template']._dcasa_campana_sincronizar()
             self._dcasa_campana_programar()
@@ -89,6 +102,7 @@ class DcasaCampana(models.Model):
     def action_productos_web(self):
         """La lista de los productos que llevan el descuento, para revisarla antes del día."""
         self.ensure_one()
+        self.check_access('read')   # la lista se arma en sudo: solo para quien puede ver la campaña
         return {
             'type': 'ir.actions.act_window',
             'name': self.env._('Llevan el descuento de la web'),
@@ -98,11 +112,20 @@ class DcasaCampana(models.Model):
         }
 
     @api.model
-    def _dcasa_descuento_web_vigente(self, sitio, ahora=None):
-        """La campaña de ``sitio`` si su descuento de la web rige en este momento; vacía si no."""
+    def _dcasa_descuento_web_vigente(self, sitio=None, ahora=None):
+        """La campaña de ``sitio`` (o de cualquiera) si su descuento de la web rige en este momento; vacía si no."""
         momento = ahora or fields.Datetime.now()
-        return self.sudo().search([('website_id', '=', sitio.id)])._dcasa_descuento_web_completo().filtered(
-            lambda c: c.dcasa_web_desde <= momento <= c.dcasa_web_hasta)
+        return self.sudo().browse([
+            id_ for id_, sitio_id, desde, hasta in self._dcasa_descuento_web_ventanas()
+            if desde <= momento <= hasta and (sitio is None or sitio_id == sitio.id)])
+
+    @api.model
+    @tools.ormcache()
+    def _dcasa_descuento_web_ventanas(self):
+        """``((id, sitio, desde, hasta), …)`` de los descuentos de la web. En memoria: Juan y el chat de la tienda
+        lo preguntan por cada producto que enseñan, y casi todo el año no hay ninguno."""
+        campanas = self.sudo().search([])._dcasa_descuento_web_completo()
+        return tuple((c.id, c.website_id.id, c.dcasa_web_desde, c.dcasa_web_hasta) for c in campanas)
 
 
 class ProductTemplate(models.Model):

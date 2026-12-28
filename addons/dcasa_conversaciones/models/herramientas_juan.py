@@ -411,7 +411,8 @@ class BrianHerramientasJuan(models.AbstractModel):
             # tachado y el nombre de la campaña, cada uno en su llave. Mismas cifras, ninguna nueva.
             ficha.update({'precio_tarjeta_texto': precio_corto, 'precio_normal_texto': P.precio_texto(normal, False),
                           'campana': campana})
-        sitio = self._j_website()
+        # Buscar el sitio cuesta una consulta por producto: solo si hoy hay un descuento de la web.
+        sitio = self._j_website() if self.env['dcasa.campana']._dcasa_descuento_web_vigente() else None
         web = sitio._dcasa_descuento_web_de(plantilla) if sitio else None
         if web:
             # Descuento de un día solo en la página (website_dcasa, descuento_web.py). El precio de la ficha sigue
