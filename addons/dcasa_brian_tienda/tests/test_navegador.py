@@ -11,6 +11,7 @@ from unittest.mock import patch
 import pytz
 
 from odoo import Command
+from odoo.addons.dcasa_base.tests.navegador import base_quieta
 from odoo.addons.dcasa_envios.tests.common import importar
 from odoo.tests import common as comun
 from odoo.tests import new_test_user, tagged
@@ -331,6 +332,9 @@ class NavegadorCase(TiendaCase):
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
+        # Se lee aquí y no con Chrome abierto: con la página abierta la prueba no toca la base (sus peticiones usan
+        # la misma conexión; ``dcasa_base/tests/navegador.py``).
+        cls.colchon_url = cls.colchon.website_url
         gerencia = new_test_user(cls.env, login='zzbt_ger_nav', name='ZZBT Gerencia Nav',
                                  groups='base.group_user,dcasa_base.group_gerencia')
         importar(cls.env, gerencia)
@@ -394,7 +398,7 @@ class TestChatEnElNavegador(NavegadorCase):
         self.assertEqual(r['expandido'], 'true')
         self.assertEqual(r['tarjeta'], 'ZZBT Colchón Queen', 'la tarjeta sale de buscar_productos de Odoo')
         self.assertEqual(r['precio'], '$278.00+ ITBMS')
-        self.assertEqual(r['ver'], self.colchon.website_url)
+        self.assertEqual(r['ver'], self.colchon_url)
         self.assertEqual(r['listo'], 1)
         self.assertEqual(r['navbar'], '2', 'el globo del carrito de la cabecera se pone al día')
         self.assertEqual(r['total'], '$834.00')
@@ -420,12 +424,15 @@ class TestChatEnElNavegador(NavegadorCase):
     def test_el_chat_de_punta_a_punta_en_el_celular_y_la_computadora(self):
         for ancho, movil in ((390, True), (1366, False)):
             with self.subTest(ancho=ancho), self.chrome(ancho, 844 if movil else 768, movil=movil) as browser:
-                antes = self.env['dcasa.brian.tienda.calificacion'].sudo().search_count([])
+                with base_quieta(self):
+                    antes = self.env['dcasa.brian.tienda.calificacion'].sudo().search_count([])
                 ubicaciones = self.worker.ubicaciones
                 browser.navigate_to(self.base_url() + '/', wait_stop=True)
                 r = self.evaluar(browser, CHAT)
                 self.revisar_chat(r, ancho)
-                self.assertEqual(self.env['dcasa.brian.tienda.calificacion'].sudo().search_count([]), antes + 1)
+                with base_quieta(self):       # la página sigue abierta: se cuenta sin pisarse con sus peticiones
+                    despues = self.env['dcasa.brian.tienda.calificacion'].sudo().search_count([])
+                self.assertEqual(despues, antes + 1)
                 self.assertEqual(self.worker.ubicaciones, ubicaciones + 1, 'la ubicación llegó al Worker una vez')
         # La ubicación nunca llegó a guardarse, y lo que preguntó el chat no queda en la auditoría de Brian.
         self.assertFalse(self.env['brian.accion'].sudo().search([('herramienta', '=', 'juan_cotizar_envio')]))
@@ -609,7 +616,7 @@ class TestPoseAlBajar(NavegadorCase):
 
     def test_en_la_ficha_y_con_el_chat_abierto(self):
         with self.chrome(1366, 768, movil=False) as browser:
-            browser.navigate_to(self.base_url() + self.colchon.website_url, wait_stop=True)
+            browser.navigate_to(self.base_url() + self.colchon_url, wait_stop=True)
             r = self.evaluar(browser, POSE_EN_LA_FICHA)
         self.assertEqual((r['quieta'], r['alLlegar']), (0, 'marco_foto'))
         self.assertEqual(r['alMoverse'], ['bolsita'], 'el precio y «Agregar al carrito»')
@@ -620,7 +627,7 @@ class TestPoseAlBajar(NavegadorCase):
 
     def test_de_noche_dormido_y_con_movimiento_reducido_quieto(self):
         with self.chrome(390, reducido=True) as browser:
-            browser.navigate_to(self.base_url() + self.colchon.website_url, wait_stop=True)
+            browser.navigate_to(self.base_url() + self.colchon_url, wait_stop=True)
             r = self.evaluar(browser, SIN_CAMBIOS)
         self.assertEqual((r['alLlegar'], r['cambios'], r['ahora']), ('marco_foto', [], 'marco_foto'))
         # De noche: hoy (hora de Panamá) cerrado. La ficha no se guarda en la memoria de páginas de Odoo.
@@ -628,7 +635,7 @@ class TestPoseAlBajar(NavegadorCase):
         campos = ['dia_domingo', 'dia_lunes', 'dia_martes', 'dia_miercoles', 'dia_jueves', 'dia_viernes', 'dia_sabado']
         self.env['dcasa.juan.ajustes'].obtener().write({c: i != hoy for i, c in enumerate(campos)})
         with self.chrome(390) as browser:
-            browser.navigate_to(self.base_url() + self.colchon.website_url, wait_stop=True)
+            browser.navigate_to(self.base_url() + self.colchon_url, wait_stop=True)
             r = self.evaluar(browser, SIN_CAMBIOS)
         self.assertEqual((r['alLlegar'], r['cambios'], r['ahora']), ('durmiendo', [], 'durmiendo'))
 
@@ -648,7 +655,7 @@ class TestBrianDeNoche(NavegadorCase):
     def test_el_saludo_de_noche_con_y_sin_aviso(self):
         cerrada = 'Ahora la tienda está cerrada'
         with self.chrome(1366, 768, movil=False) as browser:
-            browser.navigate_to(self.base_url() + self.colchon.website_url, wait_stop=True)
+            browser.navigate_to(self.base_url() + self.colchon_url, wait_stop=True)
             r = self.evaluar(browser, NOCHE_CHAT)
         self.assertEqual((r['noche'], r['avisar']), (True, False), 'el pase dice la verdad y que no hay que avisar')
         self.assertEqual(r['burbuja'], 'durmiendo', 'el robot de la burbuja sí duerme')
@@ -658,7 +665,7 @@ class TestBrianDeNoche(NavegadorCase):
         self.assertNotIn('durmiendo', r['poses'], 'el avatar del chat no se duerme')
         self.env['ir.config_parameter'].sudo().set_param('dcasa_brian_tienda.avisar_cerrado', 'True')
         with self.chrome(1366, 768, movil=False) as browser:
-            browser.navigate_to(self.base_url() + self.colchon.website_url, wait_stop=True)
+            browser.navigate_to(self.base_url() + self.colchon_url, wait_stop=True)
             r = self.evaluar(browser, NOCHE_CHAT)
         self.assertEqual((r['noche'], r['avisar']), (True, True))
         self.assertTrue(r['globos'][1].startswith(cerrada), r['globos'])
@@ -666,12 +673,12 @@ class TestBrianDeNoche(NavegadorCase):
 
     def test_la_burbuja_de_noche_con_y_sin_dormir(self):
         with self.chrome(1366, 768, movil=False) as browser:
-            browser.navigate_to(self.base_url() + self.colchon.website_url, wait_stop=True)
+            browser.navigate_to(self.base_url() + self.colchon_url, wait_stop=True)
             r = self.evaluar(browser, NOCHE_BURBUJA)
         self.assertEqual((r['alLlegar'], r['cambios']), ('durmiendo', []), 'de fábrica duerme y no cambia al bajar')
         self.env['ir.config_parameter'].sudo().set_param('dcasa_brian_tienda.dormir_de_noche', 'False')
         with self.chrome(1366, 768, movil=False) as browser:
-            browser.navigate_to(self.base_url() + self.colchon.website_url, wait_stop=True)
+            browser.navigate_to(self.base_url() + self.colchon_url, wait_stop=True)
             r = self.evaluar(browser, NOCHE_BURBUJA)
         self.assertEqual((r['alLlegar'], r['cambios']), ('marco_foto', ['bolsita']), 'como de día')
 

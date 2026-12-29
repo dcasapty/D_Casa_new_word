@@ -102,6 +102,12 @@ La receta completa, la que se usó en los despliegues 31 a 47, está en un solo 
   un pago ni un chat (savepoint); las plantillas y envíos nuevos salen APAGADOS de fábrica; las cifras que no dio el dueño se hacen
   ajustes editables, nunca se inventan. Las lecciones de la noche del 10 al 11 de diciembre (disco, pruebas, Muse, firmas, frenos)
   están en [CONTEXTO_AGENTICO.md](CONTEXTO_AGENTICO.md) › «Lo que enseñaron las entregas del 10 y 11 de diciembre».
+- **Pruebas con Chrome: con el navegador abierto, la prueba no toca la base.** Las peticiones de la página y la
+  prueba comparten una sola conexión; leer un campo, buscar o escribir a mitad de página falla al azar con
+  `no results to fetch` (rojos del CI del 27 y 28 de diciembre). Lo que se necesita se lee antes de abrir, se
+  comprueba después de cerrar o va dentro de `with self._base_quieta():` (`dcasa_base/tests/navegador.py`). Y antes
+  de navegar a otra página o de cerrar Chrome se espera el `is-ready` de la abierta. Detalle en
+  [CONTEXTO_AGENTICO.md](CONTEXTO_AGENTICO.md) › ««no results to fetch»: con Chrome abierto, la prueba no toca la base».
 - **El `<body>` del panel es una rejilla (barra lateral + contenido).** Lo que Odoo o una librería cuelgan del
   `<body>` para medir cae en la columna de la barra (68 px) y mide mal: así se cortaban las fechas de todas las listas
   (2026-11-11). `barra_lateral.scss` hace que lo que no es de la rejilla ocupe el ancho entero; no quitar esa regla.
@@ -125,6 +131,34 @@ La receta completa, la que se usó en los despliegues 31 a 47, está en un solo 
 | Todo lo demás | [README.md](README.md) (índice de `docs/`) |
 
 ## Bitácora de sesiones
+
+### 2026-12-28: barrido de las pruebas con navegador contra «no results to fetch» (PR 192; en staging, NO en producción)
+
+- **Qué:** el CI completo salía rojo al azar porque algunas pruebas tocaban la base con Chrome abierto (CI
+  52211954266, `test_analitica_eventos_navegador.py`). Se agregó el ayudante `base_quieta`
+  (`dcasa_base/tests/navegador.py`; `self._base_quieta()` en `ChromeMovilCase`) con su prueba, se arregló esa clase y
+  se revisaron los 36 archivos de prueba que abren un navegador: 10 corregidos (lo que se podía, leído antes de abrir
+  o comprobado después de cerrar; lo demás, dentro del ayudante). Ninguna aserción se quitó ni se aflojó.
+- **No cambió:** nada del sistema; solo pruebas y documentación.
+- **Pruebas:** con Chrome en local, `website_dcasa` y `dcasa_ubicacion` enteros y los archivos con navegador de los
+  demás módulos. El CI completo no se corrió.
+- **Queda:** un segundo rojo al azar, que no es de la base (una página que no arranca su JavaScript tras navegar con
+  la anterior a medias), visto solo con la máquina muy cargada y sin causa demostrada. Detalle y regla en
+  `docs/CONTEXTO_AGENTICO.md`.
+
+### 2026-12-28: la página del enlace (`/u`) a pantalla completa (PR 192; en staging, NO en producción)
+
+- **Qué:** la página «marca tu casa» que Juan y las vendedoras mandan por el chat usa el patrón de la opción B: el mapa
+  ocupa la pantalla, el buscador arriba, «② Mi ubicación» flotando sobre el mapa y una hoja abajo siempre a la vista
+  con la zona, el envío, el número de casa (sale al reconocer la zona) y «Sí, aquí es». Sin mapa sigue siendo una
+  página que baja, con el botón pegado abajo. En la computadora, mapa a la izquierda y panel a la derecha.
+- **No cambió:** el servidor (rutas, zonas, precios, textos de precio), los estados tope/usado/no sirve ni la página
+  del chofer.
+- **Pruebas:** `tests/test_enlace_pantalla.py` (Chrome, tres tamaños y un teléfono acostado); `dcasa_ubicacion` entero
+  con Chrome en local. El CI completo no se corrió.
+- **Después:** CI completo en verde y staging sano con `809703f`; el dueño la vio en su teléfono con el mapa real
+  («Se ve bien»). El 28 por la noche no se publicó: el 15 % (PR 193) iba primero. El 29 se juntó con esa versión
+  (`c911525d`); **falta** otra corrida completa con staging y publicarla de noche con el «sí» del dueño. Detalle en `docs/UBICACION.md` y `docs/CONTEXTO_AGENTICO.md`.
 
 ### 2026-12-28: descuento solo en la web por un día (rama `claude/project-thread-a51z40`; NO desplegado, sin PR)
 
@@ -574,6 +608,16 @@ La receta completa, la que se usó en los despliegues 31 a 47, está en un solo 
   subir a cualquier hora con todo en verde. No hizo falta: pasó a la primera tras el arreglo.
 - El relevo no tenía las herramientas del chat interno (MCP `D_CASA`): no se dejaron notas allí.
 - **Sigue:** RELEVO_RONDA_2.md §6 (plantillas de la API oficial de Meta, pendientes del dueño y de programación) y PRIORIDADES.md.
+
+### 2026-12-27 (noche): EL MAPA B EN PRODUCCIÓN `196ff172cf4a` (PR #191, squash `46af4ea7`, Desplegar 52189113284)
+
+- **Qué cambió para la dueña:** en «Dirección», el mapa se abre a pantalla completa con el botón de aceptar siempre a la
+  vista; el buscador del menú del celular ya no corta su texto. Detalle en `docs/UBICACION.md`.
+- **Las pruebas de navegador corren de verdad en el CI** (`websocket-client`): la corrida pasó de 1 h 20 a más de 3 h.
+  Encenderlas destapó cuatro causas de rojo viejas; están en `docs/CONTEXTO_AGENTICO.md` (2026-12-27).
+- **Receta seguida tal cual:** CI/CD 52163607572 con staging (sano), squash con `sha` del commit probado, árbol de `main`
+  igual al probado, Desplegar desde `main` con `imagen_digest` del resumen de staging y `app_version` de 40 de la rama.
+  Odoo estuvo fuera unos 4 minutos. Sin comprobar: Google Maps real y iPhone.
 
 ### 2026-12-11 (noche): una sola «entrega completa», auditada antes de subir — HOY NO SE DESPLIEGA
 - **Decisión del dueño (el 11 dic, ~6:55 p. m. de Panamá = 23:55 UTC; lo pidió en la conversación):** hoy no se sube nada. Todo lo construido se junta en UNA sola

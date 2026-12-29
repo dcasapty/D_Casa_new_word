@@ -719,7 +719,7 @@ class TestCapaDelMapa(_SinClaves, ChromeMovilCase):
             mapa = f.read()
         with file_open('dcasa_ubicacion/static/src/interactions/checkout_ubicacion.js') as f:
             checkout = f.read()
-        # La flecha depende de dónde va el aviso (en /u sigue ENCIMA del buscador y conserva la 👇).
+        # La flecha depende de dónde va el aviso (desde el 2026-12-28 también /u lleva el buscador arriba: 👆).
         self.assertNotRegex(mapa, r'barriada[^"\n]*👇"', 'las flechas del mapa salen de «buscadorArriba»')
         self.assertNotRegex(checkout, r'[Bb]usca[^"\n]*👇', 'en la capa el buscador va arriba de la hoja')
         self.assertIn('buscadorArriba: true', checkout)

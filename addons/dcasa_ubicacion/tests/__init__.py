@@ -5,3 +5,4 @@ from . import test_retiro_en_tienda, test_envio_con_casa_marcada, test_ubicacion
 from . import test_flete
 from . import test_pdf_corto
 from . import test_capa_mapa
+from . import test_enlace_pantalla

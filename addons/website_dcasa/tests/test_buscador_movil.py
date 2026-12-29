@@ -171,8 +171,9 @@ class TestBuscarYFotoEnElCelular(ChromeMovilCase):
                     self.assertLessEqual(m[nombre]['derecha'], m['pantalla'])
 
     def test_foto_en_grande_con_el_dedo(self):
+        ficha = self.mesa.website_url    # antes de abrir Chrome: con él abierto la prueba no toca la base
         with self._chrome_movil(390) as browser:
-            browser.navigate_to(self.base_url() + self.mesa.website_url, wait_stop=True)
+            browser.navigate_to(self.base_url() + ficha, wait_stop=True)
             self.assertTrue(browser._wait_ready())
             m = self._evaluar(browser, GESTOS)
         self.assertTrue(m['boton'], 'la lupa sobre la foto')

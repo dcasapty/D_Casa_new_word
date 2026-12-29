@@ -3309,10 +3309,115 @@ viejas y nadie las veía porque Odoo saltaba esas pruebas.
   (ya estaba apuntada en `dcasa_ubicacion`): con el navegador abierto, el hilo de la prueba no toca la base.** Para
   cazar los que pasan por suerte: lanzar Odoo con un envoltorio que avise cuando el hilo principal ejecuta una
   consulta con `odoo.tests.common._registry_test_lock.count == 0` y haya hilos `odoo.service.http.request.*` vivos.
+  (Corregido el 2026-12-28: se pregunta `_is_owned()`, no `count`; ver «no results to fetch» más abajo, donde están
+  la regla completa y el ayudante `base_quieta`.)
 - **`dcasa_pago_yappy` · «TypeError: Failed to fetch» en `fetchTranslations`.** La prueba salía en cuanto el historial
   decía `/payment/status` y cerraba Chrome con esa página a medio arrancar: la descarga de traducciones se cortaba y la
   página lo anotaba como error. **Arreglo:** esperar a que la página termine de arrancar (`is-ready`) antes de
   cerrar. **Regla:** antes de cerrar Chrome o de navegar a otra página, esperar el `is-ready` de la que está abierta
   (la misma causa que la del carrito de `abrir_checkout`, más arriba).
 - **Los contratos visuales en el CI quedaron lejos del tope:** 1,6 % como mucho con tolerancia de 6 %.
+
+
+## «no results to fetch»: con Chrome abierto, la prueba no toca la base (barrido del 2026-12-28)
+
+El CI completo (más de 3 horas) salía rojo **al azar** con `psycopg2.ProgrammingError: no results to fetch`. Primero en
+`website_dcasa/tests/test_pago_celular.py` (2026-12-27) y después en el CI 52211954266, en
+`test_analitica_eventos_navegador.py` (`_carrito` leía `self.mesa.product_tmpl_id.id` justo después de abrir `/shop`,
+mientras una petición de `controllers/imagen.py` buscaba un adjunto). No lo causó ningún cambio reciente.
+
+- **Causa exacta.** Todo lo que corre dentro de una prueba (la prueba y las peticiones HTTP que atiende) usa **una
+  sola conexión** a la base. Cada petición abre un `TestCursor` y para eso toma `odoo.tests.common._registry_test_lock`
+  (lo suelta al cerrar su cursor): por eso las peticiones no se pisan entre sí. La prueba tiene ese candado todo el
+  tiempo, **menos** dentro de `HttpCase.allow_requests()` (lo que usan `browser_js`, `url_open` y todos nuestros
+  `_chrome…`), que lo suelta con `release_test_lock()` durante el bloque entero. Con el navegador abierto, entonces, el
+  hilo de la prueba es el único que no hace fila: si lee o escribe mientras la página todavía pide fotos,
+  traducciones o un RPC, dos consultas van a la vez por la misma conexión y a una le llega la respuesta de la otra.
+- **Por qué pasaba «por suerte».** Un campo ya leído está en memoria y no va a la base; pero `cr.clear()` (que se llama
+  al abrir el navegador) y cada vuelta de un `for ancho in (…)` limpian la memoria. La misma línea pasa cien veces y
+  falla una.
+- **La regla.** Con el navegador abierto, el hilo de la prueba no toca la base. Cuenta como tocarla: `self.env[...]`,
+  `search`, `create`, `write`, `unlink`, `flush`, `invalidate`, `self.env.ref(...)`, leer un campo de un registro
+  (`self.producto.product_tmpl_id.id`, `self.producto.website_url`), una propiedad que lee un registro y los métodos
+  de ayuda que hacen cualquiera de esas cosas. Por orden de preferencia:
+  1. **Leerlo antes de abrir** (ids, URLs, nombres, tokens: en `setUpClass` o justo antes del `with`). Se guardan
+     **valores**, no registros: un registro guardado se vuelve a leer cuando se usa.
+  2. **Comprobarlo después de cerrar** (buscar el pedido que la página creó, contar mensajes).
+  3. Si de verdad hace falta a mitad de camino, **dentro del ayudante**: `with self._base_quieta():` en las clases de
+     `ChromeMovilCase`, o `from odoo.addons.dcasa_base.tests.navegador import base_quieta` y
+     `with base_quieta(self):` en las que usan `ChromeBrowser` a pelo.
+- **El ayudante** (`addons/dcasa_base/tests/navegador.py`). Toma el candado de las pruebas (espera hasta 60 s y, si no
+  lo consigue, falla con un mensaje claro), cede el bloque, escribe lo pendiente (`flush_all`) y lo suelta. Tomarlo es
+  esperar a que termine la petición en curso; mientras la prueba lo tiene, las peticiones nuevas esperan en la puerta.
+  No hay interbloqueo: las peticiones nunca esperan nada del hilo de la prueba, y el candado es reentrante (fuera de
+  un navegador el bloque no cambia nada). **Cuidados:** una petición que llega con el candado tomado espera 20 s
+  (`test_cursor_lock_timeout`) y después revienta con «Unable to acquire lock for test cursor», así que el bloque es
+  corto: dentro **no** se llama al navegador (`_evaluar`, `navigate_to`), no se duerme y no se hace `url_open`; y del
+  bloque se sacan valores (`orden.id`, `orden.name`), no registros para leer afuera.
+- **Lo que no hace falta envolver.** Lo que pasa antes de la primera navegación (`authenticate(...)`, `cr.flush()`,
+  `cr.clear()`, preparar datos): todavía no hay página que pida nada. Los `browser_js` y `start_tour` de Odoo, que
+  bloquean al hilo de la prueba hasta que el recorrido termina. Y los bloques `allow_requests` que solo lanzan un
+  proceso aparte (node) y esperan.
+- **Su prueba** (`dcasa_base/tests/test_navegador_base_quieta.py`, sin Chrome): detiene una petición de verdad a mitad
+  de camino, con su cursor abierto, y comprueba el orden (la prueba lee después de que la petición sigue; una petición
+  nueva no entra mientras la prueba está adentro; lo pendiente queda escrito al salir) y el mensaje cuando la petición
+  no termina. Quitándole el candado al ayudante, la prueba falla.
+- **Cómo se barrió** (36 archivos con navegador, más los que solo usan `allow_requests`). Dos redes, porque ninguna
+  sola alcanza: (1) lanzar Odoo con un envoltorio que parchea `odoo.sql_db.Cursor.execute` y avisa cuando el hilo
+  principal consulta sin ser dueño del candado (`not _registry_test_lock._is_owned()`; **no** `count == 0`, que también
+  cuenta el candado de una petición) junto con cuántos hilos `odoo.service.http.request.*` hay vivos; no ve las
+  lecturas que ese día estaban en memoria. (2) Leer cada `with … as browser:` y sus métodos de ayuda buscando accesos
+  a `self.<registro>.<campo>` y a `self.env`. El envoltorio no se guardó en el repositorio: son veinte líneas.
+- **Otro rojo al azar que salió al barrer, y no es de la base.** Con cuatro corridas pesadas a la vez, dos pruebas
+  que abren una página, hacen un `fetch` y navegan enseguida a otra (`TestEventosGA4Navegador.test_4…`, dos veces, y
+  una de `dcasa_pago_yappy`) llegaron a una segunda página cuyo JavaScript no arrancó nunca: ni pidió las
+  traducciones ni llegó a `is-ready` en 10 s (`purchase se mandó una vez: []`, `KeyError: 'cerrada'`). En las dos la
+  descarga del JavaScript de la primera página seguía en curso cuando se pidió la segunda. No se pudo reproducir
+  aparte (100 vueltas de `/shop` → `/contactus` con seis corridas a la vez: ninguna), así que la causa de fondo queda
+  **sin demostrar**. Se aplicó la regla que ya estaba escrita arriba (antes de navegar a otra página, esperar el
+  `is-ready` de la abierta) en las dos pruebas; ninguna aserción cambió. Si vuelve a salir en otra prueba que navega
+  dos veces seguidas, empezar por ahí.
+- **Y un tercero, también de tiempos.** `test_diseno.py` (`test_cabecera_con_la_pagina_abierta_desplazada`,
+  `TypeError: Cannot read properties of undefined (reading 'root')`): `is-ready` sale un instante antes de que exista
+  `odoo.__WOWL_DEBUG__.root`. La espera de la prueba ahora pide las dos cosas. **Regla:** en el sitio público, quien
+  use `odoo.__WOWL_DEBUG__.root` espera a que exista; `is-ready` solo no lo garantiza.
+- **Para medir estos rojos de tiempos:** correr cuatro o cinco tandas a la vez en la misma máquina (una base y un
+  puerto por tanda). Solas, las mismas pruebas pasaron siempre.
+
+
+## Lo que enseñó llevar `/u` a pantalla completa (2026-12-28)
+
+- **`height: var(--alto, 100dvh)` no cae al renglón anterior.** Una declaración con `var()` siempre es válida al leerla;
+  si el navegador no conoce `dvh`, queda inválida al calcular y el alto pasa a `auto`, no al `100vh` de la línea de
+  arriba. El respaldo va en la variable: `:root { --alto: 100vh }` y, dentro de `@supports (height: 100dvh)`,
+  `--alto: 100dvh`. Con `calc(… + env(…))` sí sirve repetir la propiedad (sin `env` la declaración entera se descarta).
+- **La CSP sin `'unsafe-inline'` no deja atributos `style`, pero sí el CSSOM.** `html.style.setProperty('--alto', …)`
+  funciona con `style-src 'nonce-…'`. Para estilos nuevos desde un guion (en una prueba): un `<style>` con el `nonce`
+  de la página.
+- **Un texto dentro de un comentario de `<style>` también es HTML.** Una prueba vieja busca `html.index('Mi
+  ubicación')` para comprobar el orden de los pasos; un comentario de CSS con esas palabras, en la cabeza de la página,
+  la habría roto. Los comentarios de la plantilla (XML) no salen; los de CSS y JavaScript sí.
+- **El pin fijo al centro depende del tamaño de la caja del mapa.** Si algo cambia ese tamaño (una hoja que crece, el
+  teclado) el centro puede correrse y eso es «el cliente movió el mapa» para el código. Tres defensas, las tres en uso:
+  (1) lo que cambia mucho tiene un sitio de alto fijo (la pregunta y la zona con el precio comparten uno); (2) lo que se
+  despliega (los resultados del buscador) va **sobre** el mapa, no a su lado; (3) `alCambiarElTamano()` en
+  `mapa_entrega.js` sostiene el punto. **La capa del checkout (opción B) no llama a `alCambiarElTamano()`** y su hoja
+  también crece al llegar la zona: si en staging con Google se ve que el punto se corre ahí, es la misma cura.
+- **Para probar que algo «no cuenta» hay que probar que lo mismo, sin la defensa, sí cuenta.** La prueba del cambio de
+  tamaño corre el centro del mapa de mentira tres veces: tras un cambio de tamaño (no se pide otra zona), sin cambio de
+  tamaño (sí se pide) y con el dedo puesto (no se devuelve).
+- **`display: contents` deja reordenar piezas anidadas.** Sin mapa la hoja deja de ser una caja y sus piezas pasan a ser
+  hijas del mismo `flex` que el buscador: con `order` el título sube y el respaldo baja, sin duplicar HTML ni mover
+  nodos con JavaScript. Ojo: una caja con `display: contents` no tiene medidas (`getBoundingClientRect` da ceros).
+- **Un elemento «tapado» a 1 px sigue teniendo caja.** La prueba decía que el título seguía «a la vista» porque medía
+  1 × 1 dentro de la pantalla. Para «se ve» hay que pedir más de 1 px.
+- **El teclado del teléfono no se puede probar aquí de verdad.** Chrome por CDP cambia el alto de la ventana entera
+  (también `dvh`), no solo el área visible. La prueba redefine `visualViewport.height` y dispara su `resize`: comprueba
+  el código de la página, no el navegador. Queda dicho en `docs/UBICACION.md` como no comprobado.
+- **Capturas de antes y después sin tocar el worktree:** `git archive HEAD addons scripts` a una carpeta («antes»),
+  una copia de `addons/` («después») y la misma prueba temporal en las dos, etiquetada aparte (`--test-tags=capturas_u`),
+  que lee de variables de entorno la carpeta y el modo. Una base por árbol (`createdb -T` de una ya instalada ahorra
+  la instalación). El mapa de mentira es una caja vacía: una cuadrícula gris puesta por la prueba hace que se note.
+- **Aquí no había ni Odoo ni venv** (el submódulo `vendor/odoo` viene vacío en un worktree nuevo): la receta de la
+  entrada del 27 de diciembre («Para correrlas aquí») funcionó tal cual en unos 6 minutos.
 

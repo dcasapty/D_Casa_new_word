@@ -59,10 +59,11 @@ class TestDisponibilidadALaVistaEnElCelular(ChromeMovilCase):
     def test_se_ve_al_abrir_la_ficha_en_la_linea_del_precio(self):
         for ancho, alto in TELEFONOS:
             for estado, producto in self.productos.items():
+                ficha = producto.website_url    # antes de abrir Chrome: con él abierto la prueba no toca la base
                 with self.subTest(telefono=f'{ancho}x{alto}', estado=estado), self._chrome_movil(ancho) as browser:
                     browser._websocket_request('Emulation.setDeviceMetricsOverride', params={
                         'width': ancho, 'height': alto, 'deviceScaleFactor': 2, 'mobile': True})
-                    browser.navigate_to(self.base_url() + producto.website_url, wait_stop=True)
+                    browser.navigate_to(self.base_url() + ficha, wait_stop=True)
                     self.assertTrue(browser._wait_ready())
                     m = self._evaluar(browser, MEDIR)
                     arriba, abajo, izquierda, derecha = m['etiqueta']

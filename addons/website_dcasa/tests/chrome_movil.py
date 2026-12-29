@@ -2,6 +2,7 @@
 import contextlib
 from unittest.mock import patch
 
+from odoo.addons.dcasa_base.tests.navegador import base_quieta
 from odoo.tests import HttpCase
 from odoo.tests.common import ChromeBrowser
 
@@ -31,6 +32,11 @@ class ChromeMovilCase(HttpCase):
                 'width': ancho, 'height': ALTO, 'deviceScaleFactor': 2, 'mobile': True})
             browser._websocket_request('Emulation.setTouchEmulationEnabled', params={'enabled': True})
             yield browser
+
+    def _base_quieta(self):
+        """Para leer o escribir en la base con el navegador abierto: ``with self._base_quieta(): …``. Espera a que
+        terminen las peticiones de la página y frena las nuevas (``dcasa_base/tests/navegador.py`` explica por qué)."""
+        return base_quieta(self)
 
     def _evaluar(self, browser, expresion, timeout=90):
         res = browser._websocket_request('Runtime.evaluate', params={

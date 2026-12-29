@@ -56,6 +56,8 @@ class TestPixelNavegador(SitioMetaCase):
             'name': 'LAMPARA META NAVEGADOR', 'list_price': 49.99, 'is_published': True, 'type': 'consu',
             'is_storable': False, 'sale_ok': True, 'taxes_id': [Command.clear()],
             'public_categ_ids': [Command.set(categoria.ids)], 'dcasa_black_weekend': True})
+        # Se lee antes de abrir Chrome: con él abierto la prueba no toca la base (dcasa_base/tests/navegador.py).
+        cls.ficha_sofa = cls.sofa.website_url
 
     def setUp(self):
         super().setUp()
@@ -113,7 +115,7 @@ class TestPixelNavegador(SitioMetaCase):
     def test_sin_aceptar_no_se_llama_nada_y_al_aceptar_pageview_y_viewcontent(self):
         variante = self.variante_mostrada()
         with self._chrome() as browser:
-            self._abrir(browser, self.sofa.website_url)
+            self._abrir(browser, self.ficha_sofa)
             r = self._evaluar(browser, '(async () => {' + ESPERAR_LISTA + """
                 const antes = llamadas();
                 const scripts = [...document.scripts].filter((s) => (s.src || '').includes('facebook')).length;
@@ -146,7 +148,7 @@ class TestPixelNavegador(SitioMetaCase):
 
     def test_solo_las_necesarias_descarta_la_cola(self):
         with self._chrome() as browser:
-            self._abrir(browser, self.sofa.website_url)
+            self._abrir(browser, self.ficha_sofa)
             r = self._evaluar(browser, '(async () => {' + ESPERAR_LISTA + """
                 document.querySelector('#cookies-consent-essential').click();
                 await esperar(300);
@@ -209,6 +211,9 @@ class TestPixelNavegador(SitioMetaCase):
         self._sin_facebook()
 
     def test_initiate_checkout_con_los_ids_del_carrito(self):
+        # Los ids se leen antes de abrir Chrome: con la página abierta la prueba no toca la base (sus peticiones usan
+        # la misma conexión: «no results to fetch», ``dcasa_base/tests/navegador.py``).
+        plantilla, variante = str(self.mesa.product_tmpl_id.id), str(self.mesa.id)
         with self._chrome(aceptadas=True, login=self.cliente.login, clave='clave-cliente-meta-123') as browser:
             # El carrito se llena desde el mismo navegador (dentro de Chrome no se puede usar el opener de la prueba).
             self._abrir(browser, '/shop')
@@ -217,7 +222,7 @@ class TestPixelNavegador(SitioMetaCase):
                     body: JSON.stringify({jsonrpc: '2.0', method: 'call', params: {
                         product_template_id: PLANTILLA, product_id: VARIANTE, quantity: 2}})});
                 return (await r.json()).result ? true : false;
-            })()'''.replace('PLANTILLA', str(self.mesa.product_tmpl_id.id)).replace('VARIANTE', str(self.mesa.id)))
+            })()'''.replace('PLANTILLA', plantilla).replace('VARIANTE', variante))
             self._abrir(browser, '/shop/checkout')
             r = self._evaluar(browser, '(async () => {' + ESPERAR_LISTA + """
                 return { llamadas: llamadas(), pagina: location.pathname };
@@ -232,7 +237,7 @@ class TestPixelNavegador(SitioMetaCase):
 
     def test_sin_fbq_falso_el_pixel_solo_se_pide_despues_de_aceptar(self):
         with self._chrome(fbq_falso=False) as browser:
-            self._abrir(browser, self.sofa.website_url)
+            self._abrir(browser, self.ficha_sofa)
             antes = self._evaluar(browser, '(async () => {' + ESPERAR_LISTA + """
                 return {
                     fbq: typeof window.fbq,
