@@ -2001,6 +2001,14 @@ $dcasa-foto-fondo: #EEEDEA;
         .oe_currency_value {
             font-size: 1.1rem;
         }
+
+        // El precio normal tachado: más chico y gris, con la raya por el medio (del tamaño del precio que se cobra, la
+        // raya le quedaba por encima y parecían dos precios).
+        del .oe_currency_value {
+            font-size: inherit;
+            font-weight: 400;
+            color: inherit;
+        }
     }
 
     // Ficha: «Agregar…» manda (48 px, caja alta, relleno azul más abajo).

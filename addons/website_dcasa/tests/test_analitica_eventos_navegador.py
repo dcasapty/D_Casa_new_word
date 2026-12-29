@@ -104,6 +104,14 @@ class TestEventosGA4Navegador(HttpCase):
         browser.navigate_to(self.base_url() + ruta, wait_stop=True)
         self.assertTrue(browser._wait_ready(), f'{ruta} no terminó de cargar')
         self._hay_pagina = True
+        # La tienda termina de arrancar antes de seguir: si se cambia de página a mitad de su JavaScript, Chrome
+        # retiene ese archivo y la página siguiente se queda sin él más de lo que esperan las pruebas.
+        self.assertTrue(self._evaluar(browser, """(async () => {
+            for (let i = 0; i < 600 && document.body.getAttribute('is-ready') !== 'true'; i++) {
+                await new Promise((ok) => setTimeout(ok, 50));
+            }
+            return document.body.getAttribute('is-ready') === 'true';
+        })()"""), f'{ruta}: el JavaScript de la tienda no arrancó')
 
     def _evaluar(self, browser, expresion, timeout=90):
         res = browser._websocket_request('Runtime.evaluate', params={

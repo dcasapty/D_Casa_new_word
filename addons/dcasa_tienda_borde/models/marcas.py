@@ -159,7 +159,7 @@ class DcasaCampana(models.Model):
         resultado = super().write(vals)
         if {'name', 'frase', 'fecha_inicio', 'fecha_fin', 'website_id'} & set(vals):
             _marcar(self.env, [0], 'campaña del sitio')
-        if {'fecha_inicio', 'fecha_fin'} & set(vals):
+        if {'fecha_inicio', 'fecha_fin', 'dcasa_web_descuento', 'dcasa_web_desde', 'dcasa_web_hasta'} & set(vals):
             self._dcasa_borde_programar()
         return resultado
 

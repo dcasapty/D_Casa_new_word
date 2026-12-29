@@ -11,7 +11,7 @@ la producción. Apruébalo y punto.»); la revisión adversarial no se salta (re
 **Excepción desde el 2026-11-20: todo cambio de diseño se le muestra en capturas antes/después y espera su «sí»** («antes de cualquier cosa o
 cambio en el diseño me gustaría verlo antes»; ver LEEME_PRIMERO §2).
 
-## Estado al 2026-12-28: las pruebas con navegador ya no tocan la base con Chrome abierto (en su worktree; NO subido)
+## Estado al 2026-12-28: las pruebas con navegador ya no tocan la base con Chrome abierto (PR 192; en staging)
 
 El rojo al azar del CI completo («no results to fetch») tiene causa, regla y ayudante (`base_quieta`,
 `docs/CONTEXTO_AGENTICO.md`). Un commit local sobre `dcced52`, solo pruebas y documentación; sin push ni PR. Espera:
@@ -19,13 +19,12 @@ El rojo al azar del CI completo («no results to fetch») tiene causa, regla y a
 segundo rojo al azar, que no es de la base y quedó sin causa demostrada (una página que no arranca tras navegar con
 la anterior a medias).
 
-## Estado al 2026-12-28: la página del enlace (`/u`) a pantalla completa (en su worktree; NO subida, NO desplegada)
+## Estado al 2026-12-28: la página del enlace (`/u`) a pantalla completa (PR 192; vista por el dueño en staging, falta producción)
 
 El patrón de la opción B llevado a la página que abren los clientes desde el chat (`docs/UBICACION.md` › «La página del
-enlace (`/u`) a pantalla completa»). Un commit local sobre `f404003`, sin push ni PR. Es un **cambio de diseño**:
-espera (1) que el dueño vea las capturas de antes y después y diga «sí»; (2) el CI completo de la rama; (3) staging
-**con el mapa de Google de verdad** y un teléfono físico (iPhone y Android): ni el mapa real, ni Safari, ni el teclado
-de verdad están comprobados (el teclado de las pruebas es simulado); (4) su «sí» para subir.
+enlace (`/u`) a pantalla completa»). CI completo y staging en verde con `809703f`; el dueño la vio en su teléfono con el
+mapa real. El 29 se juntó con el 15 % ya publicado (`c911525d`). Falta: otra corrida completa con staging y publicarla
+de noche con el «sí» del dueño.
 
 ## Estado al 2026-12-27 (noche): el mapa B está EN PRODUCCIÓN `196ff172cf4a`
 
@@ -36,6 +35,11 @@ sano. PR #191 (squash `46af4ea7`, árbol idéntico al commit probado), CI/CD 521
 «atrás», mapa gris, permiso de ubicación negado): la red de la sesión no llega a la tienda, así que nadie la ha visto
 fuera de las pruebas. La página `/u/<token>` de los enlaces de ubicación sigue con el mapa de antes (pregunta abierta
 al dueño). Lo de abajo queda como historia.
+
+## Estado al 2026-12-28: 15 % solo en la web para el 1 de enero (en su rama, sin desplegar; TIENE FECHA)
+
+Tiene que estar en producción la noche del 30 de diciembre a más tardar. Espera el «sí» del dueño; después CI, staging,
+subir de noche y encenderlo en la pantalla (pasos en la bitácora del 2026-12-28, `docs/LEEME_PRIMERO.md`).
 
 ## Estado al 2026-12-27: el mapa de la dirección tiene dos opciones y falta que la dueña escoja
 

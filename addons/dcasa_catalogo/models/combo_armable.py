@@ -277,6 +277,11 @@ class ProductTemplate(models.Model):
                         colchon=colchon.display_name, cama=nombre, combo=precio,
                         sueltas=cama.dcasa_campana_precio + colchon.lst_price))
 
+    def _dcasa_descuento_web_excluidos(self, campana):
+        # «No aplica… ni colchones» (el dueño, 2026-12-28).
+        return super()._dcasa_descuento_web_excluidos(campana) | self.filtered(
+            lambda p: p.dcasa_tipo_combo == 'colchon')
+
     def _dcasa_oferta_de_combo_vigente(self, sitio=None):
         """El combo de la campaña de esta cama, si rige AHORA en el sitio (para la web, Juan y Brian), o ``None``:
         ``{'colchones': variantes, 'precio': total sin ITBMS, 'con_itbms': total con ITBMS}``."""
