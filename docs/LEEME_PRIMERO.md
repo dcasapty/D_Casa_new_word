@@ -126,6 +126,17 @@ La receta completa, la que se usó en los despliegues 31 a 47, está en un solo 
 
 ## Bitácora de sesiones
 
+### 2026-12-28: descuento solo en la web por un día (rama `claude/project-thread-a51z40`; NO desplegado, sin PR)
+
+- **Pedido del dueño:** 15 % en compras por internet, solo el 1 de enero de 2027 (se anuncia el 31 a la 1 p. m.); no aplica a
+  promociones ni colchones, no incluye delivery. Nada de las bolitas ni del árbol en esta campaña.
+- **Qué es:** «Descuento solo en la web» en Sitio web › Campaña del sitio, a la vez que la Oferta de Reyes Magos (que sigue
+  hasta el 6 de enero y queda fuera del 15 %). Detalle en [OPERACION.md](OPERACION.md) › «Descuento solo en la web».
+- **De paso:** la sincronización de la campaña reescribía todas las reglas en cada corrida (comparaba un registro con un
+  número) y con eso regeneraba la tienda del borde cada hora. Ya no.
+- **Falta:** el «sí» del dueño, CI completo, staging, producción de noche **antes del 31** y, ya arriba, escribir 15 %,
+  desde 01/01/2027 00:00 hasta 01/01/2027 23:59:59, y revisar «Ver cuáles». Después del 1, nada: se apaga solo.
+
 ### 2026-12-27 (después): la opción B del mapa de entrega, «la capa» (su worktree; NO subida, NO desplegada, sin PR)
 
 - **Qué es:** el dueño vio la franja (opción A) y pidió comparar con el patrón de las aplicaciones de pedidos: el mapa

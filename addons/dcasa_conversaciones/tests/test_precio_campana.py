@@ -138,3 +138,16 @@ class TestPrecioDeCampanaEnLaFicha(TransactionCase):
         valores.filtered(lambda v: v.name == 'Negro').price_extra = 300.0
         cama.product_variant_ids.invalidate_recordset()
         self.assertIsNone(self.herramientas._j_combo_de_campana(cama), 'sin variante que lo cobre, no hay combo')
+
+    def test_descuento_solo_en_la_web_se_dice_aparte(self):
+        """El 15 % de un día en la página: el precio de la ficha sigue siendo el de una cotización por el chat."""
+        ahora = fields.Datetime.now()
+        self.assertNotIn('oferta_web', self.herramientas._j_ficha_corta(self.cama, ''))
+        self.campana.write({'dcasa_web_descuento': 15, 'dcasa_web_desde': ahora - timedelta(hours=1),
+                            'dcasa_web_hasta': ahora + timedelta(hours=1)})
+        ficha = self.herramientas._j_ficha_corta(self.cama, '')
+        self.assertEqual(ficha['precio'], 200.0)
+        self.assertIn('15 %', ficha['oferta_web'])
+        self.assertIn('$170.00', ficha['oferta_web'])
+        self.campana.dcasa_web_hasta = ahora - timedelta(minutes=1)
+        self.assertNotIn('oferta_web', self.herramientas._j_ficha_corta(self.cama, ''))

@@ -249,7 +249,10 @@ class DcasaCampana(models.Model):
         momento = ahora or fields.Datetime.now()
         reglas = self.env['product.pricelist.item'].sudo().search([
             ('dcasa_campana', '=', True), ('date_start', '<=', momento), ('date_end', '>=', momento)])
-        return ','.join(sorted({f'{r.product_tmpl_id.id}:{r.price_surcharge:.2f}' for r in reglas}))
+        # Las del descuento de la web (descuento_web.py) van en %, no en monto.
+        return ','.join(sorted({
+            f'{r.product_tmpl_id.id}:'
+            + (f'web{r.percent_price:.2f}' if r.dcasa_solo_web else f'{r.price_surcharge:.2f}') for r in reglas}))
 
     @api.model
     def _dcasa_campana_carritos_al_dia(self, ahora=None):
@@ -408,7 +411,9 @@ class ProductTemplate(models.Model):
 
     @api.model
     def _dcasa_campana_deseadas(self, ahora=None):
-        """{(tarifa, plantilla): {surcharge, date_start, date_end}}: las reglas que tienen que existir ahora."""
+        """{(tarifa, plantilla, solo_web): {surcharge, date_start, date_end}}: las reglas que tienen que existir ahora
+        (``solo_web``: las del descuento de la web, descuento_web.py; un producto puede tener la de una campaña que ya
+        terminó y la de la web)."""
         deseadas = {}
         if not self.env['res.groups']._is_feature_enabled('product.group_product_pricelist'):
             # Con las tarifas apagadas la página no las aplica (request.pricelist vacío) pero el carrito sí (la del
@@ -450,7 +455,8 @@ class ProductTemplate(models.Model):
                         _logger.warning('Campaña: %s ya tiene un precio propio en la tarifa %s; no lleva el de '
                                         'campaña.', producto.display_name, tarifa.display_name)
                         continue
-                    deseadas[(tarifa.id, producto.id)] = {
+                    deseadas[(tarifa.id, producto.id, False)] = {
+                        'compute_price': 'formula', 'percent_price': 0.0, 'dcasa_solo_web': False,
                         'price_surcharge': rebaja, 'date_start': desde, 'date_end': hasta,
                         'dcasa_campana_id': campana.id}
         return deseadas
@@ -463,17 +469,21 @@ class ProductTemplate(models.Model):
         Regla = self.env['product.pricelist.item'].sudo().with_context(active_test=False)
         existentes = Regla.search([('dcasa_campana', '=', True)])
         if not existentes and not self.env['dcasa.campana'].sudo().search_count(
-                [('fecha_inicio', '!=', False), ('fecha_fin', '!=', False)], limit=1):
+                ['|', '&', ('fecha_inicio', '!=', False), ('fecha_fin', '!=', False),
+                 ('dcasa_web_descuento', '>', 0)], limit=1):
             return   # sin campaña con fechas ni reglas: nada que hacer (las importaciones del catálogo no pagan esto)
         deseadas = self._dcasa_campana_deseadas(ahora)
         sobran = Regla.browse()
         for regla in existentes:
-            clave = (regla.pricelist_id.id, regla.product_tmpl_id.id)
+            clave = (regla.pricelist_id.id, regla.product_tmpl_id.id, regla.dcasa_solo_web)
             quiero = deseadas.pop(clave, None)
             if quiero is None:
                 sobran |= regla
                 continue
-            cambios = {campo: valor for campo, valor in quiero.items() if regla[campo] != valor}
+            # ``dcasa_campana_id`` se compara por su id: un registro nunca es igual a un número, y cada corrida
+            # reescribía todas las reglas (y con ellas se regeneraba toda la tienda del borde).
+            cambios = {campo: valor for campo, valor in quiero.items()
+                       if (regla[campo].id if campo == 'dcasa_campana_id' else regla[campo]) != valor}
             if cambios:
                 regla.write(cambios)
         if sobran:
@@ -483,12 +493,11 @@ class ProductTemplate(models.Model):
                 'pricelist_id': tarifa_id,
                 'applied_on': '1_product',
                 'product_tmpl_id': plantilla_id,
-                'compute_price': 'formula',
                 'base': 'list_price',
                 'price_discount': 0.0,
                 'dcasa_campana': True,
                 **valores,
-            } for (tarifa_id, plantilla_id), valores in deseadas.items()])
+            } for (tarifa_id, plantilla_id, _solo_web), valores in deseadas.items()])
 
 
 class ProductPricelistItem(models.Model):

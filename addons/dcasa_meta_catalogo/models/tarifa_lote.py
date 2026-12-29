@@ -12,6 +12,7 @@ puede fabricar), para esa tarifa y esos productos y sin argumentos extra; si no,
 """
 from odoo import fields, models
 from odoo.addons.website_dcasa.models.campana import COMBO_SIN_CAMPANA, es_interno
+from odoo.addons.website_dcasa.models.descuento_web import PRECIO_WEB
 
 REGLAS_DEL_LOTE = 'dcasa_meta_reglas_del_lote'
 
@@ -46,7 +47,11 @@ class ReglasDelLote:
             plantillas, variantes = set(productos.product_tmpl_id.ids), set(productos.ids)
         rutas = [categoria.parent_path for categoria in productos.categ_id if categoria.parent_path]
 
+        web = es_interno(tarifa.env, PRECIO_WEB)
+
         def aplica(regla):
+            if regla.dcasa_solo_web and not web:
+                return False
             if regla.categ_id and not any(ruta.startswith(regla.categ_id.parent_path) for ruta in rutas):
                 return False
             if regla.product_tmpl_id and regla.product_tmpl_id.id not in plantillas:

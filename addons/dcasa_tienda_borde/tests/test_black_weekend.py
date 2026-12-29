@@ -1,3 +1,5 @@
+from datetime import timedelta
+
 from odoo.addons.dcasa_tienda_borde.models.pendiente import PARAM_BW_PUBLICADO, TODO
 from odoo.tests import TransactionCase, tagged
 
@@ -57,3 +59,16 @@ class TestBlackWeekendAviso(TransactionCase):
         self.assertTrue(cron.active)
         self.assertEqual((cron.interval_number, cron.interval_type), (1, 'hours'))
 
+
+    def test_el_descuento_de_la_web_regenera_al_empezar_y_al_terminar(self):
+        ahora = self.env.cr.now()
+        sitio = self.env.ref('website.default_website')
+        Campana = self.env['dcasa.campana']
+        campana = Campana.search([('website_id', '=', sitio.id)]) or Campana.create({'website_id': sitio.id})
+        self.Pendiente._dcasa_vigilar_black_weekend()
+        campana.write({'dcasa_web_descuento': 15, 'dcasa_web_desde': ahora - timedelta(hours=1),
+                       'dcasa_web_hasta': ahora + timedelta(hours=1)})
+        self.assertTrue(self.Pendiente._dcasa_vigilar_black_weekend(), 'empieza')
+        self.assertFalse(self.Pendiente._dcasa_vigilar_black_weekend(), 'sin cambio')
+        campana.write({'dcasa_web_desde': ahora - timedelta(hours=3), 'dcasa_web_hasta': ahora - timedelta(hours=2)})
+        self.assertTrue(self.Pendiente._dcasa_vigilar_black_weekend(), 'termina')

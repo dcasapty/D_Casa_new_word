@@ -24,6 +24,8 @@ _logger = logging.getLogger(__name__)
 
 # Último estado de Black Weekend que se avisó al Worker (ver _dcasa_vigilar_black_weekend).
 PARAM_BW_PUBLICADO = 'dcasa_tienda_borde.black_weekend_publicado'
+# Las campañas cuyo descuento de la web regía en el último aviso (ver _dcasa_vigilar_descuento_web).
+PARAM_DESCUENTO_WEB = 'dcasa_tienda_borde.descuento_web_publicado'
 # Última versión desplegada (APP_VERSION) por la que se regeneró la tienda (ver _dcasa_revisar_version).
 PARAM_VERSION = 'dcasa_tienda_borde.version_avisada'
 # Clave del acumulador en cr.precommit.data.
@@ -115,14 +117,28 @@ class DcasaTiendaPendiente(models.Model):
         """
         param = self.env['ir.config_parameter'].sudo()
         activo = '1' if self.env['website']._dcasa_black_weekend_activo() else '0'
+        web = self._dcasa_vigilar_descuento_web()
         if param.get_param(PARAM_BW_PUBLICADO) == activo:
-            return False
+            return web
         param.set_param(PARAM_BW_PUBLICADO, activo)
         self.env['ir.attachment'].sudo().search([
             ('type', '=', 'binary'), ('url', '=like', '/sitemap-%.xml')]).unlink()
         self._dcasa_marcar([TODO], 'black weekend ' + ('empieza' if activo == '1' else 'termina'))
         _logger.info('Black Weekend: la campaña pasa a %s; se regenera la tienda.',
                      'activa' if activo == '1' else 'inactiva')
+        return True
+
+    @api.model
+    def _dcasa_vigilar_descuento_web(self):
+        """El descuento de un día de la web (website_dcasa, descuento_web.py) empieza y termina a su hora sin que nadie
+        escriba nada: los precios de toda la tienda cambian y hay que regenerarla. True si cambió."""
+        param = self.env['ir.config_parameter'].sudo()
+        campanas = self.env['dcasa.campana'].sudo().search([])
+        rige = ','.join(str(c.id) for c in campanas if c._dcasa_descuento_web_vigente(c.website_id))
+        if (param.get_param(PARAM_DESCUENTO_WEB) or '') == rige:
+            return False
+        param.set_param(PARAM_DESCUENTO_WEB, rige)
+        self._dcasa_marcar([TODO], 'descuento de la web ' + ('empieza' if rige else 'termina'))
         return True
 
     @api.model
