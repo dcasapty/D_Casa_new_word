@@ -34,6 +34,8 @@ COMO_SE_COBRA = {
     'peaje': 'Solo si la ruta pasa por peaje',
 }
 ESTADOS_CON_PRECIO = ('ok', 'revisar', 'lancha')
+# Gerencia lo puso en «A dónde no vamos» (models/no_vamos.py): nunca tiene precio.
+NO_VAMOS = 'no_vamos'
 PASOS = {0: 'sin redondear', 1: 'redondeado a $1', 5: 'redondeado a $5', 10: 'redondeado a $10'}
 # Ejemplos fijos del HTML para ver el efecto del % (km por carretera desde la tienda).
 EJEMPLOS_DEL_EFECTO = (('Cerca de la tienda', 5.0), ('Ciudad (Santa Ana)', 36.0), ('Santiago', 205.0))

@@ -5,7 +5,7 @@ texto que se le copia al cliente salen de aquí.
 """
 import unicodedata
 
-from .tarifa import Tarifa
+from .tarifa import NO_VAMOS, Tarifa
 from .texto import dinero, encode_uri_component, km_txt, numero_js
 
 # La tienda (el pin de Google Maps de D'CASA en La Chorrera): de aquí salen todas las distancias.
@@ -106,7 +106,9 @@ def chips(lugar, cotizacion, tarifa):
         salida.append({'texto': 'agregado a mano', 'clase': 'mano'})
     if not cotizacion:
         km = lugar.get('km')
-        if not tarifa.configurada:          # (el HTML siempre traía su tarifa; Odoo puede no tenerla todavía)
+        if estado == NO_VAMOS:
+            aparte = 'no vamos'
+        elif not tarifa.configurada:          # (el HTML siempre traía su tarifa; Odoo puede no tenerla todavía)
             aparte = 'sin tarifa'
         elif estado == 'sin_carretera':
             aparte = 'sin carretera'
@@ -149,6 +151,7 @@ def tarjeta(lugar, tarifa):
         'peaje': bool(lugar.get('peaje')),
         'url_mapa': mapa_ruta(lugar),
         'con_precio': bool(cotizacion),
+        'no_vamos': lugar.get('estado') == NO_VAMOS,
     }
     if cotizacion:
         datos.update({

@@ -2,6 +2,9 @@ id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
 access_envio_lugar_equipo,dcasa.envio.lugar equipo,model_dcasa_envio_lugar,base.group_user,1,0,1,0
 access_envio_lugar_gerencia,dcasa.envio.lugar gerencia,model_dcasa_envio_lugar,dcasa_base.group_gerencia,1,1,1,0
 access_envio_lugar_admin,dcasa.envio.lugar administrador,model_dcasa_envio_lugar,base.group_system,1,1,1,1
+access_envio_no_vamos_equipo,dcasa.envio.no.vamos equipo,model_dcasa_envio_no_vamos,base.group_user,1,0,0,0
+access_envio_no_vamos_gerencia,dcasa.envio.no.vamos gerencia,model_dcasa_envio_no_vamos,dcasa_base.group_gerencia,1,1,1,1
+access_envio_no_vamos_admin,dcasa.envio.no.vamos administrador,model_dcasa_envio_no_vamos,base.group_system,1,1,1,1
 access_envio_tarifa_equipo,dcasa.envio.tarifa equipo,model_dcasa_envio_tarifa,base.group_user,1,0,0,0
 access_envio_tarifa_gerencia,dcasa.envio.tarifa gerencia,model_dcasa_envio_tarifa,dcasa_base.group_gerencia,1,1,1,0
 access_envio_tarifa_admin,dcasa.envio.tarifa administrador,model_dcasa_envio_tarifa,base.group_system,1,1,1,0

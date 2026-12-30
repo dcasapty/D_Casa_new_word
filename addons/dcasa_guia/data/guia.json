@@ -5783,6 +5783,26 @@
    ]
   },
   {
+   "id": "envio-a-donde-no-vamos",
+   "categoria": "vender",
+   "grupo": "Envíos",
+   "titulo": "Poner los lugares a donde no hacemos entregas",
+   "logras": "En Envíos › A dónde no vamos tocas «Nuevo», escoges un lugar y hasta dónde llega: solo ese lugar, su corregimiento, su distrito o su provincia. Antes de guardar ves cuántos lugares se quedan sin envío. Desde ese momento Juan se disculpa con el cliente y le ofrece retirar en la tienda, y la web no deja pagar con entrega a domicilio ahí. Si vuelven a ir, lo archivas y el precio regresa solo.",
+   "nota": "Solo Gerencia y los administradores. El motivo que escribas es para el equipo: el cliente no lo ve. Los envíos que ya puso una persona en una cotización no cambian.",
+   "destino": {
+    "menu": "dcasa_envios.menu_envios_no_vamos"
+   },
+   "palabras": [
+    "a donde no vamos",
+    "no vamos",
+    "lugares sin envio",
+    "zonas sin entrega",
+    "lugares vetados",
+    "sin cobertura",
+    "no llegamos"
+   ]
+  },
+  {
    "id": "envio-enlace-choferes",
    "categoria": "vender",
    "grupo": "Envíos",

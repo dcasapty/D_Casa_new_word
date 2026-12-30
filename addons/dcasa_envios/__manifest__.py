@@ -16,6 +16,9 @@ envío en la página web.
 * **Lugares** (lista, se exporta a Excel con el precio) y **Tarifa** (Gerencia y administradores: la fórmula, los
   cargos aparte, subir o bajar todo en %, aprobarla con quién y cuándo, el historial y «Cargar lugares y tarifa desde
   el archivo»).
+* **A dónde no vamos** (pedido de la persona dueña, 2026-12-30; Gerencia y administradores): los lugares,
+  corregimientos, distritos o provincias a donde no se entrega. Se quedan sin precio en todas partes; Juan se disculpa
+  y ofrece el retiro en la tienda, y la web no deja pagar a domicilio ahí.
 * **Un solo motor** en Python, sin Odoo (``motor/``): la fórmula y el buscador portados con fidelidad del HTML. Lo usan
   la pantalla (por RPC), Brian (``cotizar_envio``) y, mañana, la web y Juan: ``dcasa.envio.lugar.buscar_para_cotizar``
   y ``dcasa.envio.tarifa.cotizar_lugar`` / ``cotizar_km``. La web todavía no cotiza (ver docs/ENVIOS.md).
@@ -40,7 +43,7 @@ envío en la página web.
 
 Ver docs/ENVIOS.md.
 """,
-    'version': '19.0.1.4.1',
+    'version': '19.0.1.5.0',
     'category': 'Inventory/Delivery',
     'author': "D'CASA Panamá",
     'website': 'https://dcasapty.com',
@@ -52,6 +55,7 @@ Ver docs/ENVIOS.md.
         'security/ir.model.access.csv',
         'security/por_pagar_security.xml',
         'views/lugar_views.xml',
+        'views/no_vamos_views.xml',
         'views/tarifa_views.xml',
         'views/promocion_views.xml',
         'views/choferes_templates.xml',

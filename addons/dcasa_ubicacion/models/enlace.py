@@ -258,6 +258,9 @@ class UbicacionEnlace(models.Model):
             # que todavía no existe (caso S04263, 2026-12-20). Se dice solo lo cierto: el envío ya va sumado.
             return recibido + ' ' + self.env._('🚚 El envío ya está sumado en tu cotización %s.', numero)
         precio = self.env['dcasa.ubicacion']._precio(zona.get('lugar'))
+        if precio.get('motivo') == 'no_vamos':
+            return recibido + ' ' + self.env._('Lo siento mucho, por ahora no llegamos hasta ahí. Si te sirve, con '
+                                               'gusto te lo tenemos listo en nuestra tienda de La Chorrera.')
         if not precio['con_precio']:
             return recibido + ' ' + self.env._('🚚 El costo del envío te lo confirmamos en un momento.')
         promocion = self._promocion_de_envio(zona.get('lugar'))

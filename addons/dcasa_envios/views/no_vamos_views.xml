@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Envíos › A dónde no vamos (la persona dueña, 2026-12-30): la llena Gerencia; Juan lo dice con educación. -->
+    <record id="vista_envio_no_vamos_lista" model="ir.ui.view">
+        <field name="name">dcasa.envio.no.vamos.list</field>
+        <field name="model">dcasa.envio.no.vamos</field>
+        <field name="arch" type="xml">
+            <list string="A dónde no vamos">
+                <field name="name"/>
+                <field name="cuantos" string="Lugares"/>
+                <field name="nota"/>
+                <field name="create_uid" string="Lo puso" optional="show"/>
+                <field name="create_date" string="Desde" optional="show"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="vista_envio_no_vamos_ficha" model="ir.ui.view">
+        <field name="name">dcasa.envio.no.vamos.form</field>
+        <field name="model">dcasa.envio.no.vamos</field>
+        <field name="arch" type="xml">
+            <form string="A dónde no vamos">
+                <sheet>
+                    <widget name="web_ribbon" title="Archivado" bg_color="text-bg-danger" invisible="active"/>
+                    <group>
+                        <field name="active" invisible="1"/>
+                        <field name="lugar_id" options="{'no_create': True, 'no_open': True}"
+                               context="{'dcasa_con_zona': True}" placeholder="Busca un barrio, corregimiento o PH"/>
+                        <field name="alcance" widget="radio"/>
+                        <field name="nota" placeholder="Ej.: el camino está malo (el cliente no lo ve)"/>
+                    </group>
+                    <div class="alert alert-info" role="status" invisible="not lugar_id">
+                        No vamos a: <strong><field name="name" readonly="1" class="d-inline"/></strong>.
+                        Lugares de la tabla que se quedan sin envío: <strong><field name="cuantos" readonly="1" class="d-inline"/></strong>.
+                    </div>
+                    <p class="text-muted">
+                        Juan se disculpa con el cliente y le ofrece retirar en la tienda. La web no deja pagar con entrega
+                        a domicilio ahí. Para volver a ir, archívalo: el precio vuelve solo.
+                    </p>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="vista_envio_no_vamos_buscar" model="ir.ui.view">
+        <field name="name">dcasa.envio.no.vamos.search</field>
+        <field name="model">dcasa.envio.no.vamos</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="lugar_id"
+                       filter_domain="['|', '|', '|', ('lugar_id.name', 'ilike', self), ('lugar_id.corr', 'ilike', self), ('lugar_id.dist', 'ilike', self), ('lugar_id.prov', 'ilike', self)]"/>
+                <filter name="archivados" string="Archivados" domain="[('active', '=', False)]"/>
+            </search>
+        </field>
+    </record>
+
+    <record id="accion_no_vamos" model="ir.actions.act_window">
+        <field name="name">A dónde no vamos</field>
+        <field name="res_model">dcasa.envio.no.vamos</field>
+        <field name="view_mode">list,form</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Todavía no hay ningún lugar en la lista</p>
+            <p>Toca «Nuevo» y escoge un lugar o una zona a donde no haces entregas. Juan se lo dirá al cliente con
+               educación y le ofrecerá retirar en la tienda.</p>
+        </field>
+    </record>
+</odoo>

@@ -582,6 +582,9 @@ class EnvioReglas(models.AbstractModel):
         lugar = ficha.dcasa_ubic_lugar_id
         if not self._cifras_o_aparte(lugar):
             self._queda_aparte(orden, ficha._dcasa_ubic_donde() or self.env._('su ubicación'))
+            if self.env['dcasa.ubicacion'].sudo()._precio(lugar).get('motivo') == 'no_vamos':
+                return {'estado': 'no_vamos', 'agregado': False, 'frase': self.env._(
+                    'A esa zona no vamos (Envíos › A dónde no vamos). No se sumó nada.')}
             return {'estado': 'aparte', 'agregado': False,
                     'frase': self.env._('Este envío se cotiza aparte: su zona no tiene tarifa. No se sumó nada.')}
         return self._poner(orden, {'lugar_id': lugar.id})

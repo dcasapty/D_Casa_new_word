@@ -646,7 +646,7 @@
       zona.textContent = corta(r.j) || "Fuera de nuestra lista";
       // Con el pedido ya confirmado no se habla de precio: lo cobrado no se cambia (controllers/publico.py).
       if (r.j.mostrar_precio === false) precioLinea.hidden = true;
-      else precio.textContent = r.j.precio ? "Envío " + r.j.precio : "Envío: te lo confirmamos";
+      else precio.textContent = r.j.precio ? "Envío " + r.j.precio : r.j.no_vamos ? "Lo sentimos, por ahora no llegamos hasta ahí" : "Envío: te lo confirmamos";
       actualizar();
     });
   }

@@ -137,6 +137,7 @@ def vista_previa(env, lat, lon, texto='', con_mapa=True):
         'barriada': zona['barriada'], 'corregimiento': zona['corregimiento'], 'distrito': zona['distrito'],
         'provincia': zona['provincia'],
         'precio': precio['total_txt'] if precio['con_precio'] else None,
+        'no_vamos': precio.get('motivo') == 'no_vamos',
         'aviso': geo.aviso_de_cruce(texto, zona, Ubicacion._distritos(), con_mapa=con_mapa) if texto else '',
     }
 

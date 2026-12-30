@@ -11,7 +11,14 @@ la producción. Apruébalo y punto.»); la revisión adversarial no se salta (re
 **Excepción desde el 2026-11-20: todo cambio de diseño se le muestra en capturas antes/después y espera su «sí»** («antes de cualquier cosa o
 cambio en el diseño me gustaría verlo antes»; ver LEEME_PRIMERO §2).
 
-## Estado al 2026-12-28: las pruebas con navegador ya no tocan la base con Chrome abierto (PR 192; en staging)
+## Estado al 2026-12-30: «A dónde no vamos» (Envíos; en la rama, sin desplegar)
+
+La lista de lugares y zonas a donde no se entrega, que llena Gerencia; Juan lo dice con educación y la web no deja pagar a
+domicilio ahí (`docs/ENVIOS.md` › A dónde no vamos). Falta: staging, el «sí» para producción y **desplegar también Juan**
+(su prompt cambió; con el Juan de antes la frase igual sale, porque la trae la herramienta). Decidido el mismo día: el
+enlace de pago se queda como está, el aviso de la 1:00 p. m. no aplica a D'CASA y Yappy lo ve la persona dueña con gerencia.
+
+## Estado al 2026-12-28: las pruebas con navegador ya no tocan la base con Chrome abierto (PR 192; en producción desde el 2026-12-29)
 
 El rojo al azar del CI completo («no results to fetch») tiene causa, regla y ayudante (`base_quieta`,
 `docs/CONTEXTO_AGENTICO.md`). Un commit local sobre `dcced52`, solo pruebas y documentación; sin push ni PR. Espera:
@@ -19,12 +26,12 @@ El rojo al azar del CI completo («no results to fetch») tiene causa, regla y a
 segundo rojo al azar, que no es de la base y quedó sin causa demostrada (una página que no arranca tras navegar con
 la anterior a medias).
 
-## Estado al 2026-12-28: la página del enlace (`/u`) a pantalla completa (PR 192; vista por el dueño en staging, falta producción)
+## Estado al 2026-12-28: la página del enlace (`/u`) a pantalla completa (PR 192; en producción desde el 2026-12-29, run 52635003601)
 
 El patrón de la opción B llevado a la página que abren los clientes desde el chat (`docs/UBICACION.md` › «La página del
 enlace (`/u`) a pantalla completa»). CI completo y staging en verde con `809703f`; el dueño la vio en su teléfono con el
-mapa real. El 29 se juntó con el 15 % ya publicado (`c911525d`). Falta: otra corrida completa con staging y publicarla
-de noche con el «sí» del dueño.
+mapa real. El 29 se juntó con el 15 % ya publicado (`c911525d`). Publicada el 29 a las 6:22 p. m. con
+`34fe90c41a89`. Falta que alguien abra un enlace real en un teléfono.
 
 ## Estado al 2026-12-27 (noche): el mapa B está EN PRODUCCIÓN `196ff172cf4a`
 

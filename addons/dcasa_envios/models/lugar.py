@@ -28,7 +28,7 @@ from odoo.exceptions import AccessError, UserError, ValidationError
 
 from ..motor import buscador, choferes
 from ..motor import tarjeta as motor_tarjeta
-from ..motor.tarifa import Tarifa
+from ..motor.tarifa import NO_VAMOS, Tarifa
 from ..motor.texto import dinero, js_round
 
 PARAMETRO_VERSION = 'dcasa_envios.version_lugares'
@@ -119,8 +119,10 @@ class EnvioLugar(models.Model):
     @api.depends('km', 'km_medido', 'estado', 'peaje')
     def _compute_precio(self):
         tarifa = self.env['dcasa.envio.tarifa']._vigente_motor()
+        vetos = self.env['dcasa.envio.no.vamos']._vetos()
         for lugar in self:
-            cotizacion = motor_tarjeta.cotizar_lugar(tarifa, lugar._como_motor()) if tarifa else None
+            datos = lugar._como_motor(vetos)
+            cotizacion = motor_tarjeta.cotizar_lugar(tarifa, datos) if tarifa else None
             if cotizacion:
                 lugar.precio_envio = cotizacion['total']
                 lugar.tarifa_base = cotizacion['base']
@@ -130,18 +132,33 @@ class EnvioLugar(models.Model):
                 lugar.cotizar_aparte = False
             else:
                 lugar.precio_envio = lugar.tarifa_base = 0.0
-                lugar.precio_envio_txt = 'Cotizar aparte' if tarifa else 'Sin tarifa'
+                lugar.precio_envio_txt = 'No vamos' if datos['estado'] == NO_VAMOS \
+                    else 'Cotizar aparte' if tarifa else 'Sin tarifa'
                 lugar.cargos_txt = ''
                 lugar.cotizar_aparte = True
 
-    def _como_motor(self):
-        """El lugar con la forma del HTML (la que entiende el motor)."""
+    @api.depends_context('dcasa_con_zona')
+    @api.depends('name', 'corr', 'dist')
+    def _compute_display_name(self):
+        # Al escoger un lugar de la lista hay muchos con el mismo nombre: se dice de qué zona es cada uno.
+        if not self.env.context.get('dcasa_con_zona'):
+            return super()._compute_display_name()
+        for lugar in self:
+            lugar.display_name = motor_tarjeta.lugar_con_zona({'nombre': lugar.name, 'corr': lugar.corr,
+                                                               'dist': lugar.dist})
+
+    def _como_motor(self, vetos=None):
+        """El lugar con la forma del HTML (la que entiende el motor). ``vetos``: las reglas de «A dónde no vamos» ya
+        leídas (para no leerlas en cada lugar de una lista)."""
         self.ensure_one()
+        if vetos is None:
+            vetos = self.env['dcasa.envio.no.vamos']._vetos()
+        no_vamos = vetos.cubre({'id': self.id, 'prov': self.prov, 'dist': self.dist, 'corr': self.corr})
         return lugar_para_el_motor({
             'name': self.name, 'tipo': self.tipo, 'cat': self.cat, 'corr': self.corr, 'corr_exacto': self.corr_exacto,
             'dist': self.dist, 'prov': self.prov, 'km': self.km, 'km_medido': self.km_medido, 'peaje': self.peaje,
-            'estado': self.estado, 'fuente_km': self.fuente_km, 'alias': self.alias, 'lat': self.lat,
-            'lon': self.lon, 'nota': self.nota, 'agregado': self.agregado,
+            'estado': NO_VAMOS if no_vamos else self.estado, 'fuente_km': self.fuente_km, 'alias': self.alias,
+            'lat': self.lat, 'lon': self.lon, 'nota': self.nota, 'agregado': self.agregado,
         })
 
     # --- Quién puede qué ----------------------------------------------------------------------------------------------
@@ -312,7 +329,11 @@ class EnvioLugar(models.Model):
                  WHERE active
               ORDER BY CASE WHEN origen = 'archivo' THEN 0 ELSE 1 END, secuencia, id""")
             ids, lugares = [], []
-            for fila in self.env.cr.dictfetchall():
+            filas = self.env.cr.dictfetchall()
+            vetos = self.env['dcasa.envio.no.vamos']._vetos()
+            for fila in filas:
+                if vetos.cubre(fila):
+                    fila['estado'] = NO_VAMOS
                 ids.append(fila['id'])
                 lugares.append(lugar_para_el_motor(fila))
             indice = buscador.Indice(lugares)

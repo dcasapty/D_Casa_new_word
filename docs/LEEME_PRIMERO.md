@@ -132,7 +132,15 @@ La receta completa, la que se usó en los despliegues 31 a 47, está en un solo 
 
 ## Bitácora de sesiones
 
-### 2026-12-28: barrido de las pruebas con navegador contra «no results to fetch» (PR 192; en staging, NO en producción)
+### 2026-12-30: «A dónde no vamos» (rama `claude/dreamy-thompson-qfibzd`; NO desplegado)
+
+- Módulos: `dcasa_envios` (el modelo y la pantalla), `dcasa_conversaciones` (estado `no_vamos` de `cotizar_envio`),
+  `dcasa_ubicacion`, `dcasa_zona_ataque`, `dcasa_guia` y el prompt de `juan/`.
+- Lo aprendido: si el cliente escribe solo la zona («Colón»), hay que mirar la lista ANTES de escoger el lugar claro: con un
+  solo lugar en la tabla, la respuesta nombraba ese barrio y no la zona. Y poner en `None` una prueba heredada rompe la carga
+  del registro de Odoo: las pruebas de la web van dentro de `test_flete.py`.
+
+### 2026-12-28: barrido de las pruebas con navegador contra «no results to fetch» (PR 192; en producción desde el 2026-12-29, run 52635003601)
 
 - **Qué:** el CI completo salía rojo al azar porque algunas pruebas tocaban la base con Chrome abierto (CI
   52211954266, `test_analitica_eventos_navegador.py`). Se agregó el ayudante `base_quieta`
@@ -146,7 +154,7 @@ La receta completa, la que se usó en los despliegues 31 a 47, está en un solo 
   la anterior a medias), visto solo con la máquina muy cargada y sin causa demostrada. Detalle y regla en
   `docs/CONTEXTO_AGENTICO.md`.
 
-### 2026-12-28: la página del enlace (`/u`) a pantalla completa (PR 192; en staging, NO en producción)
+### 2026-12-28: la página del enlace (`/u`) a pantalla completa (PR 192; en producción desde el 2026-12-29, run 52635003601)
 
 - **Qué:** la página «marca tu casa» que Juan y las vendedoras mandan por el chat usa el patrón de la opción B: el mapa
   ocupa la pantalla, el buscador arriba, «② Mi ubicación» flotando sobre el mapa y una hoja abajo siempre a la vista
@@ -155,10 +163,11 @@ La receta completa, la que se usó en los despliegues 31 a 47, está en un solo 
 - **No cambió:** el servidor (rutas, zonas, precios, textos de precio), los estados tope/usado/no sirve ni la página
   del chofer.
 - **Pruebas:** `tests/test_enlace_pantalla.py` (Chrome, tres tamaños y un teléfono acostado); `dcasa_ubicacion` entero
-  con Chrome en local. El CI completo no se corrió.
+  con Chrome en local.
 - **Después:** CI completo en verde y staging sano con `809703f`; el dueño la vio en su teléfono con el mapa real
   («Se ve bien»). El 28 por la noche no se publicó: el 15 % (PR 193) iba primero. El 29 se juntó con esa versión
-  (`c911525d`); **falta** otra corrida completa con staging y publicarla de noche con el «sí» del dueño. Detalle en `docs/UBICACION.md` y `docs/CONTEXTO_AGENTICO.md`.
+  (`c911525d`); corrida completa 52523472523 en verde (13 019 pruebas) y, con el «sí» del dueño, en producción a las
+  6:22 p. m. (`34fe90c41a89`, unos 3 minutos fuera). Detalle en `docs/UBICACION.md` y `docs/CONTEXTO_AGENTICO.md`.
 
 ### 2026-12-28: descuento solo en la web por un día (rama `claude/project-thread-a51z40`; NO desplegado, sin PR)
 
