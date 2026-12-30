@@ -390,8 +390,9 @@ class DcasaBrianTiendaAPI(http.Controller):
         if not lugar or not lugar.active:
             return _json({'ok': False, 'motivo': 'lugar'})
         tarjeta = herramientas._j_envio_tarjeta(lugar)
-        if herramientas._j_envio_sin_precio_para_el_cliente(tarjeta):
-            return _json({'ok': False, 'motivo': 'aparte'})
+        sin_precio = herramientas._j_envio_sin_precio_para_el_cliente(tarjeta)
+        if sin_precio:
+            return _json({'ok': False, 'motivo': 'no_vamos' if sin_precio['estado'] == 'no_vamos' else 'aparte'})
         # Los topes, antes de escribir: por sesión y por conexión (una cookie nueva no da cupo nuevo).
         ahora = time.time()
         recientes = [t for t in request.session.get(SESION_ENVIO) or []

@@ -256,7 +256,8 @@ class ResPartner(models.Model):
             partes.append(self.env._('📞 Otro teléfono: %s.', partner.dcasa_tel_respaldo))
         partes.append(self.env._('Punto: %s.', partner.dcasa_ubic_etiqueta or ''))
         partes.append(self.env._('🚚 Envío %s.', precio['total_txt']) if precio['con_precio']
-                      else self.env._('🚚 Envío por cotizar.'))
+                      else self.env._('🚚 A esa zona no vamos (Envíos › A dónde no vamos).')
+                      if precio['motivo'] == 'no_vamos' else self.env._('🚚 Envío por cotizar.'))
         partes.append(self.env._('La ruta (Waze y Google Maps): en la ficha › Ubicación de entrega o «Ruta del '
                                  'chofer» en la venta.'))
         return ' '.join(partes)

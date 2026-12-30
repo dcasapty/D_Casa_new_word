@@ -162,10 +162,11 @@
     p.lineas.forEach(function (l) { b.appendChild(linea(l.cantidad + " x " + l.nombre, l.total)); });
     if (e.opcion !== "retiro") b.appendChild(linea("Envío", e.precio || "Falta"));
     b.appendChild(linea("Total" + (p.itbms ? " con ITBMS" : ""), p.total, "total"));
-    if (estado.aparte) b.appendChild(nodo("p", "ayuda", "Este total todavía no lleva el envío."));
+    if (estado.aparte && !estado.no_vamos) b.appendChild(nodo("p", "ayuda", "Este total todavía no lleva el envío."));
     if (estado.puede_pagar) b.appendChild(nodo("p", "ayuda", "Puedes pagar con este enlace hasta " + estado.vence + "."));
     var no = el("o_no_paga"), pagar = el("o_pagar");
-    no.textContent = estado.aparte ? "El envío a tu zona te lo confirmamos nosotros. Ya le avisamos a quien te atiende: cuando te escriba, vuelve a este enlace para pagar."
+    no.textContent = estado.no_vamos ? "Lo sentimos mucho, por ahora no llegamos hasta tu zona. Puedes escoger el retiro en la tienda o escribirnos."
+      : estado.aparte ? "El envío a tu zona te lo confirmamos nosotros. Ya le avisamos a quien te atiende: cuando te escriba, vuelve a este enlace para pagar."
       : estado.situacion === "caja" ? "Ya recibimos tu comprobante y lo estamos revisando. No tienes que pagar otra vez."
         : estado.pago_en_camino ? "Tu pago está en camino: lo estamos confirmando. No tienes que pagar otra vez."
         : estado.situacion === "pago" ? "Ya empezaste a pagar: por eso aquí no se puede cambiar nada. Si necesitas cambiar algo, escríbenos."

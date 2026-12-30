@@ -11,15 +11,16 @@ siento, pero con mucha educación»).
 * Lo que ya puso una persona en una cotización no se toca: es su decisión.
 """
 from odoo import api, fields, models
-from odoo.exceptions import ValidationError
+from odoo.exceptions import UserError, ValidationError
 
 from ..motor import buscador
+from ..motor.tarifa import NO_VAMOS
 
 ALCANCES = [('lugar', 'Solo ese lugar'), ('corregimiento', 'Todo su corregimiento'),
             ('distrito', 'Todo su distrito'), ('provincia', 'Toda su provincia')]
 # Los campos del lugar que dicen de qué zona es, por alcance.
 CAMPOS = {'corregimiento': ('prov', 'dist', 'corr'), 'distrito': ('prov', 'dist'), 'provincia': ('prov',)}
-PALABRAS_DE_ZONA = ('provincia', 'distrito', 'corregimiento')
+PALABRAS_DE_ZONA = ('provincia', 'distrito', 'corregimiento', 'ciudad')
 
 
 def _llave(fila, alcance):
@@ -52,61 +53,88 @@ class EnvioNoVamos(models.Model):
         help='Un lugar de la tabla. Para una zona entera, escoge cualquier lugar de esa zona.')
     alcance = fields.Selection(ALCANCES, 'Hasta dónde', required=True, default='lugar')
     name = fields.Char('No vamos a', compute='_compute_name')
+    # La zona, como estaba al escogerla: si después le corrigen el distrito a ese lugar, la regla no se muda.
+    corr = fields.Char('Corregimiento', readonly=True)
+    dist = fields.Char('Distrito', readonly=True)
+    prov = fields.Char('Provincia', readonly=True)
+    sin_efecto = fields.Boolean('El lugar ya no está en la tabla', compute='_compute_sin_efecto',
+                                help='El lugar se archivó (por ejemplo, al cargar el archivo con otro nombre): '
+                                     'esta regla ya no cubre nada. Escoge el lugar nuevo.')
     nota = fields.Char('Por qué', help='Solo para el equipo: el cliente no lo ve.')
     active = fields.Boolean('Activo', default=True)
     cuantos = fields.Integer('Lugares que cubre', compute='_compute_cuantos')
 
-    @api.depends('lugar_id', 'alcance')
+    def _fila(self):
+        """La regla con la forma que lee ``Vetos``. Con el lugar recién escogido (sin guardar), la zona de ese lugar."""
+        self.ensure_one()
+        lugar = self.lugar_id.sudo()
+        de = self if self.lugar_id == self._origin.lugar_id and self.prov else lugar
+        return {'id': lugar._origin.id or lugar.id, 'alcance': self.alcance, 'prov': de.prov, 'dist': de.dist,
+                'corr': de.corr}
+
+    @api.depends('lugar_id', 'alcance', 'prov', 'dist', 'corr')
     def _compute_name(self):
         for regla in self:
-            lugar = regla.lugar_id.sudo()
+            lugar, zona = regla.lugar_id.sudo(), regla._fila()
             regla.name = {
-                'corregimiento': self.env._('Todo el corregimiento de %(corr)s (%(dist)s)', corr=lugar.corr or '',
-                                            dist=lugar.dist or ''),
-                'distrito': self.env._('Todo el distrito de %s', lugar.dist or ''),
-                'provincia': self.env._('Toda la provincia de %s', lugar.prov or ''),
+                'corregimiento': self.env._('Todo el corregimiento de %(corr)s (%(dist)s)', corr=zona['corr'] or '',
+                                            dist=zona['dist'] or ''),
+                'distrito': self.env._('Todo el distrito de %s', zona['dist'] or ''),
+                'provincia': self.env._('Toda la provincia de %s', zona['prov'] or ''),
             }.get(regla.alcance) or (f'{lugar.name} ({lugar.dist})' if lugar else '')
 
-    @api.depends('lugar_id', 'alcance')
+    @api.depends('lugar_id', 'alcance', 'prov', 'dist', 'corr')
     def _compute_cuantos(self):
-        """Cuántos lugares de la tabla se quedan sin envío con esta regla: para ver a tiempo que se escogió de más."""
+        """Cuántos lugares de la tabla se quedan sin envío con esta regla (con la misma cuenta que la aplica): para ver
+        a tiempo que se escogió de más."""
+        indice, ids = self.env['dcasa.envio.lugar'].sudo()._indice()
         for regla in self:
-            lugar = regla.lugar_id.sudo()
-            if not lugar or not regla.alcance:
+            if not regla.lugar_id or not regla.alcance:
                 regla.cuantos = 0
-            elif regla.alcance == 'lugar':
-                regla.cuantos = 1
-            else:
-                regla.cuantos = lugar.search_count([(campo, '=', lugar[campo]) for campo in CAMPOS[regla.alcance]])
+                continue
+            veto = Vetos([regla._fila()])
+            regla.cuantos = sum(veto.cubre(dict(lugar, id=ids[n])) for n, lugar in enumerate(indice.lugares))
+
+    @api.depends('lugar_id.active', 'alcance')
+    def _compute_sin_efecto(self):
+        for regla in self:
+            regla.sin_efecto = bool(regla.alcance == 'lugar' and regla.lugar_id
+                                    and not regla.lugar_id.sudo().active)
 
     @api.constrains('lugar_id', 'alcance', 'active')
     def _check_regla(self):
         for regla in self.filtered('active'):
-            lugar = regla.lugar_id.sudo()
-            if regla.alcance != 'lugar' and not all(lugar[campo] for campo in CAMPOS[regla.alcance]):
+            fila = regla._fila()
+            if regla.alcance != 'lugar' and not all((fila[campo] or '').strip() for campo in CAMPOS[regla.alcance]):
                 raise ValidationError(self.env._(
                     '«%(lugar)s» no tiene escrito su %(zona)s en la tabla: escoge otro lugar de esa zona.',
-                    lugar=lugar.name, zona=regla.alcance))
+                    lugar=regla.lugar_id.sudo().name, zona=regla.alcance))
             otras = self.search([('alcance', '=', regla.alcance), ('id', '!=', regla.id)])
-            if any(self._misma_zona(otra, regla) for otra in otras):
+            if any(self._misma_zona(otra._fila(), fila) for otra in otras):
                 raise ValidationError(self.env._('«%s» ya está en la lista.', regla.name))
 
     @staticmethod
     def _misma_zona(una, otra):
-        if una.alcance == 'lugar':
-            return una.lugar_id == otra.lugar_id
-        a, b = una.lugar_id.sudo(), otra.lugar_id.sudo()
-        return all(a[campo] == b[campo] for campo in CAMPOS[una.alcance])
+        if una['alcance'] == 'lugar':
+            return una['id'] == otra['id']
+        return _llave(una, una['alcance']) == _llave(otra, otra['alcance'])
+
+    def _con_su_zona(self, vals):
+        """El lugar que se escoge pone la zona de la regla."""
+        if 'lugar_id' not in vals:
+            return vals
+        lugar = self.env['dcasa.envio.lugar'].sudo().browse(vals['lugar_id'])
+        return dict(vals, prov=lugar.prov, dist=lugar.dist, corr=lugar.corr)
 
     # --- La lista cambió: la tabla en memoria de cada proceso se vuelve a armar -------------------------------------
     @api.model_create_multi
     def create(self, vals_list):
-        reglas = super().create(vals_list)
+        reglas = super().create([self._con_su_zona(vals) for vals in vals_list])
         self.env['dcasa.envio.lugar']._subir_version()
         return reglas
 
     def write(self, vals):
-        resultado = super().write(vals)
+        resultado = super().write(self._con_su_zona(vals))
         self.env['dcasa.envio.lugar']._subir_version()
         return resultado
 
@@ -119,24 +147,38 @@ class EnvioNoVamos(models.Model):
     @api.model
     def _vetos(self):
         self.flush_model()
-        self.env['dcasa.envio.lugar'].flush_model(['prov', 'dist', 'corr'])
         self.env.cr.execute("""
-            SELECT l.id, l.prov, l.dist, l.corr, r.alcance
-              FROM dcasa_envio_no_vamos r JOIN dcasa_envio_lugar l ON l.id = r.lugar_id
-             WHERE r.active""")
+            SELECT lugar_id AS id, prov, dist, corr, alcance FROM dcasa_envio_no_vamos WHERE active""")
         return Vetos(self.env.cr.dictfetchall())
 
     @api.model
     def _zona_por_nombre(self, texto):
-        """El nombre de la zona de la lista (provincia, distrito o corregimiento) que se llama exactamente como lo
-        escribió el cliente («Chiriquí», «la provincia de Chiriquí»), o ``''``."""
-        def palabras(valor):
-            return [p for p in buscador.tokens(valor or '') if p not in PALABRAS_DE_ZONA]
-        buscado = palabras(texto)
-        if not buscado:
+        """El nombre de la zona (provincia, distrito o corregimiento) que el cliente escribió tal cual («Chiriquí», «la
+        provincia de Chiriquí») si NO vamos a ningún lugar de ella; si no, ``''``. Con lugares a donde sí se va en una
+        zona de ese nombre (se marcó el distrito de Colón, pero no la provincia), no es un no."""
+        dichas = buscador.tokens(texto or '')
+        buscado = [p for p in dichas if p not in PALABRAS_DE_ZONA]
+        if not buscado or not self._vetos():
             return ''
-        for regla in self.sudo().search([('alcance', '!=', 'lugar')]):
-            nombre = regla.lugar_id[CAMPOS[regla.alcance][-1]]
-            if palabras(nombre) == buscado:
-                return nombre
-        return ''
+        niveles = [n for n in CAMPOS if n in dichas] or list(CAMPOS)
+        indice, _ids = self.env['dcasa.envio.lugar'].sudo()._indice()
+        zonas = {}
+        for lugar in indice.lugares:
+            for nivel in niveles:
+                nombre = lugar.get(CAMPOS[nivel][-1])
+                if nombre:
+                    zonas[nombre] = zonas.get(nombre, True) and lugar['estado'] == NO_VAMOS
+        iguales = [n for n in zonas if [p for p in buscador.tokens(n) if p not in PALABRAS_DE_ZONA] == buscado]
+        return iguales[0] if iguales and all(zonas[n] for n in iguales) else ''
+
+
+class EnvioLugar(models.Model):
+    _inherit = 'dcasa.envio.lugar'
+
+    @api.ondelete(at_uninstall=False)
+    def _unlink_si_no_esta_en_la_lista(self):
+        reglas = self.env['dcasa.envio.no.vamos'].sudo().with_context(active_test=False).search(
+            [('lugar_id', 'in', self.ids)], limit=1)
+        if reglas:
+            raise UserError(self.env._('«%s» está en Envíos › A dónde no vamos: quítalo primero de esa lista.',
+                                       reglas.lugar_id.name))

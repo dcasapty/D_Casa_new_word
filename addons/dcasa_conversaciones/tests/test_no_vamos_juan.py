@@ -43,6 +43,15 @@ class TestNoVamosJuan(EnviosJuanCase):
         self.poner(self.colon, 'provincia')
         self.assertNotEqual(self.envio(lugar='Colón')['estado'], 'no_vamos')
 
+    def test_varios_lugares_y_a_ninguno_vamos_no_pregunta_cual(self):
+        Lugar = self.env['dcasa.envio.lugar'].with_user(self.gerencia)
+        dos = [Lugar.create({'name': 'Loma Repetida', 'dist': dist, 'prov': 'Panamá', 'tipo': 'barrio', 'km': 40})
+               for dist in ('Chepo', 'Panamá')]
+        self.poner(dos[0])
+        self.assertNotEqual(self.envio(lugar='Loma Repetida')['estado'], 'no_vamos', 'a la otra sí vamos')
+        self.poner(dos[1])
+        self.revisar_el_no(self.envio(lugar='Loma Repetida'), 'esa zona')
+
     def test_no_lo_suma_aunque_antes_le_dio_el_precio(self):
         self.cotizar({'codigo': 'ZZ-SOFA'})
         self.envio(lugar_id=self.costa.id)

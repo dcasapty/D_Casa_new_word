@@ -397,6 +397,7 @@ export const OPCIONES_DESPUES_DEL_ENVIO = ["Formas de pago", "Seguir viendo"];
 /** Lo que dice Andrés cuando Odoo no sumó el envío (por el motivo que contó la página). Nunca una cifra. */
 export function textoEnvioNoSumado(motivo: MotivoDelEnvio | null): string {
   if (motivo === "sin_carrito") return TEXTO_ENVIO_SIN_CARRITO;
+  if (motivo === "no_vamos") return "Lo siento mucho, por ahora no llegamos hasta ahí. Si te sirve, puedes retirarlo en nuestra tienda de La Chorrera.";
   if (motivo === "sin_tarifa" || motivo === "aparte" || motivo === "lugar") return "Ese envío te lo confirma una vendedora por WhatsApp, para no darte un dato equivocado.";
   if (motivo === "tope") return "Por ahora no puedo sumar más envíos. Inténtalo en un rato o escríbenos por WhatsApp.";
   // Ya hay un envío que no puso el chat (una persona, o un flete): volver a intentarlo no cambia nada (revisión, 2026-11-16).

@@ -482,6 +482,8 @@ class BrianHerramientasJuanEnvios(models.AbstractModel):
         if vetada:
             return self._j_envio_no_vamos(vetada)
         completos = len(datos['resultados']) >= datos['total']
+        if completos and len(grupos) > 1 and all(t['no_vamos'] for t in datos['resultados']):
+            return self._j_envio_no_vamos('esa zona')           # da igual cuál sea: a ninguno vamos
         tarjeta, mismo_precio = self._j_envio_claro(texto, grupos) if completos else (None, None)
         if tarjeta is not None:
             return tarjeta if mismo_precio else self._j_envio_mismo_nombre(tarjeta)

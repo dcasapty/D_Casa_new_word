@@ -234,7 +234,7 @@
                                 <strong t-esc="l.nombre"/>
                                 <span t-esc="l.zona"/>
                             </span>
-                            <span class="o_za_lugar_precio" t-esc="l.con_precio ? l.total_txt : 'se cotiza aparte'"/>
+                            <span class="o_za_lugar_precio" t-esc="l.con_precio ? l.total_txt : l.no_vamos ? 'no vamos' : 'se cotiza aparte'"/>
                         </button>
                     </li>
                 </ul>

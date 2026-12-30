@@ -315,4 +315,5 @@ class BrianHerramientasUbicacion(models.AbstractModel):
         precio = self.env['dcasa.ubicacion']._precio(zona['lugar'])
         return {'cliente': partner.name, 'zona': zona['texto'] or 'sin lugar de la tabla cerca',
                 'origen': geo.etiqueta(origen),
-                'envio': precio['total_txt'] if precio['con_precio'] else 'por cotizar'}
+                'envio': precio['total_txt'] if precio['con_precio']
+                else 'a esa zona no vamos (lo decidió Gerencia)' if precio['motivo'] == 'no_vamos' else 'por cotizar'}

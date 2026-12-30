@@ -141,6 +141,11 @@ class EnvioImportar(models.TransientModel):
                   self.env._('· Sin cambios: %s', plan['iguales'])]
         if plan['archivar']:
             lineas.append(self.env._('· Archivados porque ya no vienen en el archivo: %s', len(plan['archivar'])))
+            sin_efecto = self.env['dcasa.envio.no.vamos'].sudo().search(
+                [('alcance', '=', 'lugar'), ('lugar_id', 'in', plan['archivar'])])
+            if sin_efecto:
+                lineas.append(self.env._('· OJO, estaban en «A dónde no vamos» y ya no cubren nada (vuelve a ponerlos '
+                                         'con su nombre nuevo): %s', ', '.join(sin_efecto.mapped('name'))))
         if plan['respetados']:
             lineas.append(self.env._('· Cambiados o archivados en Odoo por Gerencia (se respetó lo de Odoo): %s',
                                      plan['respetados']))

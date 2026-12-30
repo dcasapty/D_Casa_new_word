@@ -1,6 +1,6 @@
 """«A dónde no vamos» (la persona dueña, 2026-12-30): lo que Gerencia pone en la lista se queda sin precio en todas
 partes, y al archivarlo todo vuelve. Lugares y precios del fixture (inventados)."""
-from odoo.exceptions import AccessError, ValidationError
+from odoo.exceptions import AccessError, UserError, ValidationError
 from odoo.tests import tagged
 
 from .common import EnviosComun
@@ -72,6 +72,34 @@ class TestNoVamos(EnviosComun):
         self.assertTrue(self.env['dcasa.envio.no.vamos'].with_user(self.vendedora).search([]), 'el equipo la ve')
         with self.assertRaises(AccessError):
             self.env['dcasa.envio.no.vamos'].with_user(self.portal).search([])
+
+    # --- La revisión del mismo día (2026-12-30) -------------------------------------------------------------------
+    def test_la_regla_no_se_muda_si_le_corrigen_la_zona_a_su_lugar(self):
+        regla = self.poner('Costa Inventada', 'provincia')
+        self.uno('Costa Inventada').with_user(self.gerencia).write({'prov': 'Colón'})
+        self.assertEqual(regla.name, 'Toda la provincia de Panamá')
+        self.assertFalse(self.con_precio('Juan Ejemplo'), 'su provincia sigue en la lista')
+        self.assertTrue(self.con_precio('Barrio Simulado'), 'y Colón nunca estuvo')
+
+    def test_el_nombre_de_una_zona_con_lugares_a_donde_si_vamos_no_es_un_no(self):
+        Regla = self.env['dcasa.envio.no.vamos']
+        self.env['dcasa.envio.lugar'].with_user(self.gerencia).create(
+            {'name': 'Puerto Ficticio', 'dist': 'Portobelo', 'prov': 'Colón', 'tipo': 'barrio', 'km': 99})
+        regla = self.poner('Barrio Simulado', 'distrito')
+        for texto in ('Colón', 'provincia de Colón'):
+            self.assertEqual(Regla._zona_por_nombre(texto), '', texto)
+        self.assertEqual(Regla._zona_por_nombre('distrito de Colón'), 'Colón')
+        regla.alcance = 'provincia'
+        for texto in ('Colón', 'provincia de Colón', 'distrito de Colón', 'ciudad de Colón'):
+            self.assertEqual(Regla._zona_por_nombre(texto), 'Colón', texto)
+
+    def test_un_lugar_de_la_lista_que_se_archiva_se_avisa_y_no_se_borra(self):
+        regla, costa = self.poner('Costa Inventada'), self.uno('Costa Inventada')
+        self.assertFalse(regla.sin_efecto)
+        with self.assertRaisesRegex(UserError, 'A dónde no vamos'):
+            costa.sudo().unlink()
+        costa.with_user(self.gerencia).active = False
+        self.assertTrue(regla.sin_efecto)
 
     def test_brian_y_los_choferes_lo_dicen(self):
         self.poner('Costa Inventada')
