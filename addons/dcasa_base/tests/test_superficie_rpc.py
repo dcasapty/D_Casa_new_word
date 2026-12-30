@@ -57,6 +57,9 @@ FOTOS_EDITAR = ('Fotos del producto: exige poder editar ESE producto (has_access
 CAMILA = ('API de la pantalla Camila (Marketing): exige el rol Marketing, Gerencia o administrador en el servidor '
           '(dcasa.camila._exigir) ANTES de leer o escribir con sudo; la campaña se bloquea (FOR UPDATE NOWAIT) antes '
           'de cambiarla y se valida cada argumento.')
+ENVIOS_NO_VAMOS = ('ACL: solo Gerencia y administradores escriben; el resto del equipo solo la ve y el portal, nada. '
+                   'Copia la zona del lugar escogido, que todo el equipo puede leer, y sube la versión del índice; no '
+                   'toca cotizaciones ni ventas.')
 ENVIOS_LECTURA = ('Lectura de la calculadora de envíos: exige poder leer dcasa.envio.lugar (check_access, todo usuario '
                   'interno; un portal no) ANTES de leer; lee los lugares por SQL y la tarifa con sudo, igual para '
                   'cualquiera del equipo; valida y recorta cada argumento (texto, tipo, distrito, límite, km); no '
@@ -1851,6 +1854,10 @@ LISTA_BLANCA = {
         OVERRIDE + ' Solo devuelve valores (las reglas de acceso de Odoo, sin sudo): «Duplicar» no copia la cuenta de '
                    'los envíos por pagar de una línea marcada (vuelve a su cuenta normal); «Revertir» lleva la marca '
                    '(revisión C2).',
+    # «A dónde no vamos» (2026-12-30)
+    ('dcasa_envios', 'dcasa.envio.no.vamos', 'create'): ENVIOS_NO_VAMOS,
+    ('dcasa_envios', 'dcasa.envio.no.vamos', 'write'): ENVIOS_NO_VAMOS,
+    ('dcasa_envios', 'dcasa.envio.no.vamos', 'unlink'): ENVIOS_NO_VAMOS,
     ('dcasa_envios', 'dcasa.envio.lugar', 'action_marcar_revisado'):
         'Exige Gerencia o administrador y check_access("write") en el servidor; solo enciende «Revisado por '
         'Gerencia» con quién y cuándo (I7: hasta entonces Juan no da el precio de un lugar que agregó el equipo).',
