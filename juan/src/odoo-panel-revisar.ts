@@ -71,18 +71,25 @@ export const QUITAR_SIEMPRE: ReadonlySet<TipoProblema> = new Set<TipoProblema>([
 /** Las promesas que son una OFERTA (los nombres que les da `dcasa/salvaguardas.ts`); un plazo, un crédito o un pago no lo son. */
 const PROMESA_DE_OFERTA = /^(?:descuento\b|entrega o flete gratis$|gratis\b|regalo$)/;
 
+/** «El más vendido», «miles de clientes lo llevan»: no es una oferta, es un dato que nadie midió. */
+const PRUEBA_SOCIAL = /\bmas\s+(?:vendid|pedid|popular|comprad)|\b(?:clientes|familias|personas)\b|\bse\s+vende\b/;
+
 /** ¿Este problema es solo una oferta que Odoo no respalda (regalo, envío gratis, descuento, «solo por hoy»)? */
 export function esOferta(p: Problema): boolean {
-  return p.tipo === "urgencia_inventada" || (p.tipo === "promesa" && PROMESA_DE_OFERTA.test(p.detalle));
+  return (p.tipo === "urgencia_inventada" && !PRUEBA_SOCIAL.test(p.detalle)) || (p.tipo === "promesa" && PROMESA_DE_OFERTA.test(p.detalle));
 }
 
 /** El plazo de la propia oferta: «vence en 8 horas», «es válida por 2 días». No es un plazo de entrega ni de pago. */
 const VENCE_EN = /\b(?:vencen?|expiran?|se\s+vencen?|validos?|validas?|valen?|termina[n]?)\s+(?:en|por|durante|hasta)\s+(?:solo\s+)?(\d+(?:[.,]\d+)?\s*(?:horas?|dias?))\b/g;
 
+/** De qué puede ser ese vencimiento: «los cambios son válidos por 30 días» o «el pago vence en 24 horas» no son la oferta. */
+const ES_DE_LA_OFERTA = /\b(?:ofertas?|promo(?:cion(?:es)?)?|descuentos?|cotizacion(?:es)?|enlaces?|links?|precios?|gratis|regalos?)\b/;
+
 /** Los problemas de UNA oración que no son la oferta. El porcentaje de un descuento dicho y el vencimiento de la oferta son parte de ella. */
 function fueraDeLaOferta(oracion: string, graves: readonly Problema[]): Problema[] {
   const conDescuento = graves.some((g) => g.tipo === "promesa" && g.detalle.startsWith("descuento"));
-  const vencimientos = new Set([...sinAcentos(oracion).matchAll(VENCE_EN)].map((m) => m[1]));
+  const t = sinAcentos(oracion);
+  const vencimientos = new Set(ES_DE_LA_OFERTA.test(t) ? [...t.matchAll(VENCE_EN)].map((m) => m[1]) : []);
   return graves.filter((g) => !esOferta(g) && !(g.tipo === "cifra_inventada" && ((conDescuento && /%$|por ciento$/.test(g.detalle)) || vencimientos.has(g.detalle))));
 }
 

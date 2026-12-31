@@ -85,6 +85,12 @@ class TestEnlacePorElMcpEnConversaciones(AgentesCase):
         # A una vendedora no se le abre nada: desde su pantalla sigue pidiendo los datos.
         Conv = self.env['dcasa.conversacion'].with_user(self.vendedora)
         self.assertIsNone(Conv.enlace_de_pago(self.conv.id, self.orden.id)['enlace'])
+        self.assertFalse(self.ajustes_za.with_user(self.vendedora).with_context(brian_canal='mcp').sudo()
+                         .asistente_libre(), 'ni aunque su llamada diga «mcp»')
+        # Lo que el cliente cambie le llega a una persona, no a la cuenta del agente.
+        enlace.usuario_id = self.agente
+        enlace._avisar('Quiere otra dirección', tarea='Revisar la dirección')
+        self.assertEqual(self.orden.activity_ids.user_id, self.vendedora)
         self.ajustes_za.asistentes_mcp_libres = False
         self.assertEqual(enlace._situacion(), 'no_sirve')
         self.assertFalse(self.bien(self.agente, NOMBRE, self.pedir(), brian_canal='mcp')['completa_el_cliente'])

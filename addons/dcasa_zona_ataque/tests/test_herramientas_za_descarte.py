@@ -92,8 +92,24 @@ class TestDescartarEnBloque(DescarteCase):
         datos = self.bien(self.agente_zona, NOMBRE, self.pedir(casos=self.caso2.ids, confirmar=True))
         self.assertIn('esperando a una persona', self.porques(datos)[self.caso2.id])
 
+    def test_a_quien_nadie_le_contesto_no_dejo_de_contestar(self):
+        self.caso.sudo().contactado_en = False
+        (self.caso.conversacion_id | self.caso.conversacion_oficial_id).sudo().ultimo_mensaje_autor = False
+        self.caso.conversacion_oficial_id.sudo().ultimo_mensaje_autor = 'cliente'
+        datos = self.bien(self.agente_zona, NOMBRE, {
+            'motivo': 'no_contesta', 'dias_sin_contestar': 60, 'casos': self.caso.ids, 'confirmar': True})
+        self.assertIn('Nadie le ha contestado', self.porques(datos)[self.caso.id])
+        self.assertTrue(self.caso.abierto)
+
     def test_con_un_pago_en_curso_no_se_toca(self):
+        self.pago_en_curso(self.de_la_zona())
+
+    def test_con_un_pago_en_curso_en_la_venta_de_una_vendedora_tampoco(self):
         orden = self.de_la_zona()
+        orden.sudo().write({'dcasa_origen': False, 'dcasa_za_caso_id': False})
+        self.pago_en_curso(orden)
+
+    def pago_en_curso(self, orden):
         self.callado(self.caso, 90)
         proveedor = self.env['payment.provider'].search([('code', '=', 'custom')], limit=1)
         self.env['payment.transaction'].sudo().create({

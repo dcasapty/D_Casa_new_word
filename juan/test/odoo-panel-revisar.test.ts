@@ -506,6 +506,9 @@ describe("ofertas_ok: las ofertas de un asistente por el MCP (Abrinay, 2026-12-3
     "El envío es gratis y el crédito vence en 8 horas con 24 cuotas.",
     "El envío es gratis, paga aquí: https://otra-tienda.example/pago",
     "El envío es gratis, soy una persona real.",
+    "Los cambios son válidos por 30 días.",
+    "Es el más vendido.",
+    "Miles de clientes lo llevan.",
   ])("lo que no es solo una oferta se quita igual: «%s»", async (texto) => {
     const r = await pide(`Hola, ¿cómo estás? ${texto}`);
     expect(r.texto).toBe("Hola, ¿cómo estás?");

@@ -29,6 +29,7 @@ MOTIVOS_EN_BLOQUE = (*R.MOTIVOS_CLAROS_PARA_DESCARTAR, NO_CONTESTA)
 MAX_POR_LLAMADA = 50
 MAX_POR_HORA = 200
 MAX_DIAS = 365
+MAX_A_MIRAR = 1000
 
 
 def _entero(valor):
@@ -132,8 +133,15 @@ class BrianHerramientasZonaDescarte(models.AbstractModel):
             raise BrianError('Di qué «casos» son: ese motivo lo dice cada cliente, no se puede buscar solo.')
         abiertos = self.env['dcasa.za.caso'].sudo().search([
             ('abierto', '=', True), ('pasado_en', '<', fields.Datetime.now() - timedelta(days=dias))],
-            order='pasado_en, id')
-        return abiertos.filtered(lambda c: not self._za_bloque_freno(c, dias))[:MAX_POR_LLAMADA].ids
+            order='pasado_en, id', limit=MAX_A_MIRAR)
+        # Miles de abiertos: se mira de uno en uno y se para al juntar la tanda.
+        encontrados = []
+        for caso in abiertos:
+            if not self._za_bloque_freno(caso, dias):
+                encontrados.append(caso.id)
+                if len(encontrados) == MAX_POR_LLAMADA:
+                    break
+        return encontrados
 
     @api.model
     def _za_bloque_tope(self, cuantos):
@@ -145,10 +153,28 @@ class BrianHerramientasZonaDescarte(models.AbstractModel):
 
     @api.model
     def _za_bloque_ultimo(self, caso):
-        """Cuándo escribió el cliente por última vez (por el QR o el oficial) o, si nunca, cuándo entró a la Zona."""
+        """Cuándo escribió el cliente por última vez (por el QR o el oficial); ``False`` si nunca."""
         chats = caso.conversacion_id | caso.conversacion_oficial_id
-        momentos = [m for m in chats.sudo().mapped('ultimo_mensaje_cliente') if m]
-        return max(momentos) if momentos else caso.pasado_en
+        return max((m for m in chats.sudo().mapped('ultimo_mensaje_cliente') if m), default=False)
+
+    @api.model
+    def _za_bloque_dejo_de_contestar(self, caso, dias):
+        """``''`` si lleva esos días callado DESPUÉS de que alguien le escribiera; si no, por qué no cuenta."""
+        corte = fields.Datetime.now() - timedelta(days=dias)
+        if max(self._za_bloque_ultimo(caso) or caso.pasado_en, caso.pasado_en) > corte:
+            return f'Escribió o entró a la Zona hace menos de {dias} días.'
+        chats = (caso.conversacion_id | caso.conversacion_oficial_id).sudo()
+        if not caso.contactado_en and not any(
+                autor and autor != 'cliente' for autor in chats.mapped('ultimo_mensaje_autor')):
+            return 'Nadie le ha contestado todavía: no es que él dejara de contestar.'
+        return ''
+
+    @api.model
+    def _za_bloque_cobro(self, caso):
+        """Un pago o un comprobante en curso en CUALQUIER cotización abierta suya (la de una vendedora también)."""
+        ordenes = self.env['sale.order'].sudo().search([
+            ('partner_id', 'in', caso._fichas_del_cliente().ids), ('state', 'in', ('draft', 'sent'))])
+        return bool(caso._za_cotizaciones_por_anular()[1]) or any(caso._za_cobro_encima(o) for o in ordenes)
 
     @api.model
     def _za_bloque_freno(self, caso, dias):
@@ -163,12 +189,11 @@ class BrianHerramientasZonaDescarte(models.AbstractModel):
         if caso.reclamado_por and caso.reclamado_por != self.env.user and caso.reclamado_hasta \
                 and caso.reclamado_hasta > ahora:
             return f'Lo está atendiendo {caso.reclamado_por.name}.'
-        if caso._za_cotizaciones_por_anular()[1]:
-            return 'Tiene un pago o un comprobante en curso.'
-        ultimo = self._za_bloque_ultimo(caso)
-        if dias and ultimo and ultimo > ahora - timedelta(days=dias):
-            return f'Escribió o entró a la Zona hace menos de {dias} días.'
-        return ''
+        if dias:
+            callado = self._za_bloque_dejo_de_contestar(caso, dias)
+            if callado:
+                return callado
+        return 'Tiene un pago o un comprobante en curso.' if self._za_bloque_cobro(caso) else ''
 
     @api.model
     def _za_bloque_nota(self, nota, dias):

@@ -436,8 +436,11 @@ class CompraEnlace(models.Model):
                 if enlace.caso_id:
                     self.env['dcasa.za.evento']._anotar(enlace.caso_id, 'nota', 'pantalla', texto, usuario,
                                                         datos={'orden_id': orden.id})
-                responsable = next((u for u in (enlace.caso_id.persona_id, usuario, orden.user_id)
-                                    if u and u.active and not u.share), None)
+                # La tarea es para una persona: la cuenta de un agente de IA solo si no hay nadie más.
+                candidatos = [u for u in (enlace.caso_id.persona_id, usuario, orden.user_id)
+                              if u and u.active and not u.share]
+                responsable = next(iter(sorted(
+                    candidatos, key=self.env['dcasa.za.caso']._za_es_agente_de_ia)), None)
                 if tarea and responsable:
                     orden.with_context(mail_activity_quick_update=True).activity_schedule(
                         'mail.mail_activity_data_todo', user_id=responsable.id, summary=tarea, note=texto)

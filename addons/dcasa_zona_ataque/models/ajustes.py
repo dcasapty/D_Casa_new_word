@@ -209,7 +209,10 @@ class ZaAjustes(models.Model):
         de horas, la revisión de las ofertas y deja que el cliente ponga en el enlace de pago los datos que faltan; el
         tope de insistencias y los demás frenos siguen."""
         self.ensure_one()
-        return self.asistentes_mcp_libres and self.env.context.get('brian_canal') == 'mcp'
+        usuario = self.env.user
+        # Solo quien trabaja la Zona o es de Gerencia: a una vendedora no se le abre aunque su llamada diga «mcp».
+        return self.asistentes_mcp_libres and self.env.context.get('brian_canal') == 'mcp' and (
+            es_agente(usuario) or es_persona(usuario) or es_gerencia(usuario))
 
     @api.private
     def horas_del_seguimiento(self, humanos):
