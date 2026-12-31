@@ -3421,3 +3421,14 @@ mientras una petición de `controllers/imagen.py` buscaba un adjunto). No lo cau
 - **Aquí no había ni Odoo ni venv** (el submódulo `vendor/odoo` viene vacío en un worktree nuevo): la receta de la
   entrada del 27 de diciembre («Para correrlas aquí») funcionó tal cual en unos 6 minutos.
 
+
+## 2026-12-31: publicación del PR 194 y la prueba que «fallaba al azar»
+
+- **Una prueba que falla a veces puede estar mostrando un defecto de verdad.** `test_estado_vacio_amable…` pasó en una
+  corrida y falló en la siguiente sin que nadie tocara esa pantalla. En el registro se veían dos `za_cola` casi juntas:
+  `iniciar()` aplicaba la primera lista sin mirar `this.version`, y si el filtro contestaba antes, la lista vieja lo pisaba
+  hasta el refresco de 20 s. A una vendedora le pasaba igual. La prueba nueva contesta las promesas al revés, sin esperar tiempos.
+- **Correr `TestSuperficieRpc` con `-u dcasa_base`** al redefinir `create`, `write` o `unlink`: con `-u` de otro módulo corre
+  0 pruebas y parece que pasó. Mirar siempre cuántas corrieron.
+- Desplegar a producción (run 52913756369, 557f1bc2): 0 fallas de 13036; `/dcasa/salud` sin contestar de las 1:13 a las
+  1:14 a. m., cerca de minuto y medio (medido cada 15 s). Juan: run 52915601283.
