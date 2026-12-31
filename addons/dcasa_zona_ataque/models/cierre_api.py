@@ -52,6 +52,7 @@ from odoo.addons.dcasa_invoice.models.account_move import ANTICIPO_MINIMO
 from odoo.exceptions import UserError
 from odoo.fields import Domain
 
+from .caso import CANAL_OFICIAL
 from .caso_api import _entero, _iso
 from .comprobante import ESTADOS as ESTADOS_DE_COMPROBANTE
 from .comprobante import MAX_NOTA
@@ -396,6 +397,13 @@ class ZaCasoCierre(models.Model):
 
     @api.private
     @api.model
+    def _za_nombre_del_canal(self, resultado):
+        """Por cuál WhatsApp salió de verdad lo que mandó ``_za_mandar``: «QR» o «WhatsApp oficial»."""
+        chat = self.env['dcasa.conversacion'].sudo().browse(resultado.get('conversacion_id')).exists()
+        return self.env._('WhatsApp oficial') if chat.canal == CANAL_OFICIAL else 'QR'
+
+    @api.private
+    @api.model
     def _za_enviar_pago(self, caso_id, orden_id, como, usuario, brian_accion=None):
         if como == FORMA_RETIRADA:
             raise UserError(self.env._(
@@ -426,7 +434,8 @@ class ZaCasoCierre(models.Model):
             caso = self._za_como(self._za_caso_para(caso_id), usuario, brian_accion)
             caso.env['dcasa.za.evento']._anotar(
                 caso, 'nota', caso.env['dcasa.conversacion']._za_canal_de(usuario),
-                self.env._('Le mandó cómo pagar %(orden)s (%(como)s) por el QR.', orden=orden.name, como=como), usuario,
+                self.env._('Le mandó cómo pagar %(orden)s (%(como)s) por el %(canal)s.', orden=orden.name, como=como,
+                           canal=self._za_nombre_del_canal(resultado)), usuario,
                 datos={'orden_id': orden.id, 'como': como})
         # ``tipo`` dice qué salió de verdad, para que la pantalla no llame «enlace» a la regla de los abonos.
         es_abono = como == 'abono'
