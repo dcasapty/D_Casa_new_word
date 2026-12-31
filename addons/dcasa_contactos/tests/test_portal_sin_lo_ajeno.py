@@ -29,11 +29,13 @@ class TestPortalSinLoAjeno(SociosCommon):
         return pedido
 
     def ve(self, registros, usuario=None):
-        """¿Los ve? Buscando (las listas de /my) y abriendo (la página del documento): lo mismo por los dos caminos."""
+        """¿Los ve? Buscando (las listas de /my) y abriendo (la página del documento): lo mismo por los dos caminos. Ver
+        solo una parte es una falla: o todos, o ninguno."""
         como = registros.with_user(usuario or self.portal)
         hallados = como.search([('id', 'in', registros.ids)])
         self.assertEqual(hallados, como._filtered_access('read'))
-        return len(hallados) == len(registros) if hallados else False
+        self.assertIn(len(hallados), (0, len(registros)))
+        return bool(hallados)
 
     def test_no_ve_el_pedido_ni_la_factura_ni_el_contacto_de_la_compra_sin_cuenta(self):
         pedido, factura = self.pedido(self.ajena), self.factura(partner=self.ajena)
@@ -70,8 +72,9 @@ class TestPortalSinLoAjeno(SociosCommon):
         self.assertFalse(self.ve(self.ficha, usuario), 'Y nada de la ficha de la que cuelga')
 
     def test_el_equipo_la_ve_igual_que_siempre(self):
-        pedido = self.pedido(self.ajena)
-        gerente = new_test_user(self.env, login='ger_portal', groups='sales_team.group_sale_manager', name='Gerente')
-        for registros in (pedido, pedido.order_line, self.ajena):
+        pedido, factura = self.pedido(self.ajena), self.factura(partner=self.ajena)
+        gerente = new_test_user(self.env, login='ger_portal', name='Gerente',
+                                groups='sales_team.group_sale_manager,account.group_account_invoice')
+        for registros in (pedido, pedido.order_line, factura, factura.line_ids, self.ajena):
             with self.subTest(modelo=registros._name):
                 self.assertTrue(self.ve(registros, gerente))

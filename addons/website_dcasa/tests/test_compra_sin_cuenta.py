@@ -8,7 +8,11 @@ import re
 from unittest.mock import patch
 
 from odoo import Command
+from odoo.addons.http_routing.tests.common import MockRequest
+from odoo.addons.website_dcasa.controllers.main import DcasaCheckout
 from odoo.tests import HttpCase, new_test_user, tagged
+from odoo.tests.common import JsonRpcException
+from odoo.tools import mute_logger
 
 CALLE = 'Calle Privada 55'
 PLAYA = 'Casa de Playa 9'
@@ -225,9 +229,35 @@ class TestCompraSinCuenta(HttpCase):
             pagina = self.url_open(ruta).text
             for ajeno in (orden.name, factura.name, 'Calle Escrita 12', 'Mariela Compra Web'):
                 self.assertNotIn(ajeno, pagina, ruta)
+        # Tampoco poniéndola en su propio carrito con el número del contacto (Odoo ahí busca con sudo).
+        entrega = self.env['res.partner'].create({
+            'name': 'Mariela entrega', 'parent_id': orden.partner_id.id, 'type': 'delivery',
+            'street': 'Calle Escrita 12'})
+        carrito = self._carrito()
+        self.assertEqual(carrito.partner_id, self.ficha)
+        for contacto in (orden.partner_id, entrega):
+            for tipo in ('delivery', 'billing'):
+                with self.assertRaises(JsonRpcException, msg=f'{contacto.name} {tipo}'), mute_logger('odoo.http'):
+                    self.make_jsonrpc_request('/shop/update_address', {'partner_id': contacto.id, 'address_type': tipo})
+        self.make_jsonrpc_request('/shop/update_address', {'partner_id': self.playa.id, 'address_type': 'delivery'})
+        carrito.invalidate_recordset()
+        self.assertEqual((carrito.partner_shipping_id, carrito.partner_invoice_id), (self.playa, self.ficha))
         Resena = self.env['dcasa.resena']
         self.assertNotIn(factura, Resena._dcasa_facturas_pagadas(self.ficha))
         self.assertIn(factura, Resena._dcasa_facturas_pagadas(orden.partner_id), 'Quien compró sí puede opinar')
+
+    def test_el_pago_expres_no_reusa_el_contacto_de_la_compra_sin_cuenta(self):
+        orden, _respuesta = self._comprar()
+        ajeno = orden.partner_id
+        campos = ('street', 'city', 'country_id')
+
+        def buscar(duena, direccion):
+            datos = {c: direccion[c].id if c == 'country_id' else direccion[c] for c in campos}
+            with MockRequest(self.env, website=self.website):
+                return DcasaCheckout()._find_child_partner(duena.id, datos)
+        self.assertFalse(buscar(self.ficha, ajeno))
+        self.assertEqual(buscar(self.ficha, self.playa), self.playa.id, 'Lo suyo sí')
+        self.assertEqual(buscar(ajeno, ajeno), ajeno.id, 'Y quien compró sin cuenta, lo de ella')
 
     def test_el_visitante_llega_a_pagar_y_abre_su_pedido_y_su_factura_con_el_enlace(self):
         """Las reglas que tapan la compra de otra persona (dcasa_contactos, portal_compra_sin_cuenta.xml) valen también
@@ -240,6 +270,7 @@ class TestCompraSinCuenta(HttpCase):
         for ruta in ('/shop/cart', '/shop/checkout', '/shop/payment'):
             pagina = self.url_open(ruta)
             self.assertEqual(pagina.status_code, 200, ruta)
+            self.assertTrue(pagina.url.split('?')[0].endswith(ruta), f'{ruta} lo mandó a {pagina.url}')
         self.assertIn('zapatera de prueba', self.url_open('/shop/cart').text.lower())
         orden.action_confirm()
         factura = orden._create_invoices()
