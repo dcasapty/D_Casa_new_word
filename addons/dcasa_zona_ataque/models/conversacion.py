@@ -752,6 +752,8 @@ class DcasaConversacion(models.Model):
             extras['disponibilidad_ok'] = ['pocas']   # «quedan pocas» con lo que dice el inventario real
         if self._za_a_mano_de_persona(usuario):
             extras['modo'] = 'avisar'   # a una persona se le avisa; no se le quitan oraciones (salvo dinero y datos)
+        if self.env['dcasa.za.ajustes'].obtener().asistente_libre():
+            extras['ofertas_ok'] = True   # las ofertas de un asistente por el MCP salen, con aviso
         return revisar(texto, canal, precios_ok=ok_precios, autor=self._za_autor_de(usuario), zona=zona, **extras)
 
     @api.model
@@ -805,11 +807,13 @@ class DcasaConversacion(models.Model):
             pendientes = self.env.context.get(CLAVE_AVISOS_GUARDIA)
             if isinstance(pendientes, list):
                 pendientes.append(self._za_aviso_de_la_guardia(respuesta.get('avisos')))
-        a_revisar = respuesta.get('a_revisar') if a_mano else None
+        libre = self.env['dcasa.za.ajustes'].obtener().asistente_libre()
+        a_revisar = respuesta.get('a_revisar') if a_mano or libre else None
         if a_revisar and isinstance(a_revisar, list):
             self.env['dcasa.za.evento']._anotar(
                 caso, 'nota', self._za_canal_de(self.env.user),
-                self.env._('La guardia avisó de algo del mensaje y salió como lo escribió la persona.'), self.env.user,
+                self.env._('La guardia avisó de algo del mensaje y salió como lo escribió la persona.') if a_mano
+                else self.env._('El asistente mandó una oferta que Odoo no respalda: salió completa.'), self.env.user,
                 datos={'a_revisar': a_revisar[:10], 'avisos': respuesta.get('avisos')})
             pendientes = self.env.context.get(CLAVE_AVISOS_GUARDIA)
             if isinstance(pendientes, list):

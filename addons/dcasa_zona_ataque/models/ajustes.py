@@ -127,6 +127,14 @@ class ZaAjustes(models.Model):
              'sigue con sus esperas y topes de siempre. Lo protegen el botón rojo, «No contactar» (que gana siempre), '
              'el equipo, el turno y la guardia de salida. Apágalo si ves que el número se resiente: vuelven las '
              'esperas y los topes de antes también para las personas.')
+    asistentes_mcp_libres = fields.Boolean(
+        'Los asistentes por MCP escriben sin espera y con sus ofertas', default=True, tracking=True,
+        help='Encendido (pedido de Abrinay, 2026-12-31): un asistente de IA conectado por el MCP puede volverle a '
+             'escribir a quien no ha contestado sin esperar las horas de abajo, y las ofertas que escribe (envío '
+             'gratis, descuento, «solo por hoy») salen completas, con un aviso para confirmarlas. No cambia a Juan ni '
+             'a Sofía. Siguen iguales el tope de mensajes sin respuesta, «No contactar», las 24 horas de Meta, el '
+             'botón rojo, el turno y lo demás que quita la guardia de salida (precios sin respaldo, plazos de entrega, '
+             'pagos). Apágalo si el número se resiente o si sale una oferta que no era.')
     juan_contesta_plantillas = fields.Boolean(
         'Juan contesta las respuestas a las plantillas', default=False, tracking=True,
         help='Apagado (de fábrica, decisión de la dueña, 2026-12-17): cuando la Zona le manda una plantilla del '
@@ -193,6 +201,13 @@ class ZaAjustes(models.Model):
         if not self.escribir_sin_esperas:
             return False
         return self.env['dcasa.conversacion']._za_autor_de(usuario or self.env.user) == 'persona'
+
+    @api.private
+    def asistente_libre(self):
+        """¿Escribe un asistente de IA por el MCP con «asistentes_mcp_libres» encendido? Solo quita la espera de horas y
+        la revisión de las ofertas; el tope de insistencias y los demás frenos siguen."""
+        self.ensure_one()
+        return self.asistentes_mcp_libres and self.env.context.get('brian_canal') == 'mcp'
 
     @api.private
     def horas_del_seguimiento(self, humanos):
