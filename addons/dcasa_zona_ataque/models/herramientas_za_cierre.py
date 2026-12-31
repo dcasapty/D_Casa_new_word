@@ -339,14 +339,11 @@ class BrianHerramientasZonaCierre(models.AbstractModel):
 
     @herramienta(
         nombre='enviar_pago_por_qr',
-        descripcion='Le dice al cliente de la cola cómo pagar su cotización o venta, solo con lo que ya existe en '
-                    'el sistema: «web» (enlace de pago: '
-                    'paga el total sin iniciar sesión), «tarjeta» o «yappy» (solo si están habilitadas) o «abono» (el '
-                    'primer abono de la mitad). Con «web», si faltan datos (nombre, cédula, correo o dirección) los '
-                    "pone el cliente en ese mismo enlace. D'CASA ya no recibe transferencias. No "
-                    'inventa datos ni montos: si una forma no '
-                    'está habilitada, te lo dice. NO confirma ningún pago: el cliente manda su comprobante y lo valida '
-                    'Caja. ' + POR_DONDE_SALE,
+        descripcion='Le dice al cliente de la cola cómo pagar su cotización o venta: «web» (enlace para pagar el total '
+                    'sin iniciar sesión; si faltan nombre, cédula, correo o dirección, los pone el cliente ahí mismo), '
+                    '«tarjeta» o «yappy» (solo si están habilitadas) o «abono» (el primer abono de la mitad). '
+                    "D'CASA ya no recibe transferencias. No inventa montos. NO confirma pagos: el comprobante lo "
+                    'valida Caja. ' + POR_DONDE_SALE,
         parametros={'caso_id': PARAM_CASO, 'orden_id': PARAM_ORDEN,
                     'como': {'type': 'string', 'enum': list(FORMAS_DE_PAGO), 'description': 'La forma de pago.'}},
         requeridos=['caso_id', 'orden_id', 'como'],
