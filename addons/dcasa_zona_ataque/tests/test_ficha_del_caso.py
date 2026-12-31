@@ -87,7 +87,11 @@ class TestLaFichaEnUnaConsulta(FichaCase):
                               ficha['intentos']['caben_mas']), (1, 1, 2))
             self.assertIsNotNone(ficha['intentos']['ultimo_intento_de_persona_o_agente_hace_horas'])
             self.assertTrue(ficha['intentos']['primer_mensaje_enviado'])
-            # Con 48 horas de espera ya no se puede (sale en la ficha, con su porqué y cuándo sí).
+            # Un asistente por el MCP ya no espera las horas (Abrinay, 2026-12-31) y la ficha se lo dice.
+            self.assertTrue(ficha['se_puede_escribir_por_el_qr'])
+            # Con ese interruptor apagado, las 48 horas vuelven (sale en la ficha, con su porqué y cuándo sí).
+            self.env['dcasa.za.ajustes'].obtener().asistentes_mcp_libres = False
+            ficha = self.ficha()
             self.assertFalse(ficha['se_puede_escribir_por_el_qr'])
             self.assertIn('Se le puede escribir otra vez', ficha['por_que_no'])
 
