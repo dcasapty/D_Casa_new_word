@@ -238,6 +238,26 @@ class TestLaColaEnElNavegador(PantallaCase):
             if (tarjetas().length || document.querySelector('.o_za_boton_rojo')) { throw new Error('La vendedora no debería ver nada de la Zona'); }
         """, login=VENDEDORA)
 
+    def test_un_filtro_tocado_mientras_abre_no_lo_pisa_la_primera_carga(self):
+        # Rojo del CI del 2026-12-30: el filtro contestó ANTES que la primera lista, y esa (sin filtros) lo pisó 20 s.
+        self.navegador("""
+            const { ZaStore } = modulo('store');
+            const lista = (id) => ({ casos: [{ id, cliente: { nombre: 'Cliente ' + id } }], total: 1, hay_mas: false, conteos: {}, usuario: {}, estado: {} });
+            const pendientes = [];
+            const llamar = (modelo, metodo, args, pedido) => metodo !== 'za_cola' ? Promise.resolve({})
+                : new Promise((ok) => pendientes.push({ filtros: pedido.filtros.join(), ok }));
+            const orm = { call: llamar, silent: { call: llamar } };
+            const store = new ZaStore({ orm, notification: { add() {} } });
+            const abre = store.iniciar();
+            const filtra = store.alternarFiltro('mios');
+            if (pendientes.map((p) => p.filtros).join('|') !== '|mios') { throw new Error('Se pidió: ' + JSON.stringify(pendientes)); }
+            pendientes[1].ok(lista(2));
+            await filtra;
+            pendientes[0].ok(lista(1));
+            await abre;
+            if (store.casos.map((c) => c.id).join() !== '2' || store.cargando) { throw new Error('La primera carga pisó el filtro: ' + JSON.stringify(store.casos)); }
+        """)
+
 
 @tagged('post_install', '-at_install')
 class TestElClienteEnElNavegador(PantallaCase):

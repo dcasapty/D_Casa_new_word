@@ -15,7 +15,7 @@ const MAX_ID = 2 ** 31;
  * Por qué Odoo no sumó el envío (`POST /dcasa/brian/v1/carrito/envio`): la página lo cuenta tal cual. Otro motivo cualquiera se
  * lee como `fallo` (nunca llega texto libre de la página a lo que dice Andrés).
  */
-export const MOTIVOS_DEL_ENVIO = ["sin_carrito", "sin_tarifa", "aparte", "lugar", "ajeno", "tope", "apagado", "fallo"] as const;
+export const MOTIVOS_DEL_ENVIO = ["sin_carrito", "sin_tarifa", "aparte", "no_vamos", "lugar", "ajeno", "tope", "apagado", "fallo"] as const;
 export type MotivoDelEnvio = (typeof MOTIVOS_DEL_ENVIO)[number];
 
 export type AccionTienda =

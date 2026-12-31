@@ -90,7 +90,7 @@ class DcasaUbicacion(models.AbstractModel):
         la tarifa aprobada por Gerencia, el lugar revisado y con precio (no «se cotiza aparte»).
 
         ``{'con_precio': True, 'total', 'total_txt', 'lugar'}`` o ``{'con_precio': False, 'motivo'}`` con motivo
-        ``sin_lugar``, ``en_revision``, ``sin_revisar`` o ``aparte``."""
+        ``sin_lugar``, ``en_revision``, ``no_vamos``, ``sin_revisar`` o ``aparte``."""
         if not lugar:
             return {'con_precio': False, 'motivo': 'sin_lugar'}
         Tarifa = self.env['dcasa.envio.tarifa'].sudo()
@@ -99,9 +99,11 @@ class DcasaUbicacion(models.AbstractModel):
         lugar = lugar.sudo()
         if not lugar.exists() or not lugar.active:
             return {'con_precio': False, 'motivo': 'sin_lugar'}     # un lugar archivado ya no da precio
+        cotizacion = Tarifa.cotizar_lugar(lugar)
+        if cotizacion.get('motivo') == 'no_vamos':
+            return {'con_precio': False, 'motivo': 'no_vamos'}      # Envíos › A dónde no vamos
         if not lugar.revisado:
             return {'con_precio': False, 'motivo': 'sin_revisar'}
-        cotizacion = Tarifa.cotizar_lugar(lugar)
         if not cotizacion.get('con_precio'):
             return {'con_precio': False, 'motivo': 'aparte'}
         return {'con_precio': True, 'total': cotizacion['total'], 'total_txt': cotizacion['total_txt'],

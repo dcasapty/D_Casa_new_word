@@ -27,7 +27,8 @@ class TestMenuEnvios(TransactionCase):
         # «Tablero de entregas» antes, solo para Gerencia, y «Entregas de los choferes» y «Choferes» después).
         hijos = raiz.child_id.sorted('sequence').filtered(
             lambda m: m.get_external_id().get(m.id, '').startswith('dcasa_envios.'))
-        self.assertEqual(hijos.mapped('name')[:6], ['Calculadora', 'Lugares', 'Tarifa', 'Promoción de envío',
+        self.assertEqual(hijos.mapped('name')[:7], ['Calculadora', 'Lugares', 'A dónde no vamos', 'Tarifa',
+                                                   'Promoción de envío',
                                                     'Envíos por pagar', 'Ajustes de envíos por pagar'])
         calculadora = self.env.ref('dcasa_envios.menu_envios_calculadora')
         self.assertEqual(calculadora.action, self.env.ref('dcasa_envios.accion_calculadora'))

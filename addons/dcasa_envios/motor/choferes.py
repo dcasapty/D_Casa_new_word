@@ -29,6 +29,7 @@ LATITUD = (6.0, 10.5)
 LONGITUD = (-83.8, -76.5)
 EN_REVISION = 'Tarifa en revisión: confirma el precio con la tienda'
 APARTE = 'Se cotiza aparte: confirma con la tienda'
+NO_VAMOS = 'A ese lugar no vamos: confirma con la tienda'
 NADA_CERCA = 'No hay un lugar de la tabla cerca de ti: búscalo por nombre o confirma con la tienda'
 # Lo único que sale de un lugar hacia el chofer (y, con «Usar mi ubicación», la distancia).
 CLAVES = ('nombre', 'zona', 'precio', 'aviso', 'mapa')
@@ -105,7 +106,7 @@ def para_chofer(tarjeta, aprobada, metros=None):
     if not aprobada:
         precio, aviso = '', EN_REVISION
     elif not tarjeta.get('con_precio'):
-        precio, aviso = '', APARTE
+        precio, aviso = '', NO_VAMOS if tarjeta.get('no_vamos') else APARTE
     else:
         precio, aviso = tarjeta.get('total_txt') or '', ''
         if any(chip.get('texto') == '+ lancha' for chip in tarjeta.get('chips') or ()):

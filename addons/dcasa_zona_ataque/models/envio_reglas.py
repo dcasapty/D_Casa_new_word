@@ -59,6 +59,10 @@ class SaleOrderEnvioDelChat(models.Model):
         self.env['dcasa.envio.reglas']._ya_se_mando(self)
         return resultado
 
+    def _dcasa_pide_domicilio(self):
+        # La Zona puede marcar «se le lleva» antes de escoger el método de entrega.
+        return self.env['dcasa.envio.reglas']._opcion(self) == 'domicilio'
+
     def _dcasa_aparte_por_confirmar(self):
         """¿Va a un lugar sin tarifa y ninguna persona ha confirmado que se cobra sin ese envío? Como Uno Express sin
         precio (``dcasa_ubicacion/models/uno_express.py``): no se paga en línea ni se firma."""
@@ -75,7 +79,8 @@ class SaleOrderEnvioDelChat(models.Model):
 
     def _dcasa_flete_exigir(self):
         """Al abrir un pago, también con un enlace que el cliente ya tenía."""
-        if any(orden._dcasa_aparte_por_confirmar() for orden in self):
+        # A donde no vamos lo dice ``dcasa_ubicacion/models/no_vamos.py``: nadie le va a confirmar un costo.
+        if any(orden._dcasa_aparte_por_confirmar() and not orden._dcasa_no_vamos() for orden in self):
             raise UserError(self.env._('Todavía te confirmamos el costo del envío a tu zona. Escríbenos y te pasamos '
                                        'el total para pagar.'))
         return super()._dcasa_flete_exigir()
@@ -440,7 +445,7 @@ class EnvioReglas(models.AbstractModel):
         lugar = envios.dcasa_envio_lugar_id[:1]
         nombre = {'domicilio': self.env._('A domicilio'), 'ferguson': self.env._('Sucursal de Ferguson'),
                   'uno_express': self.env._('Uno Express'), 'retiro': self.env._('Retira en la tienda')}.get(opcion, '')
-        zona, precio, falta = '', '', ''
+        zona, precio, falta, no_vamos = '', '', '', ''
         if opcion == 'retiro':
             precio = self.env._('Sin envío')
         elif opcion == 'uno_express':
@@ -449,7 +454,10 @@ class EnvioReglas(models.AbstractModel):
         elif opcion:
             zona = lugar.display_name or ''
             sin_tarifa = self._sin_tarifa(orden)
-            if sin_tarifa:
+            no_vamos = orden.sudo()._dcasa_no_vamos()
+            if no_vamos:
+                zona, falta, precio = no_vamos, 'aparte', self.env._('A esa zona no vamos')
+            elif sin_tarifa:
                 zona, falta = sin_tarifa, 'aparte'
                 precio = self.env._('Se cotiza aparte')
             elif cobrado:
@@ -461,7 +469,7 @@ class EnvioReglas(models.AbstractModel):
         freno = self._freno(orden)
         return {'id': orden.id, 'numero': orden.name, 'estado': orden.state, 'total': round(orden.amount_total, 2),
                 'total_texto': dinero(orden.amount_total), 'opcion': opcion, 'nombre': nombre, 'zona': zona,
-                'precio_texto': precio, 'falta': falta, 'freno': freno,
+                'no_vamos': bool(no_vamos), 'precio_texto': precio, 'falta': falta, 'freno': freno,
                 'freno_texto': self._texto_del_freno(orden, freno), 'total_cambio': self._total_que_cambio(orden),
                 'ferguson_texto': dinero(self._flete_ferguson(orden)), 'ferguson_no': self._ferguson_no(orden)}
 
@@ -582,6 +590,9 @@ class EnvioReglas(models.AbstractModel):
         lugar = ficha.dcasa_ubic_lugar_id
         if not self._cifras_o_aparte(lugar):
             self._queda_aparte(orden, ficha._dcasa_ubic_donde() or self.env._('su ubicación'))
+            if self.env['dcasa.ubicacion'].sudo()._precio(lugar).get('motivo') == 'no_vamos':
+                return {'estado': 'no_vamos', 'agregado': False, 'frase': self.env._(
+                    'A esa zona no vamos (Envíos › A dónde no vamos). No se sumó nada.')}
             return {'estado': 'aparte', 'agregado': False,
                     'frase': self.env._('Este envío se cotiza aparte: su zona no tiene tarifa. No se sumó nada.')}
         return self._poner(orden, {'lugar_id': lugar.id})

@@ -102,7 +102,7 @@
                     <label class="o_dce_monto"><span class="visually-hidden">Precio del envío por Uno Express, en dólares</span><span aria-hidden="true">$</span><input type="text" inputmode="decimal" autocomplete="off" maxlength="8" placeholder="Precio" t-model="state.monto"/></label>
                     <button type="submit" class="o_dce_boton o_primario o_dce_poner_monto" t-att-disabled="!!state.ocupado">Poner precio</button>
                 </form>
-                <p t-if="orden.falta === 'aparte'" class="o_dce_nota o_aviso"><i class="fa fa-exclamation-triangle" aria-hidden="true"/> Esa zona no tiene tarifa: su envío no va en el total.</p>
+                <p t-if="orden.falta === 'aparte'" class="o_dce_nota o_aviso"><i class="fa fa-exclamation-triangle" aria-hidden="true"/> <t t-if="orden.no_vamos">A esa zona no vamos: ofrécele retirar en la tienda.</t><t t-else="">Esa zona no tiene tarifa: su envío no va en el total.</t></p>
                 <p t-if="esperando and esperando.estado === 'esperando'" class="o_dce_nota o_espera"><i class="fa fa-clock-o" aria-hidden="true"/> Cuando marque su ubicación, el envío se suma solo.</p>
                 <div t-elif="esperando" class="o_dce_fila o_dce_vencida">
                     <p>El enlace del mapa venció y no marcó su ubicación.</p>

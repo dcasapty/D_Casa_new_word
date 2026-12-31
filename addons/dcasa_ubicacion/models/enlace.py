@@ -241,6 +241,9 @@ class UbicacionEnlace(models.Model):
                     else self.env._('✅ ¡Listo! Recibimos tu ubicación.'))
         if casa:
             recibido += ' ' + self.env._('🏠 %s.', casa.rstrip('.'))
+        if self.env['dcasa.ubicacion']._precio(zona.get('lugar')).get('motivo') == 'no_vamos':
+            return recibido + ' ' + self.env._('Lo siento mucho, por ahora no llegamos hasta ahí. Si te sirve, con '
+                                               'gusto te lo tenemos listo en nuestra tienda de La Chorrera.')
         if estado == 'sin_cambiar':
             return recibido + ' ' + a_vendedora
         if estado == 'corregido':

@@ -34,6 +34,12 @@ class BrianHerramientasEnvios(models.AbstractModel):
             fila['texto_para_el_cliente'] = datos['texto_cliente']
         return fila
 
+    @staticmethod
+    def _envio_sin_precio(tarjeta):
+        if tarjeta['no_vamos']:
+            return 'no vamos a ese lugar (lo decidió Gerencia en Envíos › A dónde no vamos)'
+        return 'se cotiza aparte (' + ', '.join(c['texto'] for c in tarjeta['chips'] if c['clase'] == 'aparte') + ')'
+
     @herramienta(
         nombre='cotizar_envio',
         descripcion='Cuánto cuesta un envío desde la tienda: busca el lugar como lo dice el cliente (barrio, PH, '
@@ -95,8 +101,7 @@ class BrianHerramientasEnvios(models.AbstractModel):
                 if tiene_beneficio(promocion):
                     fila['con_la_promocion'] = con_el_precio_normal(promocion, motor_tarjeta.lugar_con_zona(tarjeta))
             else:
-                fila['precio'] = 'se cotiza aparte (' + ', '.join(c['texto'] for c in tarjeta['chips']
-                                                                  if c['clase'] == 'aparte') + ')'
+                fila['precio'] = self._envio_sin_precio(tarjeta)
             lugares.append(fila)
         respuesta['lugares'] = lugares
         return respuesta

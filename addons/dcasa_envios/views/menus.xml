@@ -17,6 +17,8 @@
               action="accion_calculadora" sequence="1" groups="base.group_user"/>
     <menuitem id="menu_envios_lugares" name="Lugares" parent="dcasa_contabilidad.menu_envios_root"
               action="accion_lugares" sequence="2" groups="base.group_user"/>
+    <menuitem id="menu_envios_no_vamos" name="A dónde no vamos" parent="dcasa_contabilidad.menu_envios_root"
+              action="accion_no_vamos" sequence="2" groups="dcasa_base.group_gerencia,base.group_system"/>
     <menuitem id="menu_envios_tarifa" name="Tarifa" parent="dcasa_contabilidad.menu_envios_root"
               action="accion_tarifa" sequence="3" groups="dcasa_base.group_gerencia,base.group_system"/>
     <menuitem id="menu_envios_promocion" name="Promoción de envío" parent="dcasa_contabilidad.menu_envios_root"

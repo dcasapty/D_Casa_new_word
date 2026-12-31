@@ -169,6 +169,11 @@ class EnlaceDePagoReglas(models.AbstractModel):
     def _aviso_sin_tarifa(self, orden):
         """Va a domicilio a una zona SIN tarifa (2026-12-22): hay que leerlo y confirmarlo antes de que el enlace le
         llegue al cliente, o pagaría sin ese envío. ``''`` si no es el caso."""
+        no_vamos = orden.sudo()._dcasa_no_vamos()
+        if no_vamos:
+            return self.env._(
+                'A %(donde)s no vamos (Gerencia lo puso en Envíos › A dónde no vamos): no sale enlace de pago con '
+                'entrega a domicilio. Ofrécele retirar en la tienda.', donde=no_vamos)
         donde = self.env['dcasa.envio.reglas']._sin_tarifa(orden)
         if not donde:
             return ''
@@ -294,6 +299,8 @@ class EnlaceDePagoReglas(models.AbstractModel):
         """Deja ESA venta lista para pagarse completa sin firma ni sesión y devuelve su enlace con el ``access_token``.
         Quien llama ya revisó los datos y que se pueda cobrar."""
         orden = orden.sudo()
+        if orden._dcasa_no_vamos():
+            raise UserError(self._aviso_sin_tarifa(orden))
         if orden._dcasa_aparte_por_confirmar():
             raise UserError(self.env._('%s Una persona tiene que confirmarlo al mandar el enlace: no se mandó nada.',
                                        self._aviso_sin_tarifa(orden)))

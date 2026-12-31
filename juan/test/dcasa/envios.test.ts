@@ -907,3 +907,21 @@ describe("tercera vuelta: en la conversación (C3-1, C3-2)", () => {
     expect(texto).toContain("A Villa Lucre el envío cuesta normalmente $15.");
   });
 });
+
+describe("a dónde no vamos (2026-12-30): el no con educación sale entero", () => {
+  const FRASE = (donde: string) =>
+    `Lo siento mucho, por ahora no llegamos hasta ${donde}. Si te sirve, con gusto te lo tenemos listo para que lo retires en nuestra tienda de La Chorrera.`;
+
+  it("la guardia no le quita nada a la frase de la herramienta", () => {
+    for (const donde of ["Costa Inventada", "Barrio Simulado, Colón", "Colón", "Darién"]) {
+      const a = analizar(FRASE(donde), ctx(respaldo([])));
+      expect(a.graves, donde).toEqual([]);
+    }
+  });
+
+  it("Juan sabe qué hacer con ese estado", () => {
+    const prompt = promptEstable(CONFIG_POR_DEFECTO);
+    expect(prompt).toContain("Si devuelve no_vamos, a ese lugar no entregamos");
+    expect(prompt).toContain("sin pasarlo a una vendedora por eso");
+  });
+});

@@ -363,6 +363,33 @@ Gerencia toque **«Marcar revisado»** en su ficha (queda quién y cuándo; filt
 kilómetros y la provincia de un lugar solo los cambian Gerencia y los administradores. La migración `19.0.1.2.0` dejó
 «Por revisar» los lugares que ya había agregado el equipo; los de la tabla cargada nacen revisados.
 
+## A dónde no vamos (2026-12-30)
+
+Pedido de la persona dueña: «tenemos que tener una opción donde podamos poner las zonas a las cuales no vamos o lugares,
+para que Juan diga no, allá no vamos, lo siento, pero con mucha educación».
+
+- **Dónde:** *Envíos › A dónde no vamos* (Gerencia y administradores). Se escoge un lugar de la tabla y hasta dónde llega:
+  solo ese lugar, su corregimiento, su distrito o su provincia. La ficha dice cuántos lugares se quedan sin envío. Para
+  volver a ir se **archiva** y el precio regresa solo: los kilómetros y el estado del lugar nunca se cambian.
+- **Qué pasa con un lugar de la lista:** Juan contesta con el estado `no_vamos` (se disculpa, ofrece el retiro en la tienda,
+  no da precio y **no** lo pasa a una vendedora por eso); la web no ofrece ni deja pagar «Te lo llevamos a tu casa» (Ferguson
+  y «Retiro en tienda» siguen); el enlace de ubicación dice «por ahora no llegamos hasta ahí»; la calculadora, Brian y los
+  choferes dicen «no vamos».
+- **Cómo está hecho:** `models/no_vamos.py`. El lugar cubierto llega al motor con el estado `no_vamos`, que no está en
+  `ESTADOS_CON_PRECIO`: se queda sin precio en un solo sitio (`dcasa.envio.lugar._como_motor` y `_indice`) y de ahí lo
+  heredan todos. Guardar una regla sube la versión de la tabla en memoria.
+- **Si el cliente escribe solo la zona** («Colón»): es un no si en **todo** lo que se llama así no hay a dónde ir. Con el
+  distrito de Colón en la lista pero no la provincia, «provincia de Colón» no se niega; y si un lugar a donde sí se va se
+  llama igual, se le pregunta.
+- **Una cotización ya mandada:** si después su lugar entra en la lista (o la casa que marca cae ahí), ya no se paga a
+  domicilio en línea, no se firma y no sale otro enlace de pago (`dcasa_ubicacion/models/no_vamos.py`): se le ofrece el
+  retiro. El equipo lo lee en «¿Cómo se entrega?», «A esa zona no vamos».
+- **Lo que no toca:** un envío con el precio que puso una persona en la cotización, ni las ventas confirmadas.
+- **La regla guarda su zona:** si después le corrigen el distrito a ese lugar, la regla no se muda. Si al cargar el archivo
+  el lugar de una regla «solo ese lugar» se archiva (cambió de nombre), el resumen de la carga lo avisa y la regla sale en
+  naranja: hay que escoger el lugar nuevo.
+- La regla de Darién (`dcasa_ubicacion/models/flete.py`) sigue aparte: tampoco deja escoger Ferguson.
+
 ## El envío no es venta: envíos por pagar al chofer (2026-12-10)
 
 La dueña: «los envíos los tienen que descontar a nivel contable… [los llevan] unos empleados que son externos… hay que

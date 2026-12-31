@@ -344,11 +344,12 @@ class CompraEnlace(models.Model):
         documento = orden.dcasa_compra_cedula or ficha.vat
         como = self.env['dcasa.envio.reglas'].sudo()._orden_como_dict(orden)
         destino = orden.partner_shipping_id or cliente
-        aparte = orden._dcasa_aparte_por_confirmar()
+        no_vamos = bool(orden._dcasa_no_vamos())
+        aparte = no_vamos or orden._dcasa_aparte_por_confirmar()
         lineas = orden.order_line.filtered(lambda ln: not ln.display_type and not ln._dcasa_es_envio())
         return {
             'situacion': situacion, 'version': enlace.version, 'huella': enlace._huella_del_pedido(),
-            'faltan': faltan, 'aparte': aparte, 'edita': edita, 'pago_en_camino': en_camino,
+            'faltan': faltan, 'aparte': aparte, 'no_vamos': no_vamos, 'edita': edita, 'pago_en_camino': en_camino,
             # Ya estaba todo cuando lo abrió: directo a pagar, como siempre.
             'directo': bool(edita and not faltan and not aparte and not enlace.toco_algo),
             'puede_pagar': bool(not faltan and not aparte and not en_camino
@@ -726,7 +727,11 @@ class CompraEnlace(models.Model):
         texto = self.env._('El cliente marcó su casa con el enlace: %(donde)s. Total: %(ahora)s (antes %(antes)s).',
                            donde=casa._dcasa_ubic_donde() or self.env._('sin zona en la tabla'),
                            ahora=dinero(orden.amount_total), antes=dinero(antes))
-        if orden._dcasa_aparte_por_confirmar():
+        if orden._dcasa_no_vamos():
+            enlace._avisar(texto + ' ' + self.env._(
+                'A esa zona no vamos (Envíos › A dónde no vamos): no puede pagar con entrega a domicilio. Ofrécele '
+                'retirar en la tienda.'), tarea=self.env._('Ofrecerle el retiro en la tienda'))
+        elif orden._dcasa_aparte_por_confirmar():
             enlace._avisar(texto + ' ' + self.env._(
                 'Su zona no tiene tarifa: no puede pagar hasta que le pongas el precio del envío o confirmes que se '
                 'cobra sin él en «Enlace de pago».'), tarea=self.env._('Poner el precio del envío'))

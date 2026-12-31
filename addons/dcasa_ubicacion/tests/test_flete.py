@@ -13,6 +13,7 @@ from odoo.addons.website_dcasa.tests.chrome_movil import ChromeMovilCase
 from odoo.exceptions import ValidationError
 from odoo.tests import HttpCase, new_test_user, tagged
 
+from ..controllers.publico import vista_previa
 from ..models import flete
 from .common import CERCA, UbicacionCase
 
@@ -154,6 +155,33 @@ class TestFleteWeb(UbicacionCase):
         self.env.cr.execute('UPDATE dcasa_envio_lugar SET revisado = FALSE WHERE id = %s', [self.villa.id])
         self.villa.invalidate_recordset(['revisado'])
         self.assertEqual(self._carrito(self.domicilio, cliente=con_lugar)._dcasa_flete_estado(), 'sin_precio')
+
+    # --- «A dónde no vamos» (Envíos; la persona dueña, 2026-12-30)
+    def _vetar(self, alcance='lugar'):
+        return self.env['dcasa.envio.no.vamos'].with_user(self.gerencia_envios).create(
+            {'lugar_id': self.villa.id, 'alcance': alcance})
+
+    def test_no_vamos_no_se_paga_a_domicilio_y_al_quitarlo_si(self):
+        cliente = self._con_casa()
+        orden = self._carrito(self.domicilio, cliente=cliente)
+        self.assertEqual(orden._dcasa_flete_estado(), '')
+        regla = self._vetar('corregimiento')
+        otra = self._carrito(self.domicilio, cliente=cliente)
+        self.assertEqual(otra._dcasa_flete_estado(), 'sin_precio')
+        self._no_se_paga(otra, 'sin_precio')
+        # El carrito que ya tenía el envío con su precio tampoco se paga.
+        self._no_se_paga(orden, 'sin_precio')
+        self.assertIn('No llegamos a domicilio hasta tu casa', orden._dcasa_flete_mensaje('sin_precio'))
+        regla.active = False
+        self.assertEqual(self._carrito(self.domicilio, cliente=cliente)._dcasa_flete_estado(), '')
+
+    def test_no_vamos_la_pagina_del_enlace_y_su_respuesta(self):
+        self.assertFalse(vista_previa(self.env, *CERCA)['no_vamos'])
+        self._vetar()
+        datos = vista_previa(self.env, *CERCA)
+        self.assertTrue(datos['no_vamos'])
+        self.assertIsNone(datos['precio'])
+        self.assertEqual(self.env['dcasa.ubicacion']._precio(self.villa), {'con_precio': False, 'motivo': 'no_vamos'})
 
     def test_a_domicilio_la_direccion_escrita_no_basta_en_ninguna_provincia(self):
         """Odoo no trae las provincias de Panamá: la dirección escrita no tiene provincia (la otra causa del S03468)."""

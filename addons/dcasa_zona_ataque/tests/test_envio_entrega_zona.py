@@ -56,6 +56,36 @@ class TestEntregaEnLaZona(EntregaCase):
         self.assertTrue(self.tarjetas(caso)[r['mensaje']['id']]['sumada'])
         self.assertEqual(self.za.za_como_se_entrega(caso.id)['ordenes'][0]['falta'], '')
 
+    def test_un_lugar_que_entra_en_a_donde_no_vamos_ya_no_se_paga_a_domicilio(self):
+        """La lista puede cambiar con la cotización ya mandada (la persona dueña, 2026-12-30)."""
+        _p, caso, orden = self.preparar('Nayeli Lejos', '61040007')
+        self.za.za_pedir_ubicacion(caso.id, orden.id)
+        self.env['dcasa.envio.tarjeta'].sudo().search([('orden_id', '=', orden.id)]).enlace_id._confirmar(
+            *CERCA, 'pin', referencia='Casa 12')
+        orden = orden.sudo()
+        self.assertEqual(orden._dcasa_no_vamos(), '')
+        orden._dcasa_flete_exigir()
+        lugar = self.envio_de(orden).dcasa_envio_lugar_id
+        regla = self.env['dcasa.envio.no.vamos'].sudo().create({'lugar_id': lugar.id})
+        Enlace = self.env['dcasa.enlace.pago']
+        self.assertTrue(orden._dcasa_no_vamos())
+        self.assertFalse(orden._has_to_be_paid())
+        with self.assertRaisesRegex(UserError, 'no llegamos hasta'):
+            orden._dcasa_flete_exigir()
+        with self.assertRaisesRegex(UserError, 'no vamos'):
+            Enlace._url_de_pago(orden)
+        self.assertNotIn('cotiza aparte', ' '.join(Enlace._avisos(orden)))
+        como = self.env['dcasa.envio.reglas']._orden_como_dict(orden)
+        self.assertEqual((como['no_vamos'], como['precio_texto']), (True, 'A esa zona no vamos'))
+        # Con el retiro en la tienda se puede seguir; y al quitar el lugar de la lista, también.
+        self.za.za_poner_entrega(caso.id, orden.id, 'retiro')
+        self.assertEqual(orden._dcasa_no_vamos(), '')
+        orden._dcasa_flete_exigir()
+        self.za.za_poner_entrega(caso.id, orden.id, 'domicilio')
+        self.assertTrue(orden._dcasa_no_vamos())
+        regla.active = False
+        self.assertEqual(orden._dcasa_no_vamos(), '')
+
     def test_la_mando_por_su_cuenta_solo_el_boton(self):
         partner, caso, orden = self.preparar('Nayeli Botón', '61040003')
         chat = caso.conversacion_id.sudo()

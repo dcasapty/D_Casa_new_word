@@ -24,7 +24,7 @@ from odoo import api, fields, models
 from odoo.exceptions import UserError, ValidationError
 
 from ..motor import tarjeta as motor_tarjeta
-from ..motor.tarifa import COMO_SE_COBRA, Tarifa
+from ..motor.tarifa import COMO_SE_COBRA, NO_VAMOS, Tarifa
 from ..motor.texto import dinero, js_round, km_txt
 
 AVISO_EN_REVISION = 'Tarifa en revisión: estos precios todavía no se usan con clientes.'
@@ -232,6 +232,9 @@ class EnvioTarifa(models.Model):
         if not motor:
             return {'con_precio': False, 'motivo': 'sin_tarifa', 'lugar': datos_lugar.get('nombre'), 'tarifa': estado,
                     'mensaje': estado['aviso']}
+        if datos_lugar.get('estado') == NO_VAMOS:
+            return {'con_precio': False, 'motivo': NO_VAMOS, 'lugar': datos_lugar.get('nombre'), 'tarifa': estado,
+                    'km': datos_lugar.get('km'), 'mensaje': 'A ese lugar no vamos (Envíos › A dónde no vamos).'}
         if not motor.con_precio(datos_lugar):
             return {'con_precio': False, 'motivo': 'aparte', 'lugar': datos_lugar.get('nombre'), 'tarifa': estado,
                     'km': datos_lugar.get('km'), 'mensaje': 'Este envío se cotiza aparte (lejos, sin carretera o sin '

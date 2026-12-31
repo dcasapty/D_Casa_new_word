@@ -165,6 +165,31 @@ class BrianHerramientasJuanEnvios(models.AbstractModel):
             'instruccion': f'Este envío no tiene precio en la tabla ({por_que}): no des ninguna cifra. {A_VENDEDORA}',
         }
 
+    @staticmethod
+    def _j_envio_no_vamos(nombre, zona=''):
+        """Gerencia lo puso en «A dónde no vamos»: se dice que no con educación y con salida (el retiro en la tienda).
+        No es «se cotiza aparte»: ninguna vendedora lo va a confirmar (la persona dueña, 2026-12-30)."""
+        return {
+            'estado': 'no_vamos', 'motivo': 'no_vamos', 'lugar': {'nombre': nombre, 'zona': zona},
+            'por_que': 'por ahora no vamos a ese lugar',
+            'frase_para_el_cliente': f'Lo siento mucho, por ahora no llegamos hasta {nombre}. Si te sirve, con gusto '
+                                     'te lo tenemos listo para que lo retires en nuestra tienda de La Chorrera.',
+            'instruccion': 'D\'CASA no entrega en ese lugar. Dile la frase con amabilidad: no des ningún precio de '
+                           'envío, no digas que una vendedora lo confirma ni que se puede hacer una excepción. Si dice '
+                           'que lo recibe en otra dirección, pregúntale la barriada y vuelve a llamar. Si retira en la '
+                           'tienda, sigue con su compra. Solo si pide hablar con una persona, ' + A_VENDEDORA_SEGUIDO,
+        }
+
+    @api.model
+    def _j_envio_zona_vetada(self, texto, grupos):
+        """El nombre de la zona de «A dónde no vamos» que el cliente escribió tal cual («Chiriquí»), o ``''``. Si algún
+        lugar a donde sí se va se llama igual, no: puede estar hablando de ese."""
+        nombre = self.env['dcasa.envio.no.vamos']._zona_por_nombre(texto)
+        if not nombre:
+            return ''
+        buscado = buscador.tokens(nombre)
+        return '' if any(not t['no_vamos'] and buscador.tokens(t['nombre']) == buscado for t, _p in grupos) else nombre
+
     @api.model
     def _j_envio_sin_revisar(self, tarjeta, destino=None):
         """Un lugar que agregó alguien del equipo y Gerencia todavía no revisó: sin precio para el cliente."""
@@ -438,6 +463,9 @@ class BrianHerramientasJuanEnvios(models.AbstractModel):
         # vería y el lugar parecería claro.
         datos = self.env['dcasa.envio.lugar'].sudo().buscar_para_cotizar(texto, limite=MAX_COINCIDENCIAS)
         if not datos['total']:
+            vetada = self._j_envio_zona_vetada(texto, [])
+            if vetada:
+                return self._j_envio_no_vamos(vetada)
             return {
                 'estado': 'no_encontrado',
                 'parecidos': [s['nombre'] for s in datos['sugerencias']][:MAX_PARECIDOS],
@@ -450,7 +478,12 @@ class BrianHerramientasJuanEnvios(models.AbstractModel):
         ids = [t['id'] for t in datos['resultados']]
         revisados = set(self.env['dcasa.envio.lugar'].sudo().search([('id', 'in', ids), ('revisado', '=', True)]).ids)
         grupos = self._j_envio_grupos(datos['resultados'], revisados)
+        vetada = self._j_envio_zona_vetada(texto, grupos)
+        if vetada:
+            return self._j_envio_no_vamos(vetada)
         completos = len(datos['resultados']) >= datos['total']
+        if completos and len(grupos) > 1 and all(t['no_vamos'] for t in datos['resultados']):
+            return self._j_envio_no_vamos('esa zona')           # da igual cuál sea: a ninguno vamos
         tarjeta, mismo_precio = self._j_envio_claro(texto, grupos) if completos else (None, None)
         if tarjeta is not None:
             return tarjeta if mismo_precio else self._j_envio_mismo_nombre(tarjeta)
@@ -469,8 +502,14 @@ class BrianHerramientasJuanEnvios(models.AbstractModel):
     @api.model
     def _j_envio_sin_precio_para_el_cliente(self, tarjeta, destino=None):
         """``None`` si se le puede dar al cliente el precio de este lugar; si no, la respuesta: lo agregó el equipo y
-        Gerencia no lo revisó (I7), dos lugares que ve iguales y no cuestan lo mismo (I4), o se cotiza aparte.
+        Gerencia no lo revisó (I7), está en «A dónde no vamos», dos lugares que ve iguales y no cuestan lo mismo (I4),
+        o se cotiza aparte.
         ``destino``: la zona del cliente si el lugar salió de su ubicación (la frase la nombra a ella)."""
+        if tarjeta['no_vamos']:
+            # Con un gemelo a donde sí se va (y sin su punto en el mapa) no se sabe de cuál habla: se le pregunta.
+            if not destino and self._j_envio_gemelo_con_otro_precio(tarjeta):
+                return self._j_envio_mismo_nombre(tarjeta)
+            return self._j_envio_no_vamos(destino or tarjeta['nombre'], tarjeta['zona'])
         if not self.env['dcasa.envio.lugar'].sudo().browse(tarjeta['id']).revisado:
             return self._j_envio_sin_revisar(tarjeta, destino=destino)
         if self._j_envio_gemelo_con_otro_precio(tarjeta):
