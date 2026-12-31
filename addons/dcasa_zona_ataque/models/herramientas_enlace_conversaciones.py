@@ -37,8 +37,9 @@ class BrianHerramientasEnlaceConversaciones(models.AbstractModel):
                     'pagar en línea el total de su cotización, sin iniciar sesión, por el mismo canal del chat. Si el '
                     'cliente tiene un caso abierto en la Zona, no sale por aquí: te dice el caso para '
                     'enviar_pago_por_qr. Si al cliente le faltan datos (cédula, correo, dirección), sale igual: él '
-                    'los pone en el enlace y paga; «faltan» dice cuáles. Pasa por los frenos de siempre '
-                    '(«No contactar», la ventana de 24 horas, el cliente de una vendedora que está trabajando) y no sale dos veces. Gerencia tiene que tener encendido «Enlace de '
+                    'los pone en el enlace y paga; «faltan» dice cuáles. Pasa por los frenos de siempre («No '
+                    'contactar», la ventana de 24 horas, el cliente de una vendedora que está trabajando) y no sale '
+                    'dos veces. Gerencia tiene que tener encendido «Enlace de '
                     'pago para las vendedoras». NO confirma ningún pago.',
         parametros={
             'conversacion_id': {'type': 'integer', 'description': 'El id de la conversación (buscar_conversaciones).'},
