@@ -24,11 +24,11 @@ al pagar, nadie volvía a mirar las existencias.
 |---|---|---|
 | Zona de Ataque › «🔗 Enlace de pago» | La persona de la Zona y Gerencia | No tiene |
 | Conversaciones, el ícono de cadena en la caja de respuesta | Vendedoras; solo sale si el cliente tiene una venta sin pagar que ellas pueden ver | «Enlace de pago para las vendedoras» |
-| MCP, `enviar_enlace_de_pago` (cualquier conversación; en la Zona también `enviar_pago_por_qr`) | Gerencia, administración y sus agentes de IA | El mismo de las vendedoras; un chat de la Zona no lo necesita |
+| MCP, `enviar_enlace_de_pago` (conversaciones regulares; a un cliente de la Zona, `enviar_pago_por_qr`) | Gerencia, administración y sus agentes de IA | El mismo de las vendedoras; `enviar_pago_por_qr` no tiene |
 | Ventas › una cotización › ⚙ › «Generar un enlace de pago» | Quien puede usar esa ventana de Odoo y ver esa venta | No tiene |
 
-Los tres usan el mismo reloj y la misma revisión de existencias. La ventana de Odoo (la tercera) **no** exige los datos
-completos del cliente; las otras dos, sí.
+Todos usan el mismo reloj y la misma revisión de existencias. La ventana de Odoo (la última) **no** exige los datos
+completos del cliente; las demás, sí.
 
 ## Ajustes
 

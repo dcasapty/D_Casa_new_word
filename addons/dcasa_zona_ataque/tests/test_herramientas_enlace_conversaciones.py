@@ -1,6 +1,8 @@
 """``enviar_enlace_de_pago``: el enlace de pago por el MCP en las conversaciones regulares (2026-12-31)."""
 from freezegun import freeze_time
 
+from odoo import fields
+from odoo.addons.dcasa_conversaciones.tests.common import respuesta_http
 from odoo.addons.dcasa_conversaciones.tests.test_brian_conversaciones_agentes import AgentesCase
 from odoo.tests import new_test_user, tagged
 
@@ -83,6 +85,29 @@ class TestEnlacePorElMcpEnConversaciones(AgentesCase):
         self.assertFalse(self.salidas())
         self.assertFalse(self.orden.require_payment, 'no se tocó el cobro')
 
+    def test_no_cambia_una_entrega_ya_decidida(self):
+        self.orden.dcasa_za_a_domicilio = True
+        total = self.orden.amount_total
+        self.assertIn('ya dice cómo se entrega', self.mal(self.agente, NOMBRE, self.pedir(entrega='retiro')))
+        self.assertEqual(self.orden.amount_total, total)
+        self.assertFalse(self.salidas())
+
+    def test_la_unica_de_otro_contacto_de_la_empresa_no_sale_sola(self):
+        contacto = self.env['res.partner'].create({'name': 'Otro Contacto', 'parent_id': self.cliente.id})
+        self.orden.partner_id = contacto
+        datos = self.bien(self.agente, NOMBRE, self.pedir())
+        self.assertEqual([o['cliente'] for o in datos['cotizaciones']], ['Otro Contacto'])
+        self.assertFalse(self.salidas())
+
+    def test_un_envio_fallido_se_dice_y_se_puede_repetir(self):
+        self.worker.side_effect = lambda *a, **k: respuesta_http({'ok': False, 'motivo': 'sin_whatsapp'}, 422)
+        datos = self.bien(self.agente, NOMBRE, self.pedir(entrega='domicilio'))
+        self.assertFalse(datos['enviado'])
+        self.assertEqual(datos['estado'], 'fallido')
+        self.assertIn('NO salió', datos['nota'])
+        self.worker.side_effect = lambda *a, **k: respuesta_http({'ok': True, 'id_mensaje': 'wamid.segundo'})
+        self.assertTrue(self.bien(self.agente, NOMBRE, self.pedir())['enviado'])
+
     def test_una_vendedora_suelta_no_tiene_la_herramienta(self):
         suelta = new_test_user(self.env, login='enl_suelta', groups='base.group_user,sales_team.group_sale_salesman')
         self.assertFalse(self.correr(suelta, NOMBRE, self.pedir()).get('ok'))
@@ -91,18 +116,28 @@ class TestEnlacePorElMcpEnConversaciones(AgentesCase):
 
 @tagged('post_install', '-at_install')
 @freeze_time(AHORA)
-class TestEnlacePorElMcpEnUnChatDeLaZona(AgenteCierreCase):
+class TestEnlacePorElMcpYLaZona(AgenteCierreCase):
 
-    def test_va_por_la_puerta_de_la_zona_aunque_el_interruptor_de_las_vendedoras_este_apagado(self):
-        partner, _oficial, _lead, caso, chat = self.caso_con_chat('Zoila Zona', '61010097')
+    def test_al_cliente_de_la_zona_se_le_cobra_por_la_zona_aunque_escriba_por_otro_chat(self):
+        self.env['dcasa.za.ajustes'].obtener().sudo().enlace_pago_vendedoras = True
+        partner, oficial, _lead, caso, chat = self.caso_con_chat('Zoila Zona', '61010097')
         self.completar_datos(partner)
         orden = self.cotizada_por_la_persona(caso)
+        otro_chat = self.Conversacion._registrar_mensaje(self.datos(
+            'Hola por Messenger', canal='messenger', id_externo='psid-zoila', autor='cliente',
+            ts=fields.Datetime.now()))[0]
+        otro_chat = self.Conversacion.search([('id_externo', '=', 'psid-zoila')]) or otro_chat
+        otro_chat.sudo().partner_id = partner
         self.worker.reset_mock()
-        self.assertFalse(self.env['dcasa.za.ajustes'].obtener().enlace_pago_vendedoras)
-        datos = self.bien(self.agente_gerencia, NOMBRE, {'conversacion_id': chat.id, 'orden_id': orden.id})
-        self.assertEqual((datos['caso_id'], datos['como'], datos['venta']['numero']), (caso.id, 'web', orden.name))
-        self.assertIn(f'/my/orders/{orden.id}?access_token=', self.ultimo_envio()['texto'])
-        # El botón rojo de la Zona también la frena.
-        self.env['dcasa.za.ajustes'].obtener().sudo().pausada = True
-        self.assertTrue(self.mal(self.agente_gerencia, NOMBRE, {'conversacion_id': chat.id, 'orden_id': orden.id}))
-        self.assertEqual(len(self.envios()), 1)
+        for conversacion in (chat, oficial, otro_chat):
+            error = self.mal(self.agente_gerencia, NOMBRE, {'conversacion_id': conversacion.id, 'orden_id': orden.id})
+            self.assertIn(f'enviar_pago_por_qr, caso_id={caso.id}, orden_id={orden.id}', error)
+        self.assertFalse(self.envios())
+
+    def test_lo_que_caja_esta_revisando_no_se_cobra_otra_vez(self):
+        self.env['dcasa.za.ajustes'].obtener().sudo().enlace_pago_vendedoras = True
+        orden, _factura, _mensaje, _comprobante = self.comprobante_pendiente()
+        chat = self.caso.conversacion_id
+        self.caso.sudo().etapa = 'perdido'   # fuera de la Zona, pero Caja todavía lo tiene
+        self.assertIn('Caja está revisando', self.mal(self.agente_gerencia, NOMBRE, {
+            'conversacion_id': chat.id, 'orden_id': orden.id}))

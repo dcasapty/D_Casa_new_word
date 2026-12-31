@@ -114,6 +114,7 @@ class DcasaConversacionEnlacePago(models.Model):
     def _enlace_ya_salio(self, conv, texto):
         return bool(self.env['dcasa.mensaje'].sudo().search_count([
             ('conversacion_id', '=', conv.id), ('direccion', '=', 'saliente'), ('texto', '=', texto),
+            ('estado_envio', '!=', 'fallido'),
             ('create_date', '>=', fields.Datetime.now() - REPETIDO_SI_SALIO_HACE)], limit=1))
 
     # ------------------------------------------------------------------
