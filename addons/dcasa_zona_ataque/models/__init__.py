@@ -133,3 +133,5 @@ from . import pago_cobro, pago_wa, pago_inicio
 from . import compra_cliente, datos_cliente
 # El enlace de pago por el MCP en las conversaciones regulares (2026-12-31).
 from . import herramientas_enlace_conversaciones
+# Descartar por volumen a los clientes que ya no sirven, por el MCP (2026-12-31).
+from . import herramientas_za_descarte
