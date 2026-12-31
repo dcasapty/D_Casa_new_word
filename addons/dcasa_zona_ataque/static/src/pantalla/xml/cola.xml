@@ -70,7 +70,8 @@
                 </p>
 
                 <!-- Cargando: la forma de las tarjetas, para que no salte cuando llegan. -->
-                <div t-if="za.cargando and !za.casos.length" class="o_za_esqueleto" role="status" aria-live="polite">
+                <!-- También mientras llega la de un filtro: sin eso decía «No tienes clientes tuyos» antes de saberlo (CI del 2026-12-31). -->
+                <div t-if="(za.cargando or za.cargandoCola) and !za.casos.length" class="o_za_esqueleto" role="status" aria-live="polite">
                     <span class="visually-hidden">Cargando los clientes…</span>
                     <div class="o_za_esqueleto_tarjeta" t-foreach="[1, 2, 3, 4]" t-as="n" t-key="n">
                         <span class="o_za_esqueleto_linea o_corta"/>
