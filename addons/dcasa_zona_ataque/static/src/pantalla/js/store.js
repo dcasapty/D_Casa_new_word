@@ -202,13 +202,17 @@ export class ZaStore {
         preferencia.guardar("filtro", null);
         this.filtros = [...FILTROS_AL_ABRIR];
         this.cargando = true;
+        // Los filtros ya se pueden tocar mientras abre: si alguien pidió otra lista, esta primera (sin filtros) no la pisa.
+        const version = this.version;
         try {
             const [estado, cola] = await Promise.all([
                 this.orm.call(MODELO, "za_estado", []),
                 this.orm.call(MODELO, "za_cola", [], this.pedidoDeCola({ limite: PAGINA })),
             ]);
             this.estado = { ...this.estado, ...estado };
-            this.aplicarCola(cola);
+            if (version === this.version) {
+                this.aplicarCola(cola);
+            }
             this.error = null;
             this.ultimaCarga = Date.now();
         } catch (error) {
