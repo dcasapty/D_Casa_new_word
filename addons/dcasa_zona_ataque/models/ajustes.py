@@ -131,7 +131,8 @@ class ZaAjustes(models.Model):
         'Los asistentes por MCP escriben sin espera y con sus ofertas', default=True, tracking=True,
         help='Encendido (pedido de Abrinay, 2026-12-31): un asistente de IA conectado por el MCP puede volverle a '
              'escribir a quien no ha contestado sin esperar las horas de abajo, y las ofertas que escribe (envío '
-             'gratis, descuento, «solo por hoy») salen completas, con un aviso para confirmarlas. No cambia a Juan ni '
+             'gratis, descuento, «solo por hoy») salen completas, con un aviso para confirmarlas. También puede '
+             'mandar el enlace de pago aunque falten datos: los pone el cliente. No cambia a las vendedoras, a Juan ni '
              'a Sofía. Siguen iguales el tope de mensajes sin respuesta, «No contactar», las 24 horas de Meta, el '
              'botón rojo, el turno y lo demás que quita la guardia de salida (precios sin respaldo, plazos de entrega, '
              'pagos). Apágalo si el número se resiente o si sale una oferta que no era.')
@@ -204,8 +205,9 @@ class ZaAjustes(models.Model):
 
     @api.private
     def asistente_libre(self):
-        """¿Escribe un asistente de IA por el MCP con «asistentes_mcp_libres» encendido? Solo quita la espera de horas y
-        la revisión de las ofertas; el tope de insistencias y los demás frenos siguen."""
+        """¿Escribe un asistente de IA por el MCP con «asistentes_mcp_libres» encendido? Solo quita la espera
+        de horas, la revisión de las ofertas y deja que el cliente ponga en el enlace de pago los datos que faltan; el
+        tope de insistencias y los demás frenos siguen."""
         self.ensure_one()
         return self.asistentes_mcp_libres and self.env.context.get('brian_canal') == 'mcp'
 

@@ -342,8 +342,8 @@ class BrianHerramientasZonaCierre(models.AbstractModel):
         descripcion='Le dice al cliente de la cola cómo pagar su cotización o venta, solo con lo que ya existe en '
                     'el sistema: «web» (enlace de pago: '
                     'paga el total sin iniciar sesión), «tarjeta» o «yappy» (solo si están habilitadas) o «abono» (el '
-                    'primer abono de la mitad). El enlace pide la ficha completa (nombre y apellidos, cédula, correo, '
-                    "dirección y celular); si falta algo, el error dice qué. D'CASA ya no recibe transferencias. No "
+                    'primer abono de la mitad). Con «web», si faltan datos (nombre, cédula, correo o dirección) los '
+                    "pone el cliente en ese mismo enlace. D'CASA ya no recibe transferencias. No "
                     'inventa datos ni montos: si una forma no '
                     'está habilitada, te lo dice. NO confirma ningún pago: el cliente manda su comprobante y lo valida '
                     'Caja. ' + POR_DONDE_SALE,
@@ -358,6 +358,7 @@ class BrianHerramientasZonaCierre(models.AbstractModel):
         Caso, usuario, caso, accion = self._za_para_cerrar(caso_id)
         resultado = Caso._za_enviar_pago(caso.id, orden_id, como, usuario, brian_accion=accion)
         return {**self._za_resultado_del_envio(caso, resultado), 'venta': resultado['orden'], 'como': resultado['como'],
+                'completa_el_cliente': resultado.get('completa_cliente') or [],
                 'nota_del_pago': 'Cuando el cliente mande su comprobante, una persona se lo pasa a Caja: tú no '
                                  'confirmas pagos.'}
 

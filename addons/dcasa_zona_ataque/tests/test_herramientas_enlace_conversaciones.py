@@ -65,6 +65,36 @@ class TestEnlacePorElMcpEnConversaciones(AgentesCase):
         self.assertIn('Falta la cédula del cliente.', datos['faltan'])
         self.assertFalse(self.salidas())
 
+    def test_por_el_mcp_los_datos_que_faltan_los_pone_el_cliente(self):
+        """Abrinay, 2026-12-31: la conversación rechazada por la cédula. El agente nunca ve el enlace."""
+        self.cliente.vat = False
+        self.assertFalse(self.ajustes_za.cliente_completa_datos, 'el interruptor de las vendedoras sigue apagado')
+        datos = self.bien(self.agente, NOMBRE, self.pedir(entrega='domicilio'), brian_canal='mcp')
+        self.assertTrue(datos['enviado'] and datos['completa_el_cliente'], datos)
+        self.assertIn('Falta la cédula del cliente.', datos['faltan'])
+        (envio,) = self.salidas()
+        self.assertIn('/mi-compra/', envio['texto'])
+        enlace = self.env['dcasa.compra.enlace'].sudo().search([('orden_id', '=', self.orden.id)])
+        self.assertEqual((enlace.por_asistente, enlace._situacion()), (True, 'abierto'))
+        leido = self.bien(self.agente, 'ver_conversacion', {'conversacion_id': self.conv.id}, brian_canal='mcp')
+        self.assertIn('[enlace del cliente]', str(leido))
+        self.assertNotIn('/mi-compra/', str(datos) + str(leido))
+        otra_vez = self.bien(self.agente, NOMBRE, self.pedir(), brian_canal='mcp')
+        self.assertTrue(otra_vez['ya_estaba'])
+        self.assertEqual(len(self.salidas()), 1)
+        # A una vendedora no se le abre nada: desde su pantalla sigue pidiendo los datos.
+        Conv = self.env['dcasa.conversacion'].with_user(self.vendedora)
+        self.assertIsNone(Conv.enlace_de_pago(self.conv.id, self.orden.id)['enlace'])
+        self.ajustes_za.asistentes_mcp_libres = False
+        self.assertEqual(enlace._situacion(), 'no_sirve')
+        self.assertFalse(self.bien(self.agente, NOMBRE, self.pedir(), brian_canal='mcp')['completa_el_cliente'])
+
+    def test_sin_celular_no_sale_ni_por_el_mcp(self):
+        self.cliente.write({'vat': False, 'phone': '123'})
+        datos = self.bien(self.agente, NOMBRE, self.pedir(entrega='domicilio'), brian_canal='mcp')
+        self.assertFalse(datos['enviado'] or datos['completa_el_cliente'])
+        self.assertFalse(self.salidas())
+
     def test_con_varias_las_lista_y_sin_ninguna_lo_dice(self):
         otra = self.cotizacion()
         datos = self.bien(self.agente, NOMBRE, self.pedir())
@@ -133,6 +163,23 @@ class TestEnlacePorElMcpYLaZona(AgenteCierreCase):
             error = self.mal(self.agente_gerencia, NOMBRE, {'conversacion_id': conversacion.id, 'orden_id': orden.id})
             self.assertIn(f'enviar_pago_por_qr, caso_id={caso.id}, orden_id={orden.id}', error)
         self.assertFalse(self.envios())
+
+    def test_en_la_zona_tambien_los_pone_el_cliente(self):
+        partner, _oficial, _lead, caso, _chat = self.caso_con_chat('Zoraida Zona', '61010098')
+        self.completar_datos(partner)
+        partner.sudo().vat = False
+        orden = self.cotizada_por_la_persona(caso)
+        self.worker.reset_mock()
+        pedido = {'caso_id': caso.id, 'orden_id': orden.id, 'como': 'web'}
+        ajustes = self.env['dcasa.za.ajustes'].obtener().sudo()
+        ajustes.asistentes_mcp_libres = False
+        self.assertIn('cédula', self.mal(self.agente_zona, 'enviar_pago_por_qr', pedido), 'apagado, como siempre')
+        ajustes.asistentes_mcp_libres = True
+        datos = self.bien(self.agente_zona, 'enviar_pago_por_qr', pedido)
+        self.assertIn('Falta la cédula del cliente.', datos['completa_el_cliente'])
+        self.assertIn('/mi-compra/', self.envios()[-1]['texto'])
+        self.assertNotIn('/mi-compra/', str(datos))
+        self.assertEqual(orden.dcasa_za_caso_id, caso)
 
     def test_lo_que_caja_esta_revisando_no_se_cobra_otra_vez(self):
         self.env['dcasa.za.ajustes'].obtener().sudo().enlace_pago_vendedoras = True

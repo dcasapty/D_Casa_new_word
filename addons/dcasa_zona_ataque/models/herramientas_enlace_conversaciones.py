@@ -5,8 +5,9 @@ En la Zona ya estaba (``enviar_pago_por_qr``) y las vendedoras lo mandan desde l
 
 * un cliente con un caso ABIERTO de la Zona (por este chat, por otro o por la venta) se manda a ``enviar_pago_por_qr``:
   ahí viven el botón rojo, el turno, la guardia de salida y el libro de la Zona;
-* los demás, por ``dcasa.conversacion.enlace_de_pago``, con el MISMO interruptor de las vendedoras, los mismos datos
-  completos del cliente y el cobro del total, más los frenos de ``responder_conversacion``;
+* los demás, por ``dcasa.conversacion.enlace_de_pago``, con el MISMO interruptor de las vendedoras, el cobro del
+  total y, si faltan datos, el enlace para que los ponga el cliente (``compra_cliente.py``), más los
+  frenos de ``responder_conversacion``;
 * sin una persona que mire la venta antes: nunca cambia una entrega ya decidida, no cobra lo que Caja está revisando y
   solo escoge sola la cotización si es la única y es de quien escribe en el chat.
 
@@ -35,9 +36,9 @@ class BrianHerramientasEnlaceConversaciones(models.AbstractModel):
         descripcion='Le manda al cliente de UNA CONVERSACIÓN (también las regulares, fuera de la Zona) el enlace para '
                     'pagar en línea el total de su cotización, sin iniciar sesión, por el mismo canal del chat. Si el '
                     'cliente tiene un caso abierto en la Zona, no sale por aquí: te dice el caso para '
-                    'enviar_pago_por_qr. Hacen falta los datos del cliente: lo que falte sale en «faltan». Pasa '
-                    'por los frenos de siempre («No contactar», la ventana de 24 horas, el cliente de una '
-                    'vendedora que está trabajando) y no sale dos veces. Gerencia tiene que tener encendido «Enlace de '
+                    'enviar_pago_por_qr. Si al cliente le faltan datos (cédula, correo, dirección), sale igual: él '
+                    'los pone en el enlace y paga; «faltan» dice cuáles. Pasa por los frenos de siempre '
+                    '(«No contactar», la ventana de 24 horas, el cliente de una vendedora que está trabajando) y no sale dos veces. Gerencia tiene que tener encendido «Enlace de '
                     'pago para las vendedoras». NO confirma ningún pago.',
         parametros={
             'conversacion_id': {'type': 'integer', 'description': 'El id de la conversación (buscar_conversaciones).'},
@@ -72,6 +73,7 @@ class BrianHerramientasEnlaceConversaciones(models.AbstractModel):
         datos = {'conversacion_id': conv.id, 'canal': conv.canal, 'venta': resultado['orden'],
                  'enviado': bool(resultado.get('enviado')), 'programado': bool(resultado.get('programado')),
                  'ya_estaba': bool(resultado.get('ya_estaba')), 'faltan': resultado.get('faltan') or [],
+                 'completa_el_cliente': bool(resultado.get('completa_cliente')),
                  'avisos': resultado.get('avisos') or []}
         if entrega:
             datos['entrega_puesta'] = entrega   # queda en la venta aunque el enlace no haya salido
@@ -93,7 +95,9 @@ class BrianHerramientasEnlaceConversaciones(models.AbstractModel):
         conv._aviso(texto)
         datos.update(mensaje_id=mensaje.id, estado=mensaje.estado_envio, a_nombre_de=usuario.name,
                      programado=mensaje.estado_envio == 'programado', nota=NOTAS.get(
-                         mensaje.estado_envio, 'Tú no confirmas pagos: lo hace el sistema o Caja.'))
+                         mensaje.estado_envio, 'Tú no confirmas pagos: lo hace el sistema o Caja.' + (
+                             ' Los datos que faltan los pone el cliente en ese enlace.'
+                             if datos['completa_el_cliente'] else '')))
         return datos
 
     def _enlace_que_cotizacion(self, conv, orden_id):
