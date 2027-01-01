@@ -76,9 +76,9 @@ class ResPartner(models.Model):
         ficha = self.commercial_partner_id
         codigo, proposito = self.env['dcasa.google']._codigo_de_mostrador(ficha, self.env.user)
         # Quien puso ese PIN sigue entrando después de ligar: si no fue esta persona, hay que cambiarlo.
-        con_pin = self.env._(' OJO: esta ficha ya tiene un PIN y nadie comprobó su correo. Pregúntale si ese PIN lo '
+        con_pin = self.env._(' OJO: esta ficha ya tiene un PIN. Pregúntale si ese PIN lo '
                              'puso ella; si no, Gerencia lo reinicia antes de dar el código.') \
-            if self.env['dcasa.google']._reclamada_sin_probar_el_correo(ficha) else ''
+            if ficha.sudo().dcasa_reclamada else ''
         que = 'CAMBIAR el Google' if proposito == 'cambiar' else 'ligar su Google'
         return {
             'type': 'ir.actions.client', 'tag': 'display_notification',

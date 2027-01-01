@@ -3,7 +3,7 @@ de otra persona por un correo que nadie comprobó, y nadie se queda afuera al qu
 from odoo.exceptions import UserError
 from odoo.tests import HttpCase, new_test_user, tagged
 
-from .common import OTRO_SUB, RUTA, SUB, GoogleHttp
+from .common import CELULAR, OTRO_SUB, RUTA, SUB, GoogleHttp
 
 VICTIMA = 'duena.del.correo@example.com'
 CELULAR_AJENO = '6100-5101'
@@ -36,6 +36,22 @@ class TestRevisionGoogle(GoogleHttp, HttpCase):
         self.assertFalse(ficha.with_context(active_test=False).user_ids)
         self.assertFalse(ficha._dcasa_correo_esta_verificado())
 
+    def test_el_socio_que_ya_entro_con_su_pin_liga_su_google_aunque_no_haya_comprobado_su_correo(self):
+        """Ya probó que la ficha es suya (su PIN): no se le manda a crear una cuenta vacía."""
+        ficha = self.ocupada()
+        self.post('/socios/entrar', celular=CELULAR_AJENO, pin='482915', origen='mi-cuenta')
+        respuesta = self.vuelta(self.parametros(self.a_google()), correo=VICTIMA)
+        self.assertEqual(self.ruta(respuesta), '/mi-cuenta', respuesta.text[:300])
+        self.assertEqual(self.google._usuario_por_sub(SUB).partner_id, ficha)
+        self.assertTrue(ficha._dcasa_correo_esta_verificado())
+
+    def test_el_pin_de_otra_ficha_no_sirve_para_ligar_la_del_correo(self):
+        ficha = self.ocupada()
+        self.ana._dcasa_guardar_pin('739164')
+        self.post('/socios/entrar', celular=CELULAR, pin='739164', origen='mi-cuenta')
+        self.llegar_a_vincular(correo=VICTIMA)
+        self.assertFalse(ficha.with_context(active_test=False).user_ids)
+
     def test_con_el_correo_ya_comprobado_el_pin_no_estorba(self):
         self.ana._dcasa_guardar_pin('482915')
         self.assertEqual(self.google._ficha_del_correo_verificado(self.identidad(correo=self.ana.email)), self.ana)
@@ -49,6 +65,9 @@ class TestRevisionGoogle(GoogleHttp, HttpCase):
         accion = ficha.action_dcasa_google_codigo()
         self.assertIn('ya tiene un PIN', accion['params']['message'], 'El equipo sabe que hay que preguntar')
         self.assertNotIn('ya tiene un PIN', self.ana.action_dcasa_google_codigo()['params']['message'])
+        self.ana._dcasa_guardar_pin('739164')
+        self.assertIn('ya tiene un PIN', self.ana.action_dcasa_google_codigo()['params']['message'],
+                      'También con el correo comprobado')
 
     def test_la_duena_del_correo_crea_su_cuenta_aparte(self):
         ficha = self.ocupada()
@@ -57,6 +76,7 @@ class TestRevisionGoogle(GoogleHttp, HttpCase):
         self.assertEqual(aviso.status_code, 200, 'Primero se le avisa: puede ser su propia ficha')
         self.assertIn('Crear una cuenta aparte', aviso.text)
         self.assertIn('entra con tu celular y tu PIN', aviso.text, 'Por correo no le llega ningún código')
+        self.assertNotIn('te mandamos un código', aviso.text)
         self.assertNotIn('Quien Ocupa', aviso.text)
         self.assertNotIn('5101', aviso.text)
         self.assertFalse(self.google._usuario_por_sub(SUB))

@@ -234,7 +234,7 @@
             </section>
             <details class="o_dcasa_mc_bloque o_dcasa_mc_tarjeta o_dcasa_mc_ya_compre" t-att-open="'open' if error else None">
                 <summary class="o_dcasa_mc_ya_compre_titulo" id="g_ya">¿Ya compraste antes? Une tus compras y tus puntos</summary>
-                <p t-if="correos" class="mt-2">Escribe tu celular y te mandamos un código de 6 números al correo de tu ficha:
+                <p t-if="correos and not aparte" class="mt-2">Escribe tu celular y te mandamos un código de 6 números al correo de tu ficha:
                     con él ligamos tu Google a tus compras y tus puntos, sin crear otra cuenta.</p>
                 <p t-else="" class="mt-2">Pídele a una vendedora que te vincule, en la tienda o por WhatsApp: te da un
                     código de 6 números. Escribe aquí tu celular y ese código y ligamos tu Google a tus compras y tus
@@ -245,11 +245,11 @@
                     <input id="g_celular" name="celular" type="tel" inputmode="numeric" autocomplete="tel"
                            class="form-control" placeholder="6000-0000" required="required"/>
                     <button type="submit" class="btn btn-outline-primary w-100 o_dcasa_mc_btn mt-2"
-                            t-out="'Mandarme el código' if correos else 'Seguir'"/>
+                            t-out="'Mandarme el código' if correos and not aparte else 'Seguir'"/>
                 </form>
                 <p class="o_dcasa_mc_nota mt-2 mb-2">¿Tu Google tiene otro correo que el de tu ficha? No pasa nada: entras
                     con tu Google y el correo de tu ficha no cambia.</p>
-                <p t-if="correos" class="o_dcasa_mc_nota mt-2 mb-0">¿Tu ficha no tiene correo? Pídele a una vendedora que te
+                <p t-if="correos and not aparte" class="o_dcasa_mc_nota mt-2 mb-0">¿Tu ficha no tiene correo? Pídele a una vendedora que te
                     vincule, en la tienda o por WhatsApp: te da un código en persona.</p>
                 <p class="o_dcasa_mc_nota mt-2 mb-0">Si ya creaste tu cuenta, también puedes unir tus compras después, en
                     «Mis datos».</p>

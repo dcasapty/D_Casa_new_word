@@ -165,6 +165,9 @@ antes de trabajar un punto, mirar si ya se hizo.
   ([relevo del 21 dic](historico/RELEVO_2026-12-21.md), §7)
 - ¿La Zona también mueve tarjetas del tablero de entregas?
 - ¿Se queda ligar Google sin código por el correo de una ficha **sin PIN**? (con PIN ya no, 1 ene 2027; riesgo en [MI_CUENTA_GOOGLE.md](MI_CUENTA_GOOGLE.md))
+- Google, lo que dejó abierto la revisión del 1 ene 2027 (ya estaba; nada urgente): quien se registró con contraseña usando el correo
+  de otra persona le impide a ella ligar o crear su cuenta (le queda recuperar la contraseña); el enlace «Verificar mi correo» que
+  otra persona confirma por error; y la compra sin sesión que va a la otra ficha con el mismo correo.
 - Plantillas oficiales: el tope diario y «Exige stock y publicado» en `si_lo_tenemos` y `ya_llego`.
 - El ritmo del QR y si las respuestas en vivo se saltan su freno.
 - ¿Otros cierres también anulan cotizaciones? ¿Empresas y deudores fuera de las olas de invitación?

@@ -73,7 +73,8 @@ Pedido del dueño: «que puedan ingresar de forma fácil y segura con su cuenta 
   con un celular que ya es de otra ficha lleva a este mismo paso.
 - **Con PIN y el correo sin comprobar, no (1 ene 2027).** En `/socios/registro` cualquiera escribe cualquier correo: una ficha
   con el PIN de alguien y un correo que nadie comprobó ya no se liga sola, ni el código sale a ese correo (lo da una
-  vendedora en persona; la pantalla le avisa que pregunte de quién es ese PIN). Si la cuenta no es suya, la dueña del correo
+  vendedora en persona; la pantalla le avisa que pregunte de quién es ese PIN). El socio que ya entró con su PIN sí liga
+  su Google desde «Mis datos». Si la cuenta no es suya, la dueña del correo
   toca **«Crear una cuenta aparte»**: la otra ficha no se toca y queda una nota para el equipo.
 - **No se quita la única entrada (1 ene 2027).** «Quitar mi Google» sale solo si queda un PIN que abre o una contraseña.
   Gerencia sí puede quitarlo desde la ficha.
