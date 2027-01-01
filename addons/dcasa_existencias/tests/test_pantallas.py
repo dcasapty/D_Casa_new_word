@@ -37,7 +37,9 @@ class TestPantallasBodega(HttpCase):
     def setUpClass(cls):
         super().setUpClass()
         cls.gerencia = crear_usuario(cls.env, 'pantalla_bodega_gerencia', 'dcasa_base.group_gerencia')
-        cls.gerencia.write({'password': 'pantalla_bodega_gerencia'})
+        # «Este mes» lo calcula el navegador (UTC en las pruebas) y el servidor lo convierte con la hora del usuario:
+        # con Panamá, la última noche del mes la lista salía vacía. En la tienda los dos van en hora de Panamá.
+        cls.gerencia.write({'password': 'pantalla_bodega_gerencia', 'tz': 'UTC'})
         producto = cls.env['product.product'].create({
             'name': 'ROPERO DE PRUEBA PANTALLA', 'is_storable': True, 'standard_price': 120.0})
         almacen = cls.env['stock.warehouse'].search([('company_id', '=', cls.env.company.id)], limit=1)
