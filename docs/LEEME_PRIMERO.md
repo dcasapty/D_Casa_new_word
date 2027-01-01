@@ -132,6 +132,13 @@ La receta completa, la que se usó en los despliegues 31 a 47, está en un solo 
 
 ## Bitácora de sesiones
 
+### 2027-01-01: entrar con Google, dos fallas (PR 196; en producción desde el 2027-01-01, 6:30 p. m., run 53214819770)
+
+- **Un correo sin comprobar ya no abre la ficha de otra persona:** si la ficha tiene PIN y nadie probó ese correo, Google no la liga;
+  la persona entra con su celular y PIN, o crea una cuenta aparte. Una ficha SIN PIN se sigue ligando sola (decisión de diciembre).
+- **No se quita Google si es la única entrada;** Gerencia sí puede quitarlo. `dcasa_google` 19.0.1.1.0, `docs/MI_CUENTA_GOOGLE.md`.
+- Aprobado por la persona dueña el 2027-01-01. Juan no cambió. No se probó con una cuenta de Google real.
+
 ### 2026-12-31: privacidad de la compra sin cuenta y el MCP de la Zona sin frenos (PR 195; en producción desde el 2027-01-01, 6:13 a. m., run 53128825881; Juan, run 53130539335)
 
 - **Privacidad** (`dcasa_contactos`, `website_dcasa`): el dueño de un celular ya no ve la compra que otra persona hizo sin

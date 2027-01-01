@@ -11,6 +11,10 @@ la producción. Apruébalo y punto.»); la revisión adversarial no se salta (re
 **Excepción desde el 2026-11-20: todo cambio de diseño se le muestra en capturas antes/después y espera su «sí»** («antes de cualquier cosa o
 cambio en el diseño me gustaría verlo antes»; ver LEEME_PRIMERO §2).
 
+## Estado al 2027-01-01, noche: entrar con Google corregido, en producción (PR 196)
+
+Las dos fallas que quedaban de Google ya están publicadas (bitácora del 2027-01-01). Quedan anotados abajo los casos abiertos que no urgen.
+
 ## Estado al 2027-01-01: privacidad y MCP de la Zona en producción (PR 195)
 
 Publicado con Juan (bitácora del 2026-12-31). Lo que sigue, cada cosa con su sí: los dos detalles de Google

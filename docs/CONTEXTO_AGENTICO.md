@@ -3445,3 +3445,10 @@ mientras una petición de `controllers/imagen.py` buscaba un adjunto). No lo cau
   va en UTC. En la tienda los dos van en hora de Panamá.
 - 53074303313: en verde. El aviso programado para la 1:05 a. m. llegó a la sesión casi a las 6: **un recordatorio no asegura la
   hora**. Cupo antes de abrir; si no, se esperaba a la noche.
+
+## 2027-01-01: publicación del PR 196 y la prueba que caducó con el año
+
+- 53168662482: 1 falla de 13083, `test_la_numeracion_nueva_sigue_desde_la_ultima` («'INV/2027/00001' != 'INV/2026/90005'»). La prueba
+  creaba la factura con la fecha de hoy y esperaba el número de 2026. Era la prueba, no el programa: lleva su fecha fija. **Una
+  prueba que espera un año escrito tiene que fijar también la fecha.**
+- 53187999882: en verde. Producción (run 53214819770, 5c6beb4e): salud y páginas en orden, y los precios del 15 % siguieron iguales.
