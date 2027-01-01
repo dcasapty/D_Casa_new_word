@@ -531,6 +531,33 @@ class TestMandarPorElQrComoAgente(AgenteCierreCase):
         self.assertEqual((datos['canal'], datos['conversacion_id']), ('whatsapp_cloud', oficial.id))
         self.assertEqual({e['canal'] for e in self.envios()}, {'whatsapp_cloud'})
 
+    def test_el_pago_sale_por_el_oficial_con_la_ventana_abierta_y_si_no_por_el_qr(self):
+        """La misma regla de «Enviar al cliente» en la pantalla (pedido de Abrinay, 2026-12-31). La descripción decía
+        «nunca por el oficial» y los agentes no la usaban con el QR desconectado."""
+        partner, oficial, _l, caso, chat = self.caso_con_chat('Pedro Pago', '61010096', respuesta=None)
+        self.completar_datos(partner)
+        orden = self.cotizada_por_la_persona(caso)
+        pedido = {'caso_id': caso.id, 'orden_id': orden.id, 'como': 'web'}
+        self.del_cliente(oficial, 'Hola de nuevo, por el oficial', minutos=1)
+        self.worker.reset_mock()
+        # Con el QR sin poder mandar: por el oficial no hace falta.
+        conectado = self.salud.return_value
+        self.salud.return_value = {**conectado, 'canales': {
+            **conectado['canales'], 'whatsapp_qr': {'activo': True, 'configurado': True, 'conectado': False}}}
+        datos = self.bien(self.agente_zona, 'enviar_pago_por_qr', pedido)
+        self.salud.return_value = conectado
+        self.assertEqual((datos['canal'], datos['conversacion_id']), ('whatsapp_cloud', oficial.id))
+        self.assertEqual({e['canal'] for e in self.envios()}, {'whatsapp_cloud'})
+        self.assertIn(f'/my/orders/{orden.id}?access_token=', datos['texto_enviado'])
+        self.assertTrue(self.env['dcasa.za.evento'].sudo().search([('caso_id', '=', caso.id)]).filtered(
+            lambda e: 'cómo pagar' in (e.detalle or '') and 'por el WhatsApp oficial' in e.detalle))
+        # Contestó después por el QR: se sigue por el QR.
+        self.del_cliente(chat, 'Mejor por aquí', minutos=5)
+        self.soltar(caso)
+        self.worker.reset_mock()
+        self.assertEqual(self.bien(self.agente_zona, 'enviar_pago_por_qr', pedido)['canal'], 'whatsapp_qr')
+        self.assertEqual({e['canal'] for e in self.envios()}, {'whatsapp_qr'})
+
     def test_el_resultado_nunca_trae_la_ficha_del_caso_ni_el_celular(self):
         orden = self.cotizada_por_la_persona()
         self.con_foto()

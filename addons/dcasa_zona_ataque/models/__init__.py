@@ -131,3 +131,7 @@ from . import pago_cobro, pago_wa, pago_inicio
 # El cliente completa lo que falta de su pedido y paga con un solo enlace (2026-12-22, apagado de fábrica), y «Copiar
 # datos» / «Mandar al cliente». Van al final: extienden el enlace de pago, el envío y el enlace del mapa.
 from . import compra_cliente, datos_cliente
+# El enlace de pago por el MCP en las conversaciones regulares (2026-12-31).
+from . import herramientas_enlace_conversaciones
+# Descartar por volumen a los clientes que ya no sirven, por el MCP (2026-12-31).
+from . import herramientas_za_descarte

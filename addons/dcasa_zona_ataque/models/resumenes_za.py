@@ -50,8 +50,8 @@ def _cita(texto):
 
 
 def _por_el_qr(cliente, firma, que):
-    return (f'mandarle a {cliente} {que} por el WhatsApp de seguimiento',
-            f'Si lo permites, sale a nombre de {firma} y pasa por todos los frenos del QR (botón rojo, «No contactar», '
+    return (f'mandarle a {cliente} {que} por WhatsApp',
+            f'Si lo permites, sale a nombre de {firma} y pasa por todos los frenos (botón rojo, «No contactar», '
             'un solo intento, la guardia de salida).')
 
 

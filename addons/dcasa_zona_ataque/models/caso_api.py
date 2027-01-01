@@ -820,7 +820,7 @@ class ZaCasoApi(models.Model):
         n, humanos, ultimo = chat._za_sin_respuesta()
         if n >= 1 + R.cargar_za()['seguimientos']:
             raise UserError(self.env._('Ya le escribiste %s veces sin respuesta: descártalo o pásalo a llamada.', n))
-        horas = za.horas_del_seguimiento(humanos)
+        horas = 0 if za.asistente_libre() else za.horas_del_seguimiento(humanos)
         if humanos and ultimo and horas:
             hasta = ultimo + timedelta(hours=horas)
             if fields.Datetime.now() < hasta:

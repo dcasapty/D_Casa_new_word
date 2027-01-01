@@ -39,8 +39,11 @@ from .test_herramientas_za_cierre_mcp import McpCierreCase
 LAS_QUE_ENVIAN = frozenset({'escribir_al_cliente', 'enviar_cotizacion_por_qr', 'enviar_foto_por_qr',
                             'enviar_pago_por_qr', 'enviar_factura_por_qr', 'responder_conversacion',
                             'enviar_plantilla_oficial'})
+# Fuera de la Zona (2026-12-31): el enlace de pago de las conversaciones regulares.
+FUERA_DE_LA_ZONA = frozenset({'enviar_enlace_de_pago'})
 # Lo que, llamado desde el método de una herramienta, termina en ``transaccion.confirmar`` (le habla al Worker).
-LO_QUE_ENVIA = ('enviar_respuesta', '_dcasa_iniciar_en_qr', '_za_enviar', '_za_mandar', '_enviar()')
+LO_QUE_ENVIA = ('enviar_respuesta', '_dcasa_iniciar_en_qr', '_za_enviar', '_za_mandar', '_enviar()',
+                'enlace_de_pago(')
 SIN_PRODUCCION = SimpleNamespace(current_test=None)
 
 
@@ -55,9 +58,10 @@ class TestLasQueEnvianLlevanLaMarca(AgenteCierreCase):
 
     def test_son_exactamente_las_que_le_escriben_a_un_cliente(self):
         todas = self.env['brian.herramientas']._todas()
-        self.assertEqual({n for n, spec in todas.items() if spec['confirma']}, LAS_QUE_ENVIAN)
+        self.assertEqual({n for n, spec in todas.items() if spec['confirma']},
+                         LAS_QUE_ENVIAN | FUERA_DE_LA_ZONA)
         # El nivel y la lista de la Zona no cambian por esto: son de construcción y las ven los mismos.
-        for nombre in LAS_QUE_ENVIAN:
+        for nombre in LAS_QUE_ENVIAN | FUERA_DE_LA_ZONA:
             self.assertEqual(todas[nombre]['nivel'], 'construccion', nombre)
 
     def test_la_de_conversaciones_y_su_copia_de_la_zona_llevan_la_misma_marca(self):

@@ -46,6 +46,11 @@ CLAVES_QUE_NO_SE_DAN_DEL_PRODUCTO = frozenset({'existencias', 'unidades_reales',
 AVISO_DE_PRECIOS = ('Los precios son sin ITBMS: el 7 % se suma en el total. De las existencias solo se dice la '
                     'etiqueta (disponible, pocas o agotado): el número no se da.')
 
+# La misma regla de la pantalla (``caso._za_oficial_para_escribir``): el nombre «_por_qr» es de antes del 2026-12-17.
+POR_DONDE_SALE = ('Sale solo por donde toca, igual que en la pantalla: por el WhatsApp OFICIAL si el cliente escribió '
+                  'ahí después de entrar a la Zona y su ventana de 24 horas está abierta (aunque el QR esté '
+                  'desconectado); si no, por el WhatsApp de seguimiento (el QR). «canal» dice por cuál salió.')
+
 PARAM_ORDEN = {'type': 'integer', 'description': 'El «id» de la cotización o de la venta (el que traen ver_caso y '
                                                  'cotizar).'}
 PARAM_TEXTO_DEL_ENVIO = {'type': 'string', 'description': 'Opcional: el mensaje que acompaña lo que se manda (tuteo, '
@@ -280,13 +285,13 @@ class BrianHerramientasZonaCierre(models.AbstractModel):
         return {**self._za_cotizacion_para(datos), 'caso_id': caso.id}
 
     # ------------------------------------------------------------------
-    # Mandar por el QR (con todos los frenos del núcleo)
+    # Mandar por el chat del cliente, el oficial o el QR (con todos los frenos del núcleo)
     # ------------------------------------------------------------------
 
     @herramienta(
         nombre='enviar_cotizacion_por_qr',
-        descripcion='Le manda al cliente de la cola su cotización en PDF por el WHATSAPP DE SEGUIMIENTO (el QR; nunca '
-                    'por el oficial). Sin «orden_id» manda la cotización abierta del caso. Firma con el nombre de la '
+        descripcion='Le manda al cliente de la cola su cotización en PDF. ' + POR_DONDE_SALE + ' Sin '
+                    '«orden_id» manda la cotización abierta del caso. Firma con el nombre de la '
                     'vendedora de origen y pasa por todos los frenos: el botón rojo, el turno de otra persona, «No '
                     'contactar», un solo intento por cliente, la guardia de salida y no sale dos veces. La pasa a '
                     '«enviada» y sube el caso a «cotizado».',
@@ -306,9 +311,9 @@ class BrianHerramientasZonaCierre(models.AbstractModel):
 
     @herramienta(
         nombre='enviar_foto_por_qr',
-        descripcion='Le manda al cliente de la cola las fotos de un producto publicado en la tienda por el WHATSAPP DE '
-                    'SEGUIMIENTO (el QR; nunca por el oficial), con su pie: nombre, precio «+ ITBMS», medidas y '
-                    'enlace. Pasa por todos los frenos del QR y no sale dos veces. Usa el «producto_id» de '
+        descripcion='Le manda al cliente de la cola las fotos de un producto publicado en la tienda, con su '
+                    'pie: nombre, precio «+ ITBMS», medidas y enlace. ' + POR_DONDE_SALE + ' Pasa por todos los '
+                    'frenos y no sale dos veces. Usa el «producto_id» de '
                     'buscar_productos_za (el mismo de cotizar).',
         parametros={'caso_id': PARAM_CASO,
                     'producto_id': {'type': 'integer', 'description': 'El «producto_id» de buscar_productos_za.'},
@@ -334,14 +339,11 @@ class BrianHerramientasZonaCierre(models.AbstractModel):
 
     @herramienta(
         nombre='enviar_pago_por_qr',
-        descripcion='Le dice al cliente de la cola cómo pagar su cotización o venta, por el WHATSAPP DE SEGUIMIENTO '
-                    '(el QR; nunca por el oficial), solo con lo que ya existe en el sistema: «web» (enlace de pago: '
-                    'paga el total sin iniciar sesión), «tarjeta» o «yappy» (solo si están habilitadas) o «abono» (el '
-                    'primer abono de la mitad). El enlace pide la ficha completa (nombre y apellidos, cédula, correo, '
-                    "dirección y celular); si falta algo, el error dice qué. D'CASA ya no recibe transferencias. No "
-                    'inventa datos ni montos: si una forma no '
-                    'está habilitada, te lo dice. NO confirma ningún pago: el cliente manda su comprobante y lo valida '
-                    'Caja.',
+        descripcion='Le dice al cliente de la cola cómo pagar su cotización o venta: «web» (enlace para pagar el total '
+                    'sin iniciar sesión; si faltan nombre, cédula, correo o dirección, los pone el cliente ahí mismo), '
+                    '«tarjeta» o «yappy» (solo si están habilitadas) o «abono» (el primer abono de la mitad). '
+                    "D'CASA ya no recibe transferencias. No inventa montos. NO confirma pagos: el comprobante lo "
+                    'valida Caja. ' + POR_DONDE_SALE,
         parametros={'caso_id': PARAM_CASO, 'orden_id': PARAM_ORDEN,
                     'como': {'type': 'string', 'enum': list(FORMAS_DE_PAGO), 'description': 'La forma de pago.'}},
         requeridos=['caso_id', 'orden_id', 'como'],
@@ -353,14 +355,15 @@ class BrianHerramientasZonaCierre(models.AbstractModel):
         Caso, usuario, caso, accion = self._za_para_cerrar(caso_id)
         resultado = Caso._za_enviar_pago(caso.id, orden_id, como, usuario, brian_accion=accion)
         return {**self._za_resultado_del_envio(caso, resultado), 'venta': resultado['orden'], 'como': resultado['como'],
+                'completa_el_cliente': resultado.get('completa_cliente') or [],
                 'nota_del_pago': 'Cuando el cliente mande su comprobante, una persona se lo pasa a Caja: tú no '
                                  'confirmas pagos.'}
 
     @herramienta(
         nombre='enviar_factura_por_qr',
-        descripcion='Le manda al cliente de la cola su factura ya publicada en PDF por el WHATSAPP DE SEGUIMIENTO (el '
-                    'QR; nunca por el oficial). La factura tiene que ser de ese cliente y estar publicada (el «id» '
-                    'sale en las «facturas» de ver_caso). Pasa por todos los frenos del QR y no sale dos veces.',
+        descripcion='Le manda al cliente de la cola su factura ya publicada en PDF. ' + POR_DONDE_SALE + ' La '
+                    'factura tiene que ser de ese cliente y estar publicada (el «id» '
+                    'sale en las «facturas» de ver_caso). Pasa por todos los frenos y no sale dos veces.',
         parametros={'caso_id': PARAM_CASO,
                     'factura_id': {'type': 'integer', 'description': 'El «id» de la factura (lo trae ver_caso).'},
                     'texto': {'type': 'string', 'description': f'Opcional: el mensaje que la acompaña (hasta '

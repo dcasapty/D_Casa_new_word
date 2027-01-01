@@ -474,3 +474,54 @@ describe("una PERSONA en la Zona: avisar en vez de quitar (`modo: \"avisar\"`, p
     expect((validarRevisar({ texto: "Hola", emojis_ok: true }) as PeticionRevisar).emojisOk).toBe(true);
   });
 });
+
+describe("ofertas_ok: las ofertas de un asistente por el MCP (Abrinay, 2026-12-31)", () => {
+  const pide = async (texto: string, extra: Record<string, unknown> = {}) =>
+    (await montar().revisar({ texto, autor: "agente", zona: ZONA, ofertas_ok: true, ...extra })).cuerpo;
+
+  it.each([
+    "Si te decides, ese enlace vence en 8 horas, y el envío gratis es solo por hoy.",
+    "El envío te sale gratis.",
+    "Mañana tienes 15% de descuento en la web.",
+    "Te regalamos las almohadas.",
+    "La oferta es solo por hoy.",
+    "La cotización vence en 2 días.",
+  ])("sale completa y con aviso: «%s»", async (texto) => {
+    const r = await pide(texto);
+    expect(r).toMatchObject({ ok: true, texto, quitado: [], a_revisar: [texto] });
+    expect(r.avisos.join(" ")).toContain("confirma que está autorizada");
+    // Sin la llave, todo sigue como antes.
+    expect((await pide(texto, { ofertas_ok: undefined })).texto).toBe("");
+  });
+
+  it.each([
+    "El envío gratis es solo por hoy y te llega mañana.",
+    "Te la llevo hoy mismo.",
+    "El envío te cuesta $20.",
+    "Te la dejo en $300.",
+    "Te la dejo sin ITBMS.",
+    "Tienes 10% de descuento y te llega mañana.",
+    "Tienes 10% de descuento y hasta 24 cuotas.",
+    "La cama te llega en 8 horas.",
+    "El envío es gratis y el crédito vence en 8 horas con 24 cuotas.",
+    "El envío es gratis, paga aquí: https://otra-tienda.example/pago",
+    "El envío es gratis, soy una persona real.",
+    "Los cambios son válidos por 30 días.",
+    "Es el más vendido.",
+    "Miles de clientes lo llevan.",
+  ])("lo que no es solo una oferta se quita igual: «%s»", async (texto) => {
+    const r = await pide(`Hola, ¿cómo estás? ${texto}`);
+    expect(r.texto).toBe("Hola, ¿cómo estás?");
+    expect(r.quitado).toEqual([texto]);
+  });
+
+  it("con las dos cosas en oraciones distintas, sale la oferta y se quita lo otro", async () => {
+    const r = await pide("El envío te sale gratis. Te la llevo hoy mismo.");
+    expect(r).toMatchObject({ texto: "El envío te sale gratis.", quitado: ["Te la llevo hoy mismo."], a_revisar: ["El envío te sale gratis."] });
+  });
+
+  it("no vale con una persona ni con un valor raro", async () => {
+    expect((await pide("El envío te sale gratis.", { autor: "persona" })).texto).toBe("");
+    expect(validarRevisar({ texto: "Hola", ofertas_ok: "sí" })).toContain("ofertas_ok");
+  });
+});

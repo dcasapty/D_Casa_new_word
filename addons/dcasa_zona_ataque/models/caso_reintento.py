@@ -59,7 +59,7 @@ class CasoReintento(models.Model):
         if n >= 1 + R.cargar_za()['seguimientos']:
             return (False, self.env._('Ya le escribiste %s veces sin respuesta: descártalo o pásalo a llamada.', n),
                     False)
-        horas = za.horas_del_seguimiento(humanos)
+        horas = 0 if za.asistente_libre() else za.horas_del_seguimiento(humanos)
         desde = ultimo or chat.ultima_actividad
         if horas and desde:
             hasta = desde + timedelta(hours=horas)

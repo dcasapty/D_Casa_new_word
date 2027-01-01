@@ -24,10 +24,16 @@ al pagar, nadie volvía a mirar las existencias.
 |---|---|---|
 | Zona de Ataque › «🔗 Enlace de pago» | La persona de la Zona y Gerencia | No tiene |
 | Conversaciones, el ícono de cadena en la caja de respuesta | Vendedoras; solo sale si el cliente tiene una venta sin pagar que ellas pueden ver | «Enlace de pago para las vendedoras» |
+| MCP, `enviar_enlace_de_pago` (conversaciones regulares; a un cliente de la Zona, `enviar_pago_por_qr`) | Gerencia, administración y sus agentes de IA | El mismo de las vendedoras; `enviar_pago_por_qr` no tiene |
 | Ventas › una cotización › ⚙ › «Generar un enlace de pago» | Quien puede usar esa ventana de Odoo y ver esa venta | No tiene |
 
-Los tres usan el mismo reloj y la misma revisión de existencias. La ventana de Odoo (la tercera) **no** exige los datos
-completos del cliente; las otras dos, sí.
+**Por el MCP, el cliente pone lo que falta (Abrinay, 2026-12-31).** Si faltan nombre, cédula, correo, entrega o dirección, `enviar_enlace_de_pago`
+y `enviar_pago_por_qr` (`como=web`) mandan `/mi-compra`, aunque «El cliente puede completar sus datos» esté apagado (ese sigue mandando para las
+pantallas). Lo apaga `asistentes_mcp_libres`. Al agente **nunca** se le enseña esa dirección (ni al leer el chat después): con ella podría escribir la
+cédula por el cliente. Sin celular válido, no sale.
+
+Todos usan el mismo reloj y la misma revisión de existencias. La ventana de Odoo (la última) **no** exige los datos
+completos del cliente; las demás, sí.
 
 ## Ajustes
 

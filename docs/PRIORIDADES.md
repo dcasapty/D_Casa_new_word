@@ -11,11 +11,11 @@ la producción. Apruébalo y punto.»); la revisión adversarial no se salta (re
 **Excepción desde el 2026-11-20: todo cambio de diseño se le muestra en capturas antes/después y espera su «sí»** («antes de cualquier cosa o
 cambio en el diseño me gustaría verlo antes»; ver LEEME_PRIMERO §2).
 
-## Estado al 2026-12-30: «A dónde no vamos» (Envíos; en la rama, sin desplegar)
+## Estado al 2026-12-30: «A dónde no vamos» (Envíos; PR 194, en producción desde el 2026-12-31)
 
 La lista de lugares y zonas a donde no se entrega, que llena Gerencia; Juan lo dice con educación y la web no deja pagar a
-domicilio ahí (`docs/ENVIOS.md` › A dónde no vamos). Falta: staging, el «sí» para producción y **desplegar también Juan**
-(su prompt cambió; con el Juan de antes la frase igual sale, porque la trae la herramienta). Decidido el mismo día: el
+domicilio ahí (`docs/ENVIOS.md` › A dónde no vamos). Publicado con Juan. La lista nace vacía: falta que
+Gerencia ponga los lugares (Envíos › A dónde no vamos › Nuevo). Decidido el mismo día: el
 enlace de pago se queda como está, el aviso de la 1:00 p. m. no aplica a D'CASA y Yappy lo ve la persona dueña con gerencia.
 
 ## Estado al 2026-12-28: las pruebas con navegador ya no tocan la base con Chrome abierto (PR 192; en producción desde el 2026-12-29)

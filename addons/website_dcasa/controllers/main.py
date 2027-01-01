@@ -1,5 +1,7 @@
 from urllib.parse import urlencode
 
+from werkzeug.exceptions import Forbidden
+
 from odoo import http
 from odoo.addons.account.controllers.terms import TermsController
 from odoo.addons.dcasa_base.models.codigo_publico import normalizar_codigo_publico
@@ -171,15 +173,36 @@ class DcasaCheckout(WebsiteSale):
         persona) hasta que el equipo confirme que es la misma persona."""
         datos = super()._prepare_address_data(partner_sudo, **kwargs)
         comercial = partner_sudo.commercial_partner_id
-
-        def ajena(direccion):
-            raiz = direccion.commercial_partner_id
-            return raiz != comercial and raiz.dcasa_compra_sin_cuenta
-
         for clave in ('billing_addresses', 'delivery_addresses'):
             if clave in datos:
-                datos[clave] = datos[clave].filtered(lambda direccion: not ajena(direccion))
+                datos[clave] = datos[clave].filtered(
+                    lambda direccion: not self._dcasa_direccion_ajena(direccion, comercial))
         return datos
+
+    @staticmethod
+    def _dcasa_direccion_ajena(direccion, comercial):
+        """¿Cuelga de ``comercial`` pero es de una compra web sin cuenta (quizá de otra persona)?"""
+        raiz = direccion.commercial_partner_id
+        return raiz != comercial and raiz.dcasa_compra_sin_cuenta
+
+    @http.route()
+    def shop_update_address(self, partner_id, address_type='billing', **kw):
+        """Odoo busca aquí con ``sudo`` y ``child_of``: con el número de un contacto ajeno, su dirección quedaba en el
+        carrito de la ficha y se leía en /shop/payment."""
+        orden = request.cart
+        direccion = request.env['res.partner'].sudo().browse(int(partner_id)).exists()
+        if orden and self._dcasa_direccion_ajena(direccion, orden.partner_id.commercial_partner_id):
+            raise Forbidden()
+        return super().shop_update_address(partner_id, address_type=address_type, **kw)
+
+    def _find_child_partner(self, commercial_partner_id, address):
+        """El pago exprés reusa un contacto con la misma dirección: nunca el de una compra web sin cuenta ajena."""
+        Partner = request.env['res.partner'].with_context(show_address=1).sudo()
+        comercial = Partner.browse(commercial_partner_id)
+        for partner in Partner.search([('id', 'child_of', commercial_partner_id)]):
+            if not self._dcasa_direccion_ajena(partner, comercial) and self._are_same_addresses(address, partner):
+                return partner.id
+        return False
 
     # Sin colgar al visitante de la ficha misma (revisión adversarial, 2026-10-17): si el pedido fuera de la ficha, Odoo
     # le enseñaría en el checkout las direcciones, los teléfonos y los correos de ESA persona, le dejaría editarlas y le

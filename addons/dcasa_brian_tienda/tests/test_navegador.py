@@ -5,6 +5,7 @@ la ventana ampliada, Esc, el foco, que no tape la barra de la ficha ni «Pregunt
 movimiento reducido y el micrófono de las notas de voz (con el micrófono de prueba de Chrome)."""
 import contextlib
 import os
+import time
 from datetime import datetime
 from unittest.mock import patch
 
@@ -1269,6 +1270,12 @@ class TestNotaDeVoz(NavegadorCase):
             self.assertGreaterEqual(self.worker.voces[-1]['duracion_ms'], 2500)
             self.assertTrue(r['apagados'])
             self.worker.voz['max_segundos'] = 60
+            # El globo se pinta antes de que el mensaje llegue al Worker: se espera a que llegue, y recién ahí se cuenta.
+            limite = time.monotonic() + 15
+            while time.monotonic() < limite and not any(
+                    m.get('texto') == 'Busco una cama matrimonial' for m in self.worker.recibidos):
+                time.sleep(0.05)
+            self.assertIn('Busco una cama matrimonial', [m.get('texto') for m in self.worker.recibidos])
             # Recortado: el texto queda en la caja para que el visitante lo revise y lo mande él.
             recibidos = len(self.worker.recibidos)
             self.worker.voz.update(texto='Quiero ver salas', recortado=True)

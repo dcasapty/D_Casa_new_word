@@ -52,6 +52,7 @@ from odoo.addons.dcasa_invoice.models.account_move import ANTICIPO_MINIMO
 from odoo.exceptions import UserError
 from odoo.fields import Domain
 
+from .caso import CANAL_OFICIAL
 from .caso_api import _entero, _iso
 from .comprobante import ESTADOS as ESTADOS_DE_COMPROBANTE
 from .comprobante import MAX_NOTA
@@ -269,14 +270,16 @@ class ZaCasoCierre(models.Model):
         if orden.state == 'draft':
             orden.action_quotation_sent()
         self.env['dcasa.envio.reglas']._ya_se_mando(orden)
-        orden.message_post(body=self.env._('Enviada en PDF por la Zona (%(quien)s) por el WhatsApp de seguimiento.',
-                                           quien=usuario.name), subtype_xmlid='mail.mt_note')
+        orden.message_post(body=self.env._('Enviada en PDF por la Zona (%(quien)s) por el %(canal)s.',
+                                           quien=usuario.name, canal=self._za_nombre_del_canal(resultado, largo=True)),
+                           subtype_xmlid='mail.mt_note')
         if orden.opportunity_id:
             orden.opportunity_id._dcasa_al_cotizar(orden)
         canal = caso.env['dcasa.conversacion']._za_canal_de(usuario)
         caso._subir_a('cotizado', canal, usuario)
         caso.env['dcasa.za.evento']._anotar(
-            caso, 'nota', canal, self.env._('Mandó la cotización %s por el QR.', orden.name), usuario,
+            caso, 'nota', canal, self.env._('Mandó la cotización %(orden)s por el %(canal)s.', orden=orden.name,
+                                         canal=self._za_nombre_del_canal(resultado)), usuario,
             datos={'orden_id': orden.id})
         return {**resultado, 'orden': self._za_orden_como_dict(orden, lineas=True)}
 
@@ -319,7 +322,8 @@ class ZaCasoCierre(models.Model):
             caso = self._za_como(self._za_caso_para(caso_id), usuario, brian_accion)
             caso.env['dcasa.za.evento']._anotar(
                 caso, 'nota', caso.env['dcasa.conversacion']._za_canal_de(usuario),
-                self.env._('Mandó la foto de «%s» por el QR.', plantilla.name), usuario,
+                self.env._('Mandó la foto de «%(producto)s» por el %(canal)s.', producto=plantilla.name,
+                           canal=self._za_nombre_del_canal(resultado)), usuario,
                 datos={'plantilla_id': plantilla.id})
         return resultado
 
@@ -396,6 +400,15 @@ class ZaCasoCierre(models.Model):
 
     @api.private
     @api.model
+    def _za_nombre_del_canal(self, resultado, largo=False):
+        """Por cuál WhatsApp salió de verdad lo que mandó ``_za_mandar``: «QR» o «WhatsApp oficial»."""
+        chat = self.env['dcasa.conversacion'].sudo().browse(resultado.get('conversacion_id')).exists()
+        if chat.canal == CANAL_OFICIAL:
+            return self.env._('WhatsApp oficial')
+        return self.env._('WhatsApp de seguimiento (QR)') if largo else 'QR'
+
+    @api.private
+    @api.model
     def _za_enviar_pago(self, caso_id, orden_id, como, usuario, brian_accion=None):
         if como == FORMA_RETIRADA:
             raise UserError(self.env._(
@@ -426,7 +439,8 @@ class ZaCasoCierre(models.Model):
             caso = self._za_como(self._za_caso_para(caso_id), usuario, brian_accion)
             caso.env['dcasa.za.evento']._anotar(
                 caso, 'nota', caso.env['dcasa.conversacion']._za_canal_de(usuario),
-                self.env._('Le mandó cómo pagar %(orden)s (%(como)s) por el QR.', orden=orden.name, como=como), usuario,
+                self.env._('Le mandó cómo pagar %(orden)s (%(como)s) por el %(canal)s.', orden=orden.name, como=como,
+                           canal=self._za_nombre_del_canal(resultado)), usuario,
                 datos={'orden_id': orden.id, 'como': como})
         # ``tipo`` dice qué salió de verdad, para que la pantalla no llame «enlace» a la regla de los abonos.
         es_abono = como == 'abono'
@@ -478,8 +492,9 @@ class ZaCasoCierre(models.Model):
         if not resultado['ya_estaba']:
             caso = self._za_como(self._za_caso_para(caso_id), usuario, brian_accion)
             factura.with_env(caso.env).message_post(
-                body=self.env._('Enviada por el WhatsApp de seguimiento (QR) por %s, desde la Zona de Ataque.',
-                                usuario.name), subtype_xmlid='mail.mt_note')
+                body=self.env._('Enviada por el %(canal)s por %(quien)s, desde la Zona de Ataque.',
+                                quien=usuario.name, canal=self._za_nombre_del_canal(resultado, largo=True)),
+                           subtype_xmlid='mail.mt_note')
         return {**resultado, 'factura': {'id': factura.id, 'numero': factura.name}}
 
     @api.private

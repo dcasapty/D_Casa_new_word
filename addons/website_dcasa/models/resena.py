@@ -146,12 +146,15 @@ class DcasaResena(models.Model):
 
     @api.model
     def _dcasa_facturas_pagadas(self, ficha):
-        """Facturas de cliente publicadas y pagadas por completo de esta ficha (y sus contactos)."""
+        """Facturas de cliente publicadas y pagadas por completo de esta ficha (y sus contactos), sin las de una compra
+        web sin cuenta hecha con su celular: puede ser de otra persona (dcasa_contactos, compra_sin_cuenta.py)."""
         Factura = self.env['account.move'].sudo()
         if not ficha:
             return Factura
+        comercial = ficha.commercial_partner_id
         return Factura.search([
-            ('partner_id', 'child_of', ficha.commercial_partner_id.id), ('move_type', '=', 'out_invoice'),
+            ('partner_id', 'child_of', comercial.id), ('partner_id.commercial_partner_id', '=', comercial.id),
+            ('move_type', '=', 'out_invoice'),
             ('state', '=', 'posted'), ('payment_state', 'in', PAGADAS)], order='invoice_date desc, id desc')
 
     @api.model

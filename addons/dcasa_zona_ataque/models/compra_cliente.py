@@ -44,6 +44,7 @@ from odoo.service.model import PG_CONCURRENCY_EXCEPTIONS_TO_RETRY
 from odoo.tools import consteq
 from odoo.tools.misc import hmac
 
+from .cierre_api import ESTADOS_PARA_COBRAR
 from .enlace_pago import _con_letras, cedula_valida
 from .enlace_pago_vigencia import dia_y_hora
 from .envio_reglas import ESTADOS_ABIERTOS, iso
@@ -59,6 +60,8 @@ MAX_CORREO = 120
 LO_COMPLETA_EL_CLIENTE = frozenset({'nombre', 'cedula', 'correo', 'entrega', 'direccion'})
 # El enlace que va en el mensaje, para ``_za_texto_de_pago`` (misma ruta de envío que el enlace de pago).
 CLAVE_ENLACE = 'dcasa_compra_enlace_url'
+_ENLACE_DEL_CLIENTE = re.compile(r'(?:https?://[^\s/]+)?/mi-compra/\d+/[^\s"\'<>)]*')
+ENLACE_TAPADO = '[enlace del cliente]'
 REPORTABLES = {'nombre': 'el nombre', 'cedula': 'la cédula o el documento'}
 _NOMBRE_LIMPIO = re.compile(r"^[^\W\d_]+(?:[ .'’\-]+[^\W\d_]+)*\.?$")
 
@@ -176,6 +179,9 @@ class CompraEnlace(models.Model):
     caso_id = fields.Many2one('dcasa.za.caso', 'Caso de la Zona', readonly=True, ondelete='set null')
     conversacion_id = fields.Many2one('dcasa.conversacion', 'Chat', readonly=True, ondelete='set null')
     vence = fields.Datetime(required=True, readonly=True)
+    por_asistente = fields.Boolean(
+        'Lo mandó un asistente por MCP', readonly=True,
+        help='Abre aunque «El cliente puede completar sus datos» esté apagado para las vendedoras.')
     # Sube con cada cambio del cliente: dos pestañas abiertas no se pisan sin avisar.
     version = fields.Integer(readonly=True, default=0)
     abierto_el = fields.Datetime('Lo abrió', readonly=True)
@@ -201,10 +207,21 @@ class CompraEnlace(models.Model):
     @api.private
     @api.model
     def _sirve_para(self, orden, usuario, faltantes):
-        """¿Se le puede mandar para que lo complete él? Con el interruptor, a una cotización abierta, pedido por una
-        persona, y si todo lo que falta lo puede dar el cliente."""
-        return bool(self._encendido() and orden.sudo().state in ESTADOS_ABIERTOS and not usuario._brian_es_agente()
-                    and {codigo for codigo, _frase in faltantes} <= LO_COMPLETA_EL_CLIENTE)
+        """¿Se le puede mandar para que lo complete él? A una cotización abierta y si todo lo que falta lo puede dar el
+        cliente. Lo pide una persona (con el interruptor) o un asistente por el MCP (Abrinay, 2026-12-31): a ese el
+        enlace se le manda al cliente pero NUNCA se le enseña (``BrianSinElEnlaceDelCliente``), porque con él podría
+        escribir la cédula por el cliente."""
+        if orden.sudo().state not in ESTADOS_ABIERTOS \
+                or not {codigo for codigo, _frase in faltantes} <= LO_COMPLETA_EL_CLIENTE:
+            return False
+        if self._por_asistente():
+            return True
+        return bool(self._encendido() and not usuario._brian_es_agente())
+
+    @api.private
+    @api.model
+    def _por_asistente(self):
+        return bool(self.env['dcasa.za.ajustes'].sudo().obtener().asistente_libre())
 
     @api.private
     @api.model
@@ -224,6 +241,8 @@ class CompraEnlace(models.Model):
             ('orden_id', '=', orden.id), ('partner_id', '=', orden.partner_id.id),
             ('vence', '>', ahora)], limit=1)
         valores = {'usuario_id': usuario.id, 'vence': self.env['dcasa.za.ajustes'].sudo().obtener()._enlace_vence()}
+        if self._por_asistente():
+            valores['por_asistente'] = True
         if caso:
             valores['caso_id'] = caso.id
         if conversacion:
@@ -266,7 +285,9 @@ class CompraEnlace(models.Model):
         self.ensure_one()
         enlace = self.sudo()
         orden = enlace.orden_id
-        if not self._encendido() or enlace.vence < fields.Datetime.now() or orden.state == 'cancel' \
+        abre = self._encendido() or (
+            enlace.por_asistente and self.env['dcasa.za.ajustes'].sudo().obtener().asistentes_mcp_libres)
+        if not abre or enlace.vence < fields.Datetime.now() or orden.state == 'cancel' \
                 or orden.partner_id != enlace.partner_id:
             return 'no_sirve'
         freno = self.env['dcasa.envio.reglas'].sudo()._freno(orden)
@@ -415,8 +436,11 @@ class CompraEnlace(models.Model):
                 if enlace.caso_id:
                     self.env['dcasa.za.evento']._anotar(enlace.caso_id, 'nota', 'pantalla', texto, usuario,
                                                         datos={'orden_id': orden.id})
-                responsable = next((u for u in (enlace.caso_id.persona_id, usuario, orden.user_id)
-                                    if u and u.active and not u.share), None)
+                # La tarea es para una persona: la cuenta de un agente de IA solo si no hay nadie más.
+                candidatos = [u for u in (enlace.caso_id.persona_id, usuario, orden.user_id)
+                              if u and u.active and not u.share]
+                responsable = next(iter(sorted(
+                    candidatos, key=self.env['dcasa.za.caso']._za_es_agente_de_ia)), None)
                 if tarea and responsable:
                     orden.with_context(mail_activity_quick_update=True).activity_schedule(
                         'mail.mail_activity_data_todo', user_id=responsable.id, summary=tarea, note=texto)
@@ -896,6 +920,31 @@ class ZaCasoCompraCliente(models.Model):
 
     @api.private
     @api.model
+    def _za_enviar_pago(self, caso_id, orden_id, como, usuario, brian_accion=None):
+        """Por el MCP y con datos que faltan: sale el enlace para que los ponga el cliente, no un rechazo."""
+        Compra = self.env['dcasa.compra.enlace']
+        if como == 'web' and not self.env.context.get(CLAVE_ENLACE) and Compra._por_asistente():
+            caso = self._za_caso_para(caso_id)
+            orden = self._za_orden_del_caso(caso, orden_id, estados=ESTADOS_PARA_COBRAR)
+            Reglas = self.env['dcasa.enlace.pago']
+            faltantes = Reglas._faltantes(orden)
+            if faltantes and Compra._sirve_para(orden, usuario, faltantes):
+                self._za_exigir_que_no_sea_ajena(caso, orden)
+                self._za_exigir_cobrable(orden)
+                sin_tarifa = Reglas._aviso_sin_tarifa(orden)
+                if sin_tarifa:
+                    raise UserError(self.env._('%s Una persona tiene que confirmarlo antes: no se mandó nada.',
+                                               sin_tarifa))
+                enlace = Compra._para(orden, usuario, caso=caso)
+                envio = super(ZaCasoCompraCliente, self.with_context(**{CLAVE_ENLACE: enlace._url()}))._za_enviar_pago(
+                    caso_id, orden_id, como, usuario, brian_accion=brian_accion)
+                if envio.get('conversacion_id'):
+                    enlace.exists().sudo().conversacion_id = envio['conversacion_id']
+                return {**envio, 'completa_cliente': Compra._en_corto(faltantes)}
+        return super()._za_enviar_pago(caso_id, orden_id, como, usuario, brian_accion=brian_accion)
+
+    @api.private
+    @api.model
     def _za_enlace_que_completa(self, caso, orden, usuario, respuesta, enviar=False, confirmado=False,
                                 brian_accion=None):
         """Faltan datos: con el interruptor, el enlace para que los complete el cliente. ``None``: como siempre."""
@@ -957,3 +1006,24 @@ class ConversacionCompraCliente(models.Model):
             'Le mandó el enlace para completar sus datos y pagar %s desde Conversaciones.', orden.name))
         return {**respuesta, 'enviado': bool(enviado.get('enviado')), 'programado': bool(enviado.get('programado')),
                 'mensaje': enviado.get('mensaje'), 'conversacion': enviado.get('conversacion')}
+
+
+def _tapar_enlaces(valor):
+    """El resultado de una herramienta sin las direcciones ``/mi-compra/…`` (en cualquier texto, a cualquier nivel)."""
+    if isinstance(valor, str):
+        return _ENLACE_DEL_CLIENTE.sub(ENLACE_TAPADO, valor)
+    if isinstance(valor, dict):
+        return {clave: _tapar_enlaces(v) for clave, v in valor.items()}
+    if isinstance(valor, (list, tuple)):
+        return [_tapar_enlaces(v) for v in valor]
+    return valor
+
+
+class BrianSinElEnlaceDelCliente(models.AbstractModel):
+    _inherit = 'brian.herramientas'
+
+    @api.model
+    def _correr(self, spec, argumentos, accion):
+        """Ninguna herramienta le enseña a un asistente el enlace donde el cliente pone sus datos: ni al mandarlo, ni al
+        leer después la conversación, el caso o la bitácora."""
+        return _tapar_enlaces(super()._correr(spec, argumentos, accion))

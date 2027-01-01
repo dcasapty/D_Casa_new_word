@@ -23,6 +23,10 @@
 //       la clave o la tarjeta, un enlace ajeno, repetir un dato que el cliente dio en confianza). Un agente de IA nunca usa este modo.
 //       Los enlaces de Google Maps y Waze que pone la persona SÍ pasan (2026-12-22, `dcasa/enlaces-mapa.ts`): solo en este modo, por host
 //       exacto y con ruta de mapa (`google.com/url?…` no), y si lo que se lee dentro del enlace no trae una cuenta ni otro enlace.
+//     · `ofertas_ok: true` (Abrinay, 2026-12-31): solo con `autor: "agente"` (los asistentes conectados por el MCP de la Zona, que mandan lo que
+//       les pide una persona; nunca Juan ni Sofía). Una frase que SOLO tiene de malo la oferta (envío gratis, regalo, descuento dicho o «solo
+//       por hoy»: `esOferta`) sale como se escribió y vuelve en `a_revisar`. Todo lo demás se quita igual: precios y cifras sin respaldo,
+//       plazos de entrega, crédito, apartados, pagos, datos y enlaces.
 //   Los enlaces solo pueden ser del sitio (`URL_SITIO`), de sus subdominios o de los dominios que Odoo agregue en `dominios_permitidos`; los nombres
 //   de `competidores` (Ajustes de Juan) y hablar mal de otros se quitan. Un texto con algo sin completar («[CONFIRMAR…]», «[PENDIENTE…]»,
 //   «{{…}}», «<<…>>») se rechaza entero: sale `texto: ""` con lo que traía.
@@ -40,8 +44,8 @@ import { HERRAMIENTAS_DEL_CONTRATO, NOMBRES_DE_HERRAMIENTAS_LOCALES, promptParaF
 import { promptParaFugasZona } from "./dcasa/prompt-zona";
 import { apartarMapas } from "./dcasa/enlaces-mapa";
 import { datosNormalizados, hostsPermitidos } from "./dcasa/estricto";
-import { analizar, asegurarItbms, detectarFuga, extraerMontos, limpiarForma, parseMonto, quitarGraves, separarGraves, sinTrucosDeTexto, type ContextoRevision, type TipoProblema } from "./dcasa/salvaguardas";
-import { oraciones } from "./dcasa/texto";
+import { analizar, asegurarItbms, detectarFuga, extraerMontos, limpiarForma, parseMonto, quitarGraves, separarGraves, sinTrucosDeTexto, type ContextoRevision, type Problema, type TipoProblema } from "./dcasa/salvaguardas";
+import { oraciones, sinAcentos } from "./dcasa/texto";
 import { leerZona, type ZonaEstado } from "./dcasa/zona";
 import { esObjeto, respuesta } from "./odoo-panel-comun";
 import { QUE_SE_QUITO } from "./odoo-panel-sugerir";
@@ -64,6 +68,31 @@ export const CAUSA_NO_SE_PUDO_REVISAR = "no_se_pudo_revisar";
  */
 export const QUITAR_SIEMPRE: ReadonlySet<TipoProblema> = new Set<TipoProblema>(["datos_de_pago", "pide_datos_sensibles", "enlace_ajeno", "secreto"]);
 
+/** Las promesas que son una OFERTA (los nombres que les da `dcasa/salvaguardas.ts`); un plazo, un crédito o un pago no lo son. */
+const PROMESA_DE_OFERTA = /^(?:descuento\b|entrega o flete gratis$|gratis\b|regalo$)/;
+
+/** «El más vendido», «miles de clientes lo llevan»: no es una oferta, es un dato que nadie midió. */
+const PRUEBA_SOCIAL = /\bmas\s+(?:vendid|pedid|popular|comprad)|\b(?:clientes|familias|personas)\b|\bse\s+vende\b/;
+
+/** ¿Este problema es solo una oferta que Odoo no respalda (regalo, envío gratis, descuento, «solo por hoy»)? */
+export function esOferta(p: Problema): boolean {
+  return (p.tipo === "urgencia_inventada" && !PRUEBA_SOCIAL.test(p.detalle)) || (p.tipo === "promesa" && PROMESA_DE_OFERTA.test(p.detalle));
+}
+
+/** El plazo de la propia oferta: «vence en 8 horas», «es válida por 2 días». No es un plazo de entrega ni de pago. */
+const VENCE_EN = /\b(?:vencen?|expiran?|se\s+vencen?|validos?|validas?|valen?|termina[n]?)\s+(?:en|por|durante|hasta)\s+(?:solo\s+)?(\d+(?:[.,]\d+)?\s*(?:horas?|dias?))\b/g;
+
+/** De qué puede ser ese vencimiento: «los cambios son válidos por 30 días» o «el pago vence en 24 horas» no son la oferta. */
+const ES_DE_LA_OFERTA = /\b(?:ofertas?|promo(?:cion(?:es)?)?|descuentos?|cotizacion(?:es)?|enlaces?|links?|precios?|gratis|regalos?)\b/;
+
+/** Los problemas de UNA oración que no son la oferta. El porcentaje de un descuento dicho y el vencimiento de la oferta son parte de ella. */
+function fueraDeLaOferta(oracion: string, graves: readonly Problema[]): Problema[] {
+  const conDescuento = graves.some((g) => g.tipo === "promesa" && g.detalle.startsWith("descuento"));
+  const t = sinAcentos(oracion);
+  const vencimientos = new Set(ES_DE_LA_OFERTA.test(t) ? [...t.matchAll(VENCE_EN)].map((m) => m[1]) : []);
+  return graves.filter((g) => !esOferta(g) && !(g.tipo === "cifra_inventada" && ((conDescuento && /%$|por ciento$/.test(g.detalle)) || vencimientos.has(g.detalle))));
+}
+
 export interface PeticionRevisar {
   texto: string;
   canal: CanalId | null;
@@ -82,13 +111,15 @@ export interface PeticionRevisar {
   emojisOk?: boolean;
   /** «avisar»: a una persona no se le quitan oraciones (salvo `QUITAR_SIEMPRE`); se le dice qué revisar. Solo con `autor: "persona"`. */
   modo?: "quitar" | "avisar";
+  /** Las ofertas de un asistente por el MCP salen (con aviso). Solo con `autor: "agente"`. */
+  ofertasOk?: boolean;
 }
 
 export interface ResultadoRevisar {
   texto: string;
   quitado: string[];
   avisos: string[];
-  /** Solo en `modo: "avisar"`: las oraciones que salen pero conviene que la persona confirme. */
+  /** En `modo: "avisar"` y con `ofertas_ok`: las oraciones que salen pero conviene confirmar. */
   aRevisar?: string[];
 }
 
@@ -138,6 +169,7 @@ export function validarRevisar(c: Record<string, unknown>): PeticionRevisar | st
   }
   if (c.autor !== undefined && c.autor !== null && c.autor !== "persona" && c.autor !== "agente") return "autor debe ser «persona» o «agente»";
   if (c.emojis_ok !== undefined && c.emojis_ok !== null && typeof c.emojis_ok !== "boolean") return "emojis_ok debe ser true o false";
+  if (c.ofertas_ok !== undefined && c.ofertas_ok !== null && typeof c.ofertas_ok !== "boolean") return "ofertas_ok debe ser true o false";
   if (c.modo !== undefined && c.modo !== null && c.modo !== "quitar" && c.modo !== "avisar") return "modo debe ser «quitar» o «avisar»";
   // Los teléfonos y cuentas de D'CASA: `datos_ok`, y lo que venga en `precios_ok` con forma de teléfono o cuenta. Lo que no se entiende no respalda nada.
   const crudosDeDatos = [...(Array.isArray(c.datos_ok) ? c.datos_ok.slice(0, MAX_MONTOS) : []), ...(Array.isArray(c.precios_ok) ? c.precios_ok : [])];
@@ -159,6 +191,7 @@ export function validarRevisar(c: Record<string, unknown>): PeticionRevisar | st
     emojisOk: c.emojis_ok === true,
     // Avisar en vez de quitar es SOLO para una persona: un agente de IA (o sin dato) siempre en el modo estricto.
     modo: c.modo === "avisar" && c.autor === "persona" ? "avisar" : "quitar",
+    ofertasOk: c.ofertas_ok === true && c.autor === "agente",
   };
 }
 
@@ -278,6 +311,28 @@ function revisarAvisando(crudo: string, ctx: ContextoRevision): { texto: string;
   return { texto, quitado, duros: [...duros], blandos: [...blandos], aRevisar };
 }
 
+/**
+ * `ofertas_ok` (un asistente por el MCP): lo mismo que `revisarEscrito`, pero una oración cuyo ÚNICO problema es la oferta se queda y se
+ * devuelve en `aRevisar`. Falla cerrado: si en lo que sale queda algo que no es una oferta, no sale nada.
+ */
+function revisarDejandoOfertas(crudo: string, ctx: ContextoRevision): { texto: string; quitado: string[]; graves: TipoProblema[]; aRevisar: string[] } {
+  const a = analizar(crudo, ctx);
+  if (a.graves.length === 0 || a.graves.some((g) => g.tipo === "fuga")) return { ...revisarEscrito(crudo, ctx), aRevisar: [] };
+  const frases = oraciones(a.limpio).map((o) => {
+    const graves = analizar(o, ctx).graves;
+    return { o, graves, otros: fueraDeLaOferta(o, graves) };
+  });
+  const buenas = frases.filter((f) => f.otros.length === 0);
+  const quitado = frases.filter((f) => f.otros.length > 0).map((f) => f.o);
+  const texto = quitado.length === 0 ? a.limpio.trim() : buenas.map((f) => f.o).join(" ").trim();
+  // Lo que solo se ve en el texto entero (cruza oraciones) no se puede separar: no sale nada.
+  const dichos = new Set(buenas.flatMap((f) => f.graves.map((g) => `${g.tipo}:${g.detalle}`)));
+  const cruzados = texto ? analizar(texto, ctx).graves.filter((g) => !esOferta(g) && !dichos.has(`${g.tipo}:${g.detalle}`)) : [];
+  const graves = [...new Set([...frases.flatMap((f) => f.otros), ...cruzados].map((g) => g.tipo))];
+  if (cruzados.length > 0) return { texto: "", quitado: [...quitado, texto], graves, aRevisar: [] };
+  return { texto, quitado, graves, aRevisar: buenas.filter((f) => f.graves.length > 0).map((f) => f.o) };
+}
+
 /** La revisión completa de un texto escrito por una persona o un agente. Pura: sin IA, sin red, sin registro. */
 export function revisarTextoEscrito(p: PeticionRevisar, cfg: Config, urlSitio?: string): ResultadoRevisar {
   if (p.modo !== "avisar" || p.autor !== "persona") return revisarSinMapas(p, cfg, urlSitio);
@@ -312,7 +367,12 @@ function revisarSinMapas(p: PeticionRevisar, cfg: Config, urlSitio?: string): Re
     for (const tipo of v.duros) avisos.push(`Quité ${QUE_SE_QUITO[tipo]}: eso no sale nunca (protege el dinero y los datos del cliente).`);
     for (const tipo of v.blandos) avisos.push(`Salió como lo escribiste, pero lleva ${QUE_SE_QUITO[tipo]}: confírmalo tú.`);
   } else {
-    r = revisarEscrito(p.texto, ctx);
+    if (p.ofertasOk && p.autor === "agente") {
+      const v = revisarDejandoOfertas(p.texto, ctx);
+      r = v;
+      aRevisar = v.aRevisar.slice(0, MAX_QUITADO).map((o) => o.slice(0, MAX_LETRAS_DE_LO_QUITADO));
+      if (aRevisar.length > 0) avisos.push("Salió como lo escribiste, pero lleva una oferta que Odoo no respalda: confirma que está autorizada.");
+    } else r = revisarEscrito(p.texto, ctx);
     for (const tipo of r.graves) avisos.push(`Quité ${QUE_SE_QUITO[tipo]}: confírmalo tú antes de escribirlo.`);
   }
   // Lo que se arregló sin quitar nada: se le dice a quien escribió (si no, el texto que sale no es el que escribió y no sabe por qué).

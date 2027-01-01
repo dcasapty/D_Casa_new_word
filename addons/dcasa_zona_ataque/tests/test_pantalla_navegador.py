@@ -238,6 +238,32 @@ class TestLaColaEnElNavegador(PantallaCase):
             if (tarjetas().length || document.querySelector('.o_za_boton_rojo')) { throw new Error('La vendedora no debería ver nada de la Zona'); }
         """, login=VENDEDORA)
 
+    def test_mientras_llega_un_filtro_no_dice_que_no_hay_clientes(self):
+        # Rojo del CI del 2026-12-31: sin nada en la lista y el filtro en camino, decía «No tienes clientes tuyos ahora».
+        otra = self.cliente('Cliente de otra', persona=self.persona2)
+        self.la_zona_escribe(otra, usuario=self.persona2)
+        self.el_cliente_contesta(otra, 'Hola, ¿la tienen?', minutos=2)
+        self.navegador("""
+            await esperar(() => tarjetas().length === 1, 'la lista al abrir');
+            const orm = za().orm;
+            const real = orm.call;
+            let soltar;
+            const puerta = new Promise((ok) => { soltar = ok; });
+            orm.call = async function (modelo, metodo, ...resto) {
+                if (metodo === 'za_cola') { await puerta; }
+                return real.call(this, modelo, metodo, ...resto);
+            };
+            za().casos = [];
+            (await filtro('mios')).click();
+            await esperar(() => document.querySelector('.o_za_esqueleto'), 'la forma de las tarjetas mientras llega');
+            if (document.querySelector('.o_za_vacio')) { throw new Error('Dijo que no hay nadie antes de saberlo'); }
+            soltar();
+            await esperar(() => document.querySelector('.o_za_vacio') && !document.querySelector('.o_za_esqueleto'), 'el estado vacío');
+            orm.call = real;
+            if (!document.querySelector('.o_za_otros_esperan')) { throw new Error('Falta el aviso de quien espera'); }
+            sinErrores();
+        """)
+
     def test_un_filtro_tocado_mientras_abre_no_lo_pisa_la_primera_carga(self):
         # Rojo del CI del 2026-12-30: el filtro contestó ANTES que la primera lista, y esa (sin filtros) lo pisó 20 s.
         self.navegador("""

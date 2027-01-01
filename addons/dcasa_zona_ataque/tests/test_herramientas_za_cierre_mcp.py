@@ -75,6 +75,10 @@ class TestListaYEsquemaDelCierre(McpCierreCase):
         self.assertEqual(pago['properties']['como']['enum'], ['web', 'tarjeta', 'yappy', 'abono'])
         self.assertNotIn('«transferencia»', herramientas['enviar_pago_por_qr']['description'])
         self.assertIn("D'CASA ya no recibe transferencias", herramientas['enviar_pago_por_qr']['description'])
+        # Dicen por dónde sale de verdad (2026-12-31): «nunca por el oficial» dejaba a los agentes sin usarlas.
+        for nombre in ('enviar_pago_por_qr', 'enviar_cotizacion_por_qr', 'enviar_foto_por_qr', 'enviar_factura_por_qr'):
+            self.assertIn('ventana de 24 horas', herramientas[nombre]['description'], nombre)
+            self.assertNotIn('nunca por el oficial', herramientas[nombre]['description'], nombre)
         propuesta = herramientas['proponer_comprobante']['inputSchema']
         self.assertEqual((propuesta['required'], propuesta['properties']['cuadra']['type']),
                          (['comprobante_id', 'cuadra'], 'boolean'))

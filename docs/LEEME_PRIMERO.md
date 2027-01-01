@@ -132,13 +132,16 @@ La receta completa, la que se usó en los despliegues 31 a 47, está en un solo 
 
 ## Bitácora de sesiones
 
-### 2026-12-30: «A dónde no vamos» (rama `claude/dreamy-thompson-qfibzd`; NO desplegado)
+### 2026-12-30: «A dónde no vamos» (PR 194; en producción desde el 2026-12-31, 1:15 a. m., run 52913756369; Juan, run 52915601283)
 
 - Módulos: `dcasa_envios` (el modelo y la pantalla), `dcasa_conversaciones` (estado `no_vamos` de `cotizar_envio`),
   `dcasa_ubicacion`, `dcasa_zona_ataque`, `dcasa_guia` y el prompt de `juan/`.
 - Lo aprendido: si el cliente escribe solo la zona («Colón»), hay que mirar la lista ANTES de escoger el lugar claro: con un
   solo lugar en la tabla, la respuesta nombraba ese barrio y no la zona. Y poner en `None` una prueba heredada rompe la carga
   del registro de Odoo: las pruebas de la web van dentro de `test_flete.py`.
+- Hicieron falta tres corridas completas: 52830441412 (faltaba anotar tres métodos en `LISTA_BLANCA`), 52857527958 (el
+  choque de la Zona de Ataque, abajo) y 52888490234 (0 fallas de 13036).
+- En el mismo PR: la Zona de Ataque ya no pierde el filtro que se toca mientras la pantalla abre (`store.js`, `iniciar`).
 
 ### 2026-12-28: barrido de las pruebas con navegador contra «no results to fetch» (PR 192; en producción desde el 2026-12-29, run 52635003601)
 

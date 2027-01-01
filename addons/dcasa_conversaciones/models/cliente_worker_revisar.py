@@ -78,14 +78,16 @@ def _dato_de_contacto(valor):
     return digitos if 7 <= len(digitos) <= MAX_LARGO_DATO else ''
 
 
-def _emojis_y_modo(emojis_ok, modo, autor):
+def _emojis_y_modo(emojis_ok, modo, autor, ofertas_ok=None):
     """Los dos extras del 2026-12-19: ``emojis_ok`` (solo ``True`` viaja) y ``modo: 'avisar'`` (solo con una persona:
-    a un agente nunca se le avisa en vez de quitar)."""
+    a un agente nunca se le avisa en vez de quitar). ``ofertas_ok`` (2026-12-31) viaja solo con un agente."""
     extras = {}
     if emojis_ok is True:
         extras['emojis_ok'] = True
     if modo == 'avisar' and autor == 'persona':
         extras['modo'] = 'avisar'
+    if ofertas_ok is True and autor == 'agente':
+        extras['ofertas_ok'] = True
     return extras
 
 
@@ -99,7 +101,8 @@ class JuanClienteRevisar(models.AbstractModel):
     @api.private
     @api.model
     def revisar_texto(self, texto, canal='whatsapp_qr', precios_ok=None, *, autor=None, zona=None,
-                      precios_producto=None, existencias_ok=None, disponibilidad_ok=None, emojis_ok=None, modo=None):
+                      precios_producto=None, existencias_ok=None, disponibilidad_ok=None, emojis_ok=None, modo=None,
+                      ofertas_ok=None):
         """Pasa un texto por la guardia de salida de Juan. Devuelve SIEMPRE
         ``{'ok': bool, 'texto': str, 'quitado': [..], 'avisos': [..], 'causa': str|None}``.
 
@@ -124,10 +127,14 @@ class JuanClienteRevisar(models.AbstractModel):
         no le quita oraciones a una persona: el texto sale como lo escribió y lo dudoso vuelve en ``a_revisar`` (y en
         ``avisos``); solo se quita lo que protege el dinero y los datos del cliente. Con un Worker que todavía no sabe
         de estos campos, la revisión sigue estricta (nunca más floja). ``a_revisar`` solo viene si trae algo.
+
+        ``ofertas_ok=True`` (Abrinay, 2026-12-31; SOLO con ``autor='agente'``): la frase cuyo único problema es una
+        oferta sin respaldo (envío gratis, descuento, «solo por hoy») sale y vuelve en ``a_revisar``. Lo pide la Zona
+        para los asistentes conectados por el MCP; Juan y Sofía no pasan por aquí.
         """
         try:
             return self._revisar_texto(texto, canal, precios_ok, autor, zona, precios_producto, existencias_ok,
-                                       disponibilidad_ok, emojis_ok=emojis_ok, modo=modo)
+                                       disponibilidad_ok, emojis_ok=emojis_ok, modo=modo, ofertas_ok=ofertas_ok)
         except Exception as error:   # una guardia que se cae no deja pasar nada
             _logger.warning('Juan: la revisión de un texto falló por dentro (%s): no se envía.', type(error).__name__)
             return self._revision_fallida()
@@ -165,7 +172,7 @@ class JuanClienteRevisar(models.AbstractModel):
 
     @api.model
     def _revisar_texto(self, texto, canal, precios_ok, autor, zona, precios_producto, existencias_ok,
-                       disponibilidad_ok=None, emojis_ok=None, modo=None):
+                       disponibilidad_ok=None, emojis_ok=None, modo=None, ofertas_ok=None):
         texto = texto if isinstance(texto, str) else ''
         if not texto.strip():
             return {'ok': True, 'texto': '', 'quitado': [], 'avisos': [], 'causa': None}
@@ -175,7 +182,7 @@ class JuanClienteRevisar(models.AbstractModel):
                  'datos_ok': self._datos_de_la_empresa()}
         if autor in ('persona', 'agente'):
             datos['autor'] = autor
-        datos.update(_emojis_y_modo(emojis_ok, modo, autor))
+        datos.update(_emojis_y_modo(emojis_ok, modo, autor, ofertas_ok))
         if isinstance(zona, dict):
             datos['zona'] = zona
         if precios_producto is not None:

@@ -135,6 +135,50 @@ class TestEncendidoSeEscribeLibre(SinEsperasCase):
         with freeze_time(fields.Datetime.now() + timedelta(hours=49)):   # pasadas las 48 horas, sí
             self.assertTrue(self.Caso._za_enviar(caso.id, texto_n(2), None, self.agente)['enviado'])
 
+    def por_el_mcp(self, caso, texto):
+        return self.Caso.with_context(brian_canal='mcp')._za_enviar(caso.id, texto, None, self.agente)
+
+    def test_un_asistente_por_el_mcp_no_espera_las_horas_pero_si_tiene_el_tope(self):
+        """Abrinay, 2026-12-31: fuera la espera para los asistentes por el MCP. El tope de mensajes sin respuesta y
+        «No contactar» siguen."""
+        partner, _c, _l, caso, chat = self.contactado()
+        self.Caso.with_user(self.persona).za_devolver_al_asistente(caso.id)
+        tarjeta = caso.with_user(self.agente).with_context(brian_canal='mcp').sudo()._estado_de_contacto()[caso.id]
+        self.assertTrue(tarjeta[0], 'la tarjeta dice lo mismo que el servidor')
+        self.assertTrue(self.por_el_mcp(caso, texto_n(2))['enviado'])
+        self.assertIs(self.guardia.call_args.kwargs.get('ofertas_ok'), True)
+        self.assertEqual(self.guardia.call_args.kwargs.get('autor'), 'agente')
+        self.saliente(chat, autor='bot', minutos=2)
+        with self.assertRaisesRegex(UserError, r'Ya le escribiste \d+ veces sin respuesta'):
+            self.por_el_mcp(caso, texto_n(4))
+        partner.dcasa_no_contactar = True
+        with self.assertRaises(UserError):
+            self.por_el_mcp(caso, texto_n(5))
+
+    def test_apagado_el_asistente_por_el_mcp_vuelve_a_esperar(self):
+        _p, _c, _l, caso, _chat = self.contactado()
+        self.Caso.with_user(self.persona).za_devolver_al_asistente(caso.id)
+        ajustes = self.env['dcasa.za.ajustes'].obtener()
+        self.assertTrue(ajustes.asistentes_mcp_libres, 'de fábrica, encendido')
+        ajustes.asistentes_mcp_libres = False
+        with self.assertRaisesRegex(UserError, 'Espera hasta'):
+            self.por_el_mcp(caso, texto_n(2))
+        self.assertIsNone(self.guardia.call_args.kwargs.get('ofertas_ok') if self.guardia.call_args else None)
+
+    def test_la_oferta_de_un_asistente_queda_en_el_libro_y_se_le_avisa(self):
+        _p, _c, _l, caso, _chat = self.contactado()
+        self.Caso.with_user(self.persona).za_devolver_al_asistente(caso.id)
+        oferta = 'El envío gratis es solo por hoy.'
+        self.guardia.side_effect = lambda t, *a, **k: {
+            'ok': True, 'texto': t, 'quitado': [], 'causa': None, 'a_revisar': [oferta],
+            'avisos': ['Salió como lo escribiste, pero lleva una oferta que Odoo no respalda.']}
+        r = self.por_el_mcp(caso, oferta)
+        self.assertTrue(r['enviado'])
+        self.assertEqual(self.envios()[-1]['texto'], oferta)
+        self.assertIn('oferta', r['aviso_guardia'])
+        self.assertTrue(self.env['dcasa.za.evento'].sudo().search(
+            [('caso_id', '=', caso.id), ('detalle', 'like', 'una oferta que Odoo no respalda')]))
+
     def test_la_tarjeta_le_dice_a_cada_quien_lo_suyo(self):
         _p, _c, _l, caso, chat = self.contactado()
         se_puede, _por_que, _cuando = caso.with_user(self.persona).sudo()._estado_de_contacto()[caso.id]

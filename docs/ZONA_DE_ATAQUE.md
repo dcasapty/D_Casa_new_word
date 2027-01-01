@@ -783,6 +783,20 @@ suyo (a quien la mira como persona, «se puede»; a un agente, con su espera).
 **Apagado**, todo vuelve a ser como antes (las pruebas de siempre corren con el interruptor apagado:
 `ZaCase.ESCRIBIR_SIN_ESPERAS = False`).
 
+**Los asistentes por el MCP (Abrinay, 2026-12-31).** Otro interruptor, «Los asistentes por MCP escriben sin espera y con sus
+ofertas» (`asistentes_mcp_libres`, de fábrica encendido), les quita SOLO dos frenos: la espera de horas entre mensajes sin respuesta
+(`horas_seguimiento_*`) y que la guardia les borre una oferta sin respaldo (`ofertas_ok` en `/odoo/revisar`: envío gratis, regalo,
+descuento dicho, «solo por hoy» y el vencimiento de la oferta; sale con aviso y queda en el libro). Una oración que además traiga un
+precio sin respaldo, un plazo de entrega, cuotas, datos o enlaces ajenos se quita igual. Siguen el tope de mensajes sin respuesta, «No
+contactar», las 24 horas de Meta, el botón rojo y el turno. Juan y Sofía no cambian. Hace falta el Worker de Juan de la misma versión:
+con uno viejo, la revisión sigue estricta.
+
+**Descartar por volumen (Abrinay, 2026-12-31).** `descartar_en_bloque`: cualquier agente de la Zona o de Gerencia, hasta 50 casos por
+llamada y 200 por hora, por `no_le_interesa`, `compro_en_otro_lado` o `no_contesta` (con los días que diga quien lo pide). Primero
+muestra la lista y luego, con `confirmar=true` y los casos nombrados, descarta por la misma puerta de siempre (`za_descartar`). No toca a
+quien espera respuesta o a una persona, a quien alguien atiende ni a quien tiene un pago en curso. El caso cerrado no se reabre solo; la
+cotización anulada sí se puede reabrir desde Ventas. Archivo: `herramientas_za_descarte.py`.
+
 **Lo que el interruptor NO toca, con cualquier valor** (cada uno con sus pruebas, ver `test_escribir_sin_esperas.py › TestLoDuroGanaConElInterruptorEncendido`):
 el botón rojo y la pausa automática por bloqueo, «No contactar»/BAJA en cualquier ficha (se dice **antes** que cualquier otro
 freno), el equipo, «volvió por el oficial», el turno (quién tiene la conversación), el doble clic (`ya_estaba`), la guardia de
