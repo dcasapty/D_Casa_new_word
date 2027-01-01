@@ -11,6 +11,12 @@ la producción. Apruébalo y punto.»); la revisión adversarial no se salta (re
 **Excepción desde el 2026-11-20: todo cambio de diseño se le muestra en capturas antes/después y espera su «sí»** («antes de cualquier cosa o
 cambio en el diseño me gustaría verlo antes»; ver LEEME_PRIMERO §2).
 
+## Estado al 2027-01-01: privacidad y MCP de la Zona en producción (PR 195)
+
+Publicado con Juan (bitácora del 2026-12-31). Lo que sigue, cada cosa con su sí: los dos detalles de Google
+(`_ficha_del_correo_verificado` y `_quitar`); `enviar_pago_por_qr` en una zona sin tarifa (puede salir sin cobrar el envío); y la
+lista cerrada de enlaces para Juan (hoy la guardia solo mira el dominio).
+
 ## Estado al 2026-12-30: «A dónde no vamos» (Envíos; PR 194, en producción desde el 2026-12-31)
 
 La lista de lugares y zonas a donde no se entrega, que llena Gerencia; Juan lo dice con educación y la web no deja pagar a
