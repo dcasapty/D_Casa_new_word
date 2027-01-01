@@ -155,7 +155,9 @@
             <t t-if="google['ligado']">
                 <p class="o_dcasa_mc_nota mb-2"><i class="fa fa-google me-1" aria-hidden="true"/>Tu cuenta entra con Google
                     <t t-if="google['correo']">(<t t-out="google['correo']"/>)</t>.</p>
-                <form action="/mi-cuenta/google/quitar" method="post" class="mb-2">
+                <p t-if="not google['puede_quitar']" class="o_dcasa_mc_nota mb-2">Es tu única forma de entrar: para quitarla,
+                    primero elige tu PIN.</p>
+                <form t-else="" action="/mi-cuenta/google/quitar" method="post" class="mb-2">
                     <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
                     <button type="submit" class="btn btn-outline-primary w-100 o_dcasa_mc_btn">
                         <i class="fa fa-unlink me-2" aria-hidden="true"/>Quitar mi Google</button>
@@ -222,7 +224,8 @@
                     entrega, y cuando quieras te haces socio para sumar puntos.</p>
                 <form action="/mi-cuenta/google/crear" method="post" class="o_dcasa_mc_formulario" data-captcha="google_crear">
                     <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
-                    <button type="submit" class="btn btn-primary btn-lg w-100 o_dcasa_mc_btn o_dcasa_mc_btn_google">Crear mi cuenta</button>
+                    <button type="submit" class="btn btn-primary btn-lg w-100 o_dcasa_mc_btn o_dcasa_mc_btn_google"><t t-if="aparte">Crear una cuenta aparte</t><t t-else="">Crear mi cuenta</t></button>
+                    <input t-if="aparte" type="hidden" name="aparte" value="1"/>
                     <p class="mt-2 mb-0 o_dcasa_mc_nota o_dcasa_mc_consentimiento">Al continuar aceptas la
                         <a href="/privacidad" target="_blank">política de privacidad</a> y los
                         <a href="/terminos" target="_blank">términos</a>. Guardamos tu nombre y el correo de tu Google para

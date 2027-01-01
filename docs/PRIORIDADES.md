@@ -164,7 +164,7 @@ antes de trabajar un punto, mirar si ya se hizo.
   entran solos a la Zona? ¿Cuáles ventas web fueron de prueba? ¿Cómo se paga a la persona de la Zona?
   ([relevo del 21 dic](historico/RELEVO_2026-12-21.md), §7)
 - ¿La Zona también mueve tarjetas del tablero de entregas?
-- ¿Se queda ligar Google sin código por el correo de la ficha? (riesgo en [MI_CUENTA_GOOGLE.md](MI_CUENTA_GOOGLE.md))
+- ¿Se queda ligar Google sin código por el correo de una ficha **sin PIN**? (con PIN ya no, 1 ene 2027; riesgo en [MI_CUENTA_GOOGLE.md](MI_CUENTA_GOOGLE.md))
 - Plantillas oficiales: el tope diario y «Exige stock y publicado» en `si_lo_tenemos` y `ya_llego`.
 - El ritmo del QR y si las respuestas en vivo se saltan su freno.
 - ¿Otros cierres también anulan cotizaciones? ¿Empresas y deudores fuera de las olas de invitación?

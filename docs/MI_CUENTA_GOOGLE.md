@@ -71,12 +71,18 @@ Pedido del dueño: «que puedan ingresar de forma fácil y segura con su cuenta 
   vacía queda archivada (su usuario se renombra `google-unida.<id>`), con nota en las dos fichas y el aviso al correo de
   la ficha. Si la cuenta nueva ya tiene algo, no se ofrece: lo une la tienda (nunca se fusionan fichas). «Hazte socio»
   con un celular que ya es de otra ficha lleva a este mismo paso.
-- **Riesgo nuevo, aceptado:** ligar por el correo confía en que el correo de la ficha sea de esa persona. Si alguien hizo
+- **Con PIN y el correo sin comprobar, no (1 ene 2027).** En `/socios/registro` cualquiera escribe cualquier correo: una ficha
+  con el PIN de alguien y un correo que nadie comprobó ya no se liga sola, ni el código sale a ese correo (lo da una
+  vendedora en persona; la pantalla le avisa que pregunte de quién es ese PIN). Si la cuenta no es suya, la dueña del correo
+  toca **«Crear una cuenta aparte»**: la otra ficha no se toca y queda una nota para el equipo.
+- **No se quita la única entrada (1 ene 2027).** «Quitar mi Google» sale solo si queda un PIN que abre o una contraseña.
+  Gerencia sí puede quitarlo desde la ficha.
+- **Riesgo que queda, aceptado:** una ficha **sin PIN** sí se liga sola por el correo. Ligar por el correo confía en que el correo de la ficha sea de esa persona. Si alguien hizo
   que se guardara en una ficha el correo de otra persona (por ejemplo, se lo dictó a Juan), la dueña de ese correo entra
   a esa ficha con su Google (ve lo de esa ficha, que no es suyo) y lo que haga después queda en una ficha cuyo celular es
-  de quien la creó, que podría pedir en la tienda un código «cambiar» con ese celular. Defensas: solo si la ficha no tiene usuario y nadie más
-  tiene ese correo; el aviso por correo; el registro; «Quitar Google». Se puede apagar volviendo a exigir el código.
-- Pruebas: `dcasa_google/tests/test_sin_freno.py`.
+  de quien la creó, que podría pedir en la tienda un código «cambiar» con ese celular. Defensas: solo si la ficha no tiene usuario ni un PIN con el
+  correo sin comprobar, y nadie más tiene ese correo; el aviso por correo; el registro; «Quitar Google». Se puede apagar volviendo a exigir el código.
+- Pruebas: `dcasa_google/tests/test_sin_freno.py` y `test_revision.py`.
 
 ## Cómo funciona por dentro
 
