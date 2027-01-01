@@ -132,6 +132,16 @@ La receta completa, la que se usó en los despliegues 31 a 47, está en un solo 
 
 ## Bitácora de sesiones
 
+### 2026-12-31: privacidad de la compra sin cuenta y el MCP de la Zona sin frenos (PR 195; en producción desde el 2027-01-01, 6:13 a. m., run 53128825881; Juan, run 53130539335)
+
+- **Privacidad** (`dcasa_contactos`, `website_dcasa`): el dueño de un celular ya no ve la compra que otra persona hizo sin
+  cuenta con ese número: portal, carrito, pago exprés y opiniones.
+- **Por MCP**, para quien tiene Zona de Ataque o Gerencia: `enviar_enlace_de_pago` también en conversaciones regulares; si faltan
+  datos sale `/mi-compra` y los pone el cliente (el agente no ve esa dirección); sin espera de horas y con sus ofertas
+  completas; `descartar_en_bloque`. Siguen «No contactar», el tope sin respuesta y las 24 horas de Meta. Vendedoras: igual.
+- **Zona de Ataque:** mientras llega la lista filtrada ya no dice «no hay clientes».
+- Aprobado por la persona dueña el 2026-12-31. Quedan fuera, con su sí aparte, los dos detalles de Google (`dcasa_google`).
+
 ### 2026-12-30: «A dónde no vamos» (PR 194; en producción desde el 2026-12-31, 1:15 a. m., run 52913756369; Juan, run 52915601283)
 
 - Módulos: `dcasa_envios` (el modelo y la pantalla), `dcasa_conversaciones` (estado `no_vamos` de `cotizar_envio`),

@@ -24,7 +24,7 @@ import time
 from odoo import http
 from odoo.addons.auth_oauth.controllers.main import OAuthController, OAuthLogin
 from odoo.addons.dcasa_mi_cuenta.controllers.main import DATOS, INICIO, _redirect_seguro
-from odoo.addons.dcasa_socios.controllers.main import SESSION_AVISO, SESSION_SOCIO
+from odoo.addons.dcasa_socios.controllers.main import SESSION_AVISO, SESSION_SOCIO, socio_por_pin
 from odoo.exceptions import AccessDenied, UserError
 from odoo.http import request
 
@@ -34,6 +34,7 @@ from ..models.google import (
     TEXTO_CODIGO_PEDIDO,
     TEXTO_ESPERA,
     TEXTO_NO_SIRVE,
+    CorreoSinProbar,
     GoogleNoListo,
 )
 from ..models.google_api import ErrorDeGoogle
@@ -176,7 +177,7 @@ class MiCuentaGoogle(http.Controller):
             return self._abrir_sesion(usuario, viaje['volver'], '¡Listo! Entraste con tu cuenta de Google.')
         # Sin código cuando el correo que Google verificó es el de UNA ficha sin cuenta (el de siempre: Juan o la tienda
         # ya lo tenían). Si algo no cuadra, sigue el camino de siempre (celular y código).
-        ficha = self._google()._ficha_del_correo_verificado(identidad)
+        ficha = self._google()._ficha_del_correo_verificado(identidad, socio=socio_por_pin())
         if ficha:
             try:
                 usuario = self._google()._ligar(ficha, identidad, 'google', _ip(), _agente())
@@ -269,7 +270,7 @@ class MiCuentaGoogle(http.Controller):
 
     @http.route(f'{RUTA}/crear', type='http', auth='public', website=True, methods=['POST'], sitemap=False,
                 captcha='google_crear')
-    def crear(self, **kwargs):
+    def crear(self, aparte='', **kwargs):
         identidad = self._identidad()
         if not identidad:
             return request.redirect(INICIO)
@@ -277,10 +278,11 @@ class MiCuentaGoogle(http.Controller):
         # política de privacidad y los términos», con los enlaces. Ninguna regla del repositorio pide una casilla para
         # la cuenta de la tienda (los términos del programa Socios sí la piden, en /socios/registro, y no cambian).
         try:
-            usuario = self._google()._crear_cuenta(identidad, _ip(), _agente())
+            usuario = self._google()._crear_cuenta(identidad, _ip(), _agente(), aparte=aparte == '1')
         except UserError as error:
             return self._render('dcasa_google.google_vincular', {
-                'identidad': identidad, 'correos': self._google()._correos_activos(), 'error': error.args[0]})
+                'identidad': identidad, 'correos': self._google()._correos_activos(), 'error': error.args[0],
+                'aparte': isinstance(error, CorreoSinProbar)})
         return self._abrir_sesion(usuario, identidad.get('volver'),
                                   '¡Listo! Creamos tu cuenta con tu Google. Para ganar puntos, hazte socio desde '
                                   '«Mis datos».')

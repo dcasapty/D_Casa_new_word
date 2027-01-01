@@ -11,6 +11,12 @@ la producción. Apruébalo y punto.»); la revisión adversarial no se salta (re
 **Excepción desde el 2026-11-20: todo cambio de diseño se le muestra en capturas antes/después y espera su «sí»** («antes de cualquier cosa o
 cambio en el diseño me gustaría verlo antes»; ver LEEME_PRIMERO §2).
 
+## Estado al 2027-01-01: privacidad y MCP de la Zona en producción (PR 195)
+
+Publicado con Juan (bitácora del 2026-12-31). Lo que sigue, cada cosa con su sí: los dos detalles de Google
+(`_ficha_del_correo_verificado` y `_quitar`); `enviar_pago_por_qr` en una zona sin tarifa (puede salir sin cobrar el envío); y la
+lista cerrada de enlaces para Juan (hoy la guardia solo mira el dominio).
+
 ## Estado al 2026-12-30: «A dónde no vamos» (Envíos; PR 194, en producción desde el 2026-12-31)
 
 La lista de lugares y zonas a donde no se entrega, que llena Gerencia; Juan lo dice con educación y la web no deja pagar a
@@ -158,7 +164,10 @@ antes de trabajar un punto, mirar si ya se hizo.
   entran solos a la Zona? ¿Cuáles ventas web fueron de prueba? ¿Cómo se paga a la persona de la Zona?
   ([relevo del 21 dic](historico/RELEVO_2026-12-21.md), §7)
 - ¿La Zona también mueve tarjetas del tablero de entregas?
-- ¿Se queda ligar Google sin código por el correo de la ficha? (riesgo en [MI_CUENTA_GOOGLE.md](MI_CUENTA_GOOGLE.md))
+- ¿Se queda ligar Google sin código por el correo de una ficha **sin PIN**? (con PIN ya no, 1 ene 2027; riesgo en [MI_CUENTA_GOOGLE.md](MI_CUENTA_GOOGLE.md))
+- Google, lo que dejó abierto la revisión del 1 ene 2027 (ya estaba; nada urgente): quien se registró con contraseña usando el correo
+  de otra persona le impide a ella ligar o crear su cuenta (le queda recuperar la contraseña); el enlace «Verificar mi correo» que
+  otra persona confirma por error; y la compra sin sesión que va a la otra ficha con el mismo correo.
 - Plantillas oficiales: el tope diario y «Exige stock y publicado» en `si_lo_tenemos` y `ya_llego`.
 - El ritmo del QR y si las respuestas en vivo se saltan su freno.
 - ¿Otros cierres también anulan cotizaciones? ¿Empresas y deudores fuera de las olas de invitación?

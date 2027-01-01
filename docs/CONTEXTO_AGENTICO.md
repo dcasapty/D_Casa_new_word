@@ -3432,3 +3432,16 @@ mientras una petición de `controllers/imagen.py` buscaba un adjunto). No lo cau
   0 pruebas y parece que pasó. Mirar siempre cuántas corrieron.
 - Desplegar a producción (run 52913756369, 557f1bc2): 0 fallas de 13036; `/dcasa/salud` sin contestar de las 1:13 a las
   1:14 a. m., cerca de minuto y medio (medido cada 15 s). Juan: run 52915601283.
+
+## 2027-01-01: publicación del PR 195 y por qué hicieron falta cinco corridas
+
+- 52985394212: una prueba de voz con carrera y la lista vacía antes del filtro (esta era un defecto de verdad).
+- 53033450852: la descripción de una herramienta MCP pasó de 700 letras. Si se toca una descripción, correr
+  `dcasa_brian/tests/test_herramientas.py` antes de la corrida completa.
+- 53051838465: se cerró el Chrome de la máquina (`WebSocketConnectionClosedException` en `_wait_ready`). Se repite el trabajo
+  sobre el mismo commit; si cae otra vez en el mismo punto, es una falla real.
+- **La última noche del mes** (7 p. m. a 12 de Panamá) `test_mermas_en_computadora_y_celular` salía vacía: «Este mes» lo calcula
+  el navegador (UTC) y lo convierte el servidor con la hora del usuario. Lo avisó Baby Caleb por Chatman; el usuario de la prueba
+  va en UTC. En la tienda los dos van en hora de Panamá.
+- 53074303313: en verde. El aviso programado para la 1:05 a. m. llegó a la sesión casi a las 6: **un recordatorio no asegura la
+  hora**. Cupo antes de abrir; si no, se esperaba a la noche.

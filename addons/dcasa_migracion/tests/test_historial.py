@@ -94,8 +94,9 @@ class TestHistorialDelAno(TransactionCase):
     def test_la_numeracion_nueva_sigue_desde_la_ultima(self):
         H.cargar_facturas(self.env, self.clientes, 'cliente', H.Presupuesto())
         cliente = self._ficha(90001)
+        # Con fecha del año de los ejemplos: Odoo numera por año y, con la de hoy, el 1 de enero vuelve a 00001.
         nueva = self.env['account.move'].create({
-            'move_type': 'out_invoice', 'partner_id': cliente.id,
+            'move_type': 'out_invoice', 'partner_id': cliente.id, 'invoice_date': '2026-12-31',
             'invoice_line_ids': [(0, 0, {'name': 'x', 'quantity': 1, 'price_unit': 1})]})
         nueva.action_post()
         self.assertEqual(nueva.name, 'INV/2026/90005', 'Sigue donde quedó la última factura cargada')
