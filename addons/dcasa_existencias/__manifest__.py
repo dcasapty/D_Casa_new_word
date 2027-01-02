@@ -21,7 +21,7 @@ Control de lo que sale o cambia en la bodega sin una venta (etapa 4 de PRIORIDAD
 * **Alertas diarias por Telegram a Gerencia** (stock bajo, ajustes grandes, cierre de mes y mermas sobre el tope):
   apagadas de fábrica y sin umbrales: cada una sale solo si la dueña la enciende y pone su umbral.
 """,
-    'version': '19.0.1.0.0',
+    'version': '19.0.1.1.0',
     'category': 'Inventory/Inventory',
     'author': "D'CASA Panamá",
     'website': 'https://dcasapty.com',

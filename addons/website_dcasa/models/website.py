@@ -347,6 +347,7 @@ class Website(models.Model):
             and producto.type != 'combo'
             and not producto.optional_product_ids
             and (precio is None or precio or not self.prevent_zero_price_sale)
+            and not producto._is_sold_out()   # en cero no se vende en la web (dcasa_catalogo/models/apartados.py)
         )
 
     def _dcasa_resenas(self):

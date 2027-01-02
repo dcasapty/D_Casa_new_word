@@ -5,6 +5,8 @@ tiene apartados: lo que está libre para la venta y lo que está apartado». Un 
 reserva lo que hay en bodega; aquí se prueba que la lista lo dice por producto y por variante, que al anular el pedido
 vuelve a quedar libre, que lo confirmado sin existencias no se inventa como apartado y que al cliente nunca le llega.
 """
+from unittest.mock import patch
+
 from odoo import Command
 from odoo.exceptions import AccessError, UserError, ValidationError
 from odoo.tests import TransactionCase, new_test_user, tagged
@@ -74,8 +76,10 @@ class TestApartadoYLibre(DatosApartado, TransactionCase):
         self.assertEqual(self.cifras(self.cama), (5, 0, 5))
 
     def test_lo_confirmado_sin_existencias_no_se_inventa_como_apartado(self):
-        """No hay Twin en bodega: el pedido no puede reservar nada. No sale como apartado (lo dice «Previsto»)."""
-        self.pedido((self.v['Zztwin ap'], 1))
+        """No hay Twin en bodega: lo que se vende con permiso no puede reservar nada. No sale como apartado (lo dice
+        «Previsto»)."""
+        with patch.object(type(self.env['sale.order']), '_dcasa_apartado_permitido', return_value=True):
+            self.pedido((self.v['Zztwin ap'], 1))
         self.assertEqual(self.cifras(self.cama), (5, 0, 5))
         self.assertEqual(self.v['Zztwin ap'].virtual_available, -1, '«Previsto» sí lo cuenta')
 
@@ -161,11 +165,44 @@ class TestNoSeVendeLoApartado(DatosApartado, TransactionCase):
         with self.assertRaisesRegex(UserError, 'no disponibles por estar apartados'):
             self.borrador((queen, 1), user_id=vendedora.id).with_user(vendedora).action_confirm()
 
-    def test_sin_nada_apartado_todo_sigue_como_antes(self):
-        """Sin existencias confirmadas (Twin en cero) y sin apartados: se vende como siempre."""
+    def test_lo_que_esta_en_cero_no_se_vende_aunque_nadie_lo_aparto(self):
+        """Dueño, 2027-01-02: se estaba facturando lo que estaba en cero y las existencias quedaban en negativo."""
         orden = self.borrador((self.v['Zztwin ap'], 2))
+        with self.assertRaisesRegex(UserError, 'sin existencias suficientes') as error:
+            orden.action_confirm()
+        self.assertIn('pides 2, quedan 0.', str(error.exception))
+        self.assertNotIn('apartad', str(error.exception), 'nadie lo apartó: no se dice que sí')
+        self.assertEqual(orden.state, 'draft')
+
+    def test_no_se_vende_mas_de_lo_que_hay_y_lo_que_hay_si(self):
+        with self.assertRaisesRegex(UserError, 'pides 6, quedan 5'):
+            self.borrador((self.v['Zzqueen ap'], 6)).action_confirm()
+        justo = self.borrador((self.v['Zzqueen ap'], 5))
+        justo.action_confirm()
+        self.assertEqual(justo.state, 'sale', 'vender la última está bien')
+
+    def test_un_producto_que_no_controla_inventario_se_vende_siempre(self):
+        servicio = self.env['product.product'].create({'name': 'ZZENTREGA', 'type': 'service', 'list_price': 5.0})
+        orden = self.borrador((servicio, 1))
         orden.action_confirm()
         self.assertEqual(orden.state, 'sale')
+
+    def test_apartado_y_en_cero_en_el_mismo_pedido_se_dicen_por_separado(self):
+        queen = self.v['Zzqueen ap']
+        self.pedido((queen, 5))
+        with self.assertRaises(UserError) as error:
+            self.borrador((queen, 1), (self.v['Zztwin ap'], 1)).action_confirm()
+        self.assertIn('no disponibles por estar apartados', str(error.exception))
+        self.assertIn('sin existencias suficientes', str(error.exception))
+
+    def test_la_factura_suelta_de_algo_en_cero_tampoco_se_publica(self):
+        factura = self.env['account.move'].create({
+            'move_type': 'out_invoice', 'partner_id': self.cliente.id,
+            'invoice_line_ids': [Command.create({'product_id': self.v['Zztwin ap'].id, 'quantity': 1,
+                                                 'price_unit': 100.0})]})
+        with self.assertRaisesRegex(UserError, 'sin existencias suficientes'):
+            factura.action_post()
+        self.assertEqual(factura.state, 'draft')
 
     def test_lo_que_confirma_un_pago_nunca_falla(self):
         """La pasarela confirma después de cobrar: eso no se bloquea (un pago nunca falla)."""
@@ -212,15 +249,31 @@ class TestNoSeVendeLoApartado(DatosApartado, TransactionCase):
 
     # ------------------------------------------------------------------ la tienda web
 
-    def test_en_la_tienda_sale_agotado_solo_por_apartados(self):
+    def test_en_la_tienda_sale_agotado_lo_que_no_queda_libre(self):
         queen, twin = self.v['Zzqueen ap'], self.v['Zztwin ap']
         self.cama.allow_out_of_stock_order = True
         self.assertFalse(queen._is_sold_out())
-        self.assertFalse(twin._is_sold_out(), 'sin existencias y sin apartados: se vende como siempre')
+        self.assertTrue(twin._is_sold_out(), 'en cero: «Agotado», aunque diga «Vender sin existencias»')
+        self.assertFalse(self.cama._is_sold_out(), 'la Queen sigue a la venta')
         self.pedido((queen, 5))
         self.assertTrue(queen._is_sold_out(), 'todo apartado: «Agotado»')
-        self.assertFalse(self.cama._is_sold_out(), 'la Twin sigue a la venta')
-        self.assertFalse(twin._is_sold_out())
+        self.assertTrue(self.cama._is_sold_out(), 'ninguna medida queda')
+
+    def test_el_carrito_no_agrega_lo_que_esta_en_cero_ni_mas_de_lo_que_hay(self):
+        self.cama.allow_out_of_stock_order = True
+        carrito, linea = self.borrador(), self.env['sale.order.line']
+        twin, queen = self.v['Zztwin ap'], self.v['Zzqueen ap']
+        cantidad, aviso = carrito._verify_updated_quantity(linea, twin.id, 1, twin.uom_id.id)
+        self.assertEqual(cantidad, 0)
+        self.assertIn('agotado', aviso)
+        cantidad, aviso = carrito._verify_updated_quantity(linea, queen.id, 9, queen.uom_id.id)
+        self.assertEqual(cantidad, 5)
+        self.assertIn('Solo quedan 5', aviso)
+
+    def test_un_carrito_viejo_no_se_paga_si_algo_se_agoto(self):
+        carrito = self.borrador((self.v['Zztwin ap'], 1))
+        with self.assertRaisesRegex(ValidationError, 'se agotó'):
+            carrito._check_cart_is_ready_to_be_paid()
 
     def test_el_carrito_no_agrega_mas_de_lo_libre(self):
         queen = self.v['Zzqueen ap']

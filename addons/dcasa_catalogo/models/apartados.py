@@ -1,22 +1,24 @@
-"""Lo apartado no se vende (pedido del dueño, 2026-12-18).
+"""Lo apartado no se vende (pedido del dueño, 2026-12-18), y lo que está en cero tampoco (2027-01-02).
 
 «Si alguien apartó, el sistema no debería poder vender o decir que están disponibles ciertas mercancías… tanto
 visualmente como en el sistema no se nos debería permitir; debería salir algún tipo de aviso: productos no disponibles
 por estar apartados.»
 
 Un pedido confirmado (apartado, abono o venta por entregar) RESERVA lo que hay en bodega. La regla, en un solo lugar
-(``_dcasa_falta_por_apartado``): un producto que controla inventario y que TIENE algo apartado no se le vende a otro
-más allá de lo libre (existencias − apartado). Si no tiene nada apartado, todo sigue como antes: el catálogo vende «sin
-existencias» porque las existencias no están confirmadas (``allow_out_of_stock_order``), y eso no se toca aquí.
+(``_dcasa_falta_por_apartado``): un producto que controla inventario no se vende más allá de lo libre (existencias −
+apartado), haya o no un apartado de por medio. Hasta el 2027-01-02 lo que no tenía nada apartado se vendía aunque
+estuviera en cero, y las existencias bajaban de cero. Lo decidió el dueño ese día: «que ellos tengan la potestad de
+decidir si lo venden o no; Juan y la tienda, totalmente bloqueados». ``allow_out_of_stock_order`` («Vender sin
+existencias», encendido en todo el catálogo) ya no abre esa puerta.
 
 Dónde se aplica:
 
-* **Tienda web.** El producto sin nada libre por apartados sale «Agotado» (``_is_sold_out``) y no se agrega al carrito
+* **Tienda web.** El producto sin nada libre sale «Agotado» (``_is_sold_out``) y no se agrega al carrito
   más de lo libre (``_verify_updated_quantity``); antes de pagar se revisa otra vez
   (``_check_cart_is_ready_to_be_paid``).
 * **Confirmar un pedido** en el panel (o por Brian, Juan o la Zona): no se confirma y dice qué producto, cuánto pide y
   cuánto queda libre.
-* **Factura suelta** (sin pedido): no se publica con un producto apartado sin libre. La factura de un pedido ya
+* **Factura suelta** (sin pedido): no se publica con un producto sin unidades libres. La factura de un pedido ya
   confirmado no se revisa: ese pedido ya tiene lo suyo reservado.
 * **Al cotizar**: aviso en la línea («solo quedan N libres; M están apartados»), sin bloquear la cotización.
 
@@ -54,10 +56,10 @@ class ProductProductApartados(models.Model):
 
     @api.private
     def _dcasa_falta_por_apartado(self, pedidas):
-        """Lo que no se puede vender por estar apartado. ``pedidas``: ``{variante: unidades}`` (en su unidad).
+        """Lo que no alcanza (en cero o apartado para otro). ``pedidas``: ``{variante: unidades}`` (en su unidad).
 
-        Devuelve una lista de ``(variante, pedidas, libres, apartadas)`` de las que piden más de lo libre y tienen algo
-        apartado. Vacía si todo se puede vender."""
+        Devuelve una lista de ``(variante, pedidas, libres, apartadas)`` de las que piden más de lo libre. Vacía si todo
+        se puede vender."""
         controladas = self.browse([p.id for p in pedidas if p.is_storable])
         if not controladas:
             return []
@@ -66,28 +68,39 @@ class ProductProductApartados(models.Model):
         for variante in controladas:
             apartado, libre = cuentas[variante.id]
             cantidad = pedidas[variante]
-            if apartado > 0 and cantidad > max(libre, 0.0):
+            if cantidad > max(libre, 0.0):
                 faltan.append((variante, cantidad, max(libre, 0.0), apartado))
         return faltan
 
     @api.model
     def _dcasa_texto_apartados(self, faltan):
-        renglones = [
+        """El aviso: primero lo apartado para otros pedidos y después lo que simplemente no alcanza."""
+        apartados = [
             self.env._('%(producto)s: pides %(pides)s, quedan %(libres)s libres (%(apartadas)s apartadas para otros '
                        'pedidos).', producto=variante.display_name, pides=_unidades(pedidas),
                        libres=_unidades(libres), apartadas=_unidades(apartadas))
-            for variante, pedidas, libres, apartadas in faltan]
-        return self.env._('Productos no disponibles por estar apartados:\n%s\n\nPara venderlos, primero hay que '
-                          'liberar el apartado (anular o cambiar ese pedido).', '\n'.join(renglones))
+            for variante, pedidas, libres, apartadas in faltan if apartadas > 0]
+        agotados = [
+            self.env._('%(producto)s: pides %(pides)s, quedan %(libres)s.', producto=variante.display_name,
+                       pides=_unidades(pedidas), libres=_unidades(libres))
+            for variante, pedidas, libres, apartadas in faltan if apartadas <= 0]
+        bloques = []
+        if apartados:
+            bloques.append(self.env._(
+                'Productos no disponibles por estar apartados:\n%s\n\nPara venderlos, primero hay que liberar el '
+                'apartado (anular o cambiar ese pedido).', '\n'.join(apartados)))
+        if agotados:
+            bloques.append(self.env._('Productos sin existencias suficientes en el sistema:\n%s',
+                                      '\n'.join(agotados)))
+        return '\n\n'.join(bloques)
 
     def _is_sold_out(self):
-        """En la tienda: sin nada libre por apartados, «Agotado» aunque el catálogo venda sin existencias."""
+        """En la tienda: sin nada libre, «Agotado», aunque el catálogo diga «Vender sin existencias»."""
         if super()._is_sold_out():
             return True
         if not self.is_storable:
             return False
-        apartado, libre = self._dcasa_apartado_y_libre()[self.id]
-        return apartado > 0 and libre <= 0
+        return self._dcasa_apartado_y_libre()[self.id][1] <= 0
 
 
 class ProductTemplateApartados(models.Model):
@@ -137,7 +150,7 @@ class SaleOrderApartados(models.Model):
         return _pedidas_de(self.order_line)
 
     def _dcasa_apartado_permitido(self, faltan):
-        """¿Gerencia permitió vender esto aunque esté apartado? Aquí nunca: lo llena ``dcasa_existencias``."""
+        """¿Gerencia permitió vender esto aunque no quede libre? Aquí nunca: lo llena ``dcasa_existencias``."""
         return False
 
     def _dcasa_frenar_por_apartado(self, faltan):
@@ -145,14 +158,12 @@ class SaleOrderApartados(models.Model):
         raise UserError(self.env['product.product']._dcasa_texto_apartados(faltan))
 
     def _verify_updated_quantity(self, order_line, product_id, new_qty, uom_id, **kwargs):
-        """Carrito de la tienda: lo apartado no se agrega aunque el catálogo venda sin existencias."""
+        """Carrito de la tienda: no se agrega más de lo libre, aunque el catálogo diga «Vender sin existencias»."""
         cantidad, aviso = super()._verify_updated_quantity(order_line, product_id, new_qty, uom_id, **kwargs)
         producto = self.env['product.product'].browse(product_id)
         if not producto.is_storable or cantidad <= 0:
             return cantidad, aviso
         apartado, libre = producto._dcasa_apartado_y_libre()[producto.id]
-        if apartado <= 0:
-            return cantidad, aviso
         uom = self.env['uom.uom'].browse(uom_id)
         libre = producto.uom_id._compute_quantity(max(libre, 0.0), uom, round=False) if uom else max(libre, 0.0)
         en_otras = sum(ln.product_uom_qty for ln in self._get_common_product_lines(product_id) if ln != order_line)
@@ -160,17 +171,22 @@ class SaleOrderApartados(models.Model):
         if cantidad <= permitida:
             return cantidad, aviso
         if permitida > 0:
-            return permitida, self.env._('Solo quedan %(libres)s de %(producto)s: lo demás está apartado.',
-                                         libres=permitida, producto=producto.display_name)
-        return 0, self.env._('%s no está disponible: está apartado.', producto.display_name)
+            if apartado > 0:
+                return permitida, self.env._('Solo quedan %(libres)s de %(producto)s: lo demás está apartado.',
+                                             libres=permitida, producto=producto.display_name)
+            return permitida, self.env._('Solo quedan %(libres)s de %(producto)s.', libres=permitida,
+                                         producto=producto.display_name)
+        if apartado > 0:
+            return 0, self.env._('%s no está disponible: está apartado.', producto.display_name)
+        return 0, self.env._('%s no está disponible: está agotado.', producto.display_name)
 
     def _check_cart_is_ready_to_be_paid(self):
         for orden in self:
             faltan = self.env['product.product']._dcasa_falta_por_apartado(_pedidas_de(orden.order_line))
             if faltan:
                 raise ValidationError(self.env._(
-                    'Algo de tu carrito ya no está disponible (está apartado): %s. Quítalo o cambia la cantidad para '
-                    'poder pagar.', ', '.join(variante.display_name for variante, *_resto in faltan)))
+                    'Algo de tu carrito ya no está disponible (se agotó o está apartado): %s. Quítalo o cambia '
+                    'la cantidad para poder pagar.', ', '.join(variante.display_name for variante, *_resto in faltan)))
         return super()._check_cart_is_ready_to_be_paid()
 
 
@@ -187,7 +203,8 @@ class SaleOrderLineApartados(models.Model):
         faltan = self.env['product.product']._dcasa_falta_por_apartado(pedidas)
         if not faltan:
             return None
-        return {'warning': {'title': self.env._('Producto apartado'),
+        apartado = any(falta[3] > 0 for falta in faltan)
+        return {'warning': {'title': self.env._('Producto apartado') if apartado else self.env._('Sin existencias'),
                             'message': self.env['product.product']._dcasa_texto_apartados(faltan)}}
 
 
@@ -195,7 +212,7 @@ class AccountMoveApartados(models.Model):
     _inherit = 'account.move'
 
     def action_post(self):
-        """Factura suelta (sin pedido): lo apartado no se factura a otro. La de un pedido ya tiene lo suyo."""
+        """Factura suelta (sin pedido): no se factura lo que no queda libre. La de un pedido ya tiene lo suyo."""
         for factura in self.filtered(lambda m: m.move_type == 'out_invoice'):
             sueltas = factura.invoice_line_ids.filtered(lambda ln: not ln.sale_line_ids)
             faltan = self.env['product.product']._dcasa_falta_por_apartado(_pedidas_de(sueltas))
@@ -209,7 +226,7 @@ class AccountMoveApartados(models.Model):
         return _pedidas_de(self.invoice_line_ids.filtered(lambda ln: not ln.sale_line_ids))
 
     def _dcasa_apartado_permitido(self, faltan):
-        """¿Gerencia permitió facturar esto aunque esté apartado? Aquí nunca: lo llena ``dcasa_existencias``."""
+        """¿Gerencia permitió facturar esto aunque no quede libre? Aquí nunca: lo llena ``dcasa_existencias``."""
         return False
 
     def _dcasa_frenar_por_apartado(self, faltan):

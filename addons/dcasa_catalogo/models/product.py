@@ -1,12 +1,12 @@
 from odoo import api, fields, models
 from odoo.addons.dcasa_base.disponibilidad import AGOTADO, DISPONIBLE, POCAS, etiqueta_existencias
 from odoo.fields import Domain
+from odoo.http import request
 
 # Lo que lee el cliente en la ficha de la tienda (nunca el número de existencias).
 TEXTOS_DISPONIBILIDAD = {DISPONIBLE: 'Disponible', POCAS: 'Quedan pocas', AGOTADO: 'Agotado'}
 # Lo mismo para Google (datos estructurados de la ficha, website_dcasa/models/producto.py): la página y el JSON-LD
-# tienen que decir lo mismo. «Quedan pocas» es LimitedAvailability; «Agotado», OutOfStock (como dice la ficha, aunque
-# se pueda pedir y confirmar por WhatsApp).
+# tienen que decir lo mismo. «Quedan pocas» es LimitedAvailability; «Agotado», OutOfStock (como dice la ficha).
 DISPONIBILIDAD_SCHEMA = {
     DISPONIBLE: 'https://schema.org/InStock',
     POCAS: 'https://schema.org/LimitedAvailability',
@@ -187,6 +187,13 @@ class ProductTemplate(models.Model):
             plantilla = variante.product_tmpl_id if variante else product_or_template
             ficha = plantilla._dcasa_disponibilidad_ficha(variante)
             info.update(dcasa_disponibilidad=ficha['estado'], dcasa_disponibilidad_texto=ficha['texto'])
+            if info.get('is_storable'):
+                # Lo que está en cero no se vende en la web (2027-01-02): con esto el JavaScript de Odoo quita el botón
+                # y no deja pedir más de lo que queda. El servidor lo revisa otra vez (``apartados.py``).
+                info['allow_out_of_stock_order'] = False
+                if variante:
+                    info['cart_qty'] = variante.sudo().uom_id._compute_quantity(
+                        request.cart._get_cart_qty(variante.id), to_unit=uom) if request else 0.0
         return info
 
 

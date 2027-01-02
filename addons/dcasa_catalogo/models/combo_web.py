@@ -124,14 +124,9 @@ class ProductProduct(models.Model):
         return aplican
 
     def _dcasa_combo_web_agotado(self):
-        """¿Esta pieza del combo se agotó? La regla de la tienda para vender (``_is_sold_out`` de website_sale_stock:
-        sin existencias y sin permiso de vender así) **o**, en un colchón, que no quede una sola unidad libre
-        (``free_qty`` ≤ 0: las existencias menos lo reservado, de todos los almacenes; la misma cuenta de la etiqueta
-        «Agotado» de la ficha y del panel «Armar combo»), aunque el producto esté en «Vender sin existencias».
-
-        La cama no pasa por la segunda: «Solo la cama» se sigue vendiendo como el sitio vende hoy (una cama sin
-        unidades con permiso de vender así se agrega y se confirma por WhatsApp); lo que no se ofrece es el colchón del
-        combo que no se puede entregar."""
+        """¿Esta pieza del combo se agotó? La regla de la tienda para vender (``_is_sold_out``: sin unidades libres no
+        se vende en la web, ``apartados.py``) **o**, en un colchón, que no quede una sola libre (``free_qty`` ≤ 0: la
+        misma cuenta de la etiqueta «Agotado» de la ficha y del panel «Armar combo»)."""
         self.ensure_one()
         if self._is_sold_out():
             return True

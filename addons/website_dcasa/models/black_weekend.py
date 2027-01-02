@@ -322,6 +322,7 @@ class Website(models.Model):
             and not producto.optional_product_ids
             and all(linea.attribute_id.create_variant == 'always' for linea in lineas)
             and not any(lineas.product_template_value_ids.mapped('is_custom'))
+            and not variante._is_sold_out()
         )
 
     def _dcasa_bw_whatsapp(self, producto, codigo):

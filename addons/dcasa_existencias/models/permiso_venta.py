@@ -1,4 +1,6 @@
-"""Permiso de Gerencia para vender lo apartado: «Ventas por permitir» (aprobado por el dueño, 2026-12-26).
+"""Permiso de Gerencia para vender lo que no queda libre: «Ventas por permitir» (dueño, 2026-12-26 y 2027-01-02).
+
+Desde el 2027-01-02 vale también para lo que está en cero sin que nadie lo tenga apartado.
 
 El freno «Lo apartado no se vende» (``dcasa_catalogo/models/apartados.py``) se queda. Pero el inventario del sistema
 todavía no coincide con la bodega: la cama sí está, el sistema dice que no queda libre y Caja no puede cobrar. Entonces:
@@ -89,7 +91,7 @@ def hace(env, cuando, ahora=None):
 
 class DcasaPermisoVenta(models.Model):
     _name = 'dcasa.permiso.venta'
-    _description = 'Venta por permitir (lo apartado, con permiso de Gerencia)'
+    _description = 'Venta por permitir (sin unidades libres, con permiso de Gerencia)'
     _order = 'id desc'
     _rec_name = 'referencia'
 
@@ -116,7 +118,8 @@ class DcasaPermisoVenta(models.Model):
     linea_ids = fields.One2many('dcasa.permiso.venta.linea', 'permiso_id', 'Productos')
     resumen = fields.Text('Qué se pide', compute='_compute_resumen',
                           groups='dcasa_base.group_gerencia,base.group_system',
-                          help='Lo que lee Gerencia en la ficha: producto, cuántas pide y para quién está apartado.')
+                          help='Lo que lee Gerencia en la ficha: producto, cuántas pide, cuántas quedan y para quién '
+                               'está apartado, si lo está.')
     company_id = fields.Many2one('res.company', required=True, readonly=True, default=lambda self: self.env.company)
 
     _uno_abierto_por_pedido = models.UniqueIndex(
@@ -131,11 +134,17 @@ class DcasaPermisoVenta(models.Model):
         for permiso in self:
             bloques = []
             for linea in permiso.sudo().linea_ids:
-                bloques.append(self.env._(
-                    '%(producto)s\nPide %(pide)s. El sistema dice: %(existencias)s en bodega, %(libres)s libres.\n'
-                    'Está apartado para:\n%(para)s', producto=linea.producto_id.display_name,
-                    pide=unidades(linea.cantidad), existencias=unidades(linea.existencias),
-                    libres=unidades(linea.libres), para=linea.apartado_para or self.env._('(ya no aparece apartado)')))
+                bloque = self.env._(
+                    '%(producto)s\nPide %(pide)s. El sistema dice: %(existencias)s en bodega, %(libres)s libres.',
+                    producto=linea.producto_id.display_name, pide=unidades(linea.cantidad),
+                    existencias=unidades(linea.existencias), libres=unidades(linea.libres))
+                if linea.apartado_para:
+                    para = self.env._('Está apartado para:\n%s', linea.apartado_para)
+                elif linea.apartadas > 0:
+                    para = self.env._('Estaba apartado para otro pedido; ya no aparece.')
+                else:
+                    para = self.env._('Nadie lo tiene apartado: en el sistema no quedan suficientes.')
+                bloques.append(f'{bloque}\n{para}')
             permiso.resumen = '\n\n'.join(bloques)
 
     # ------------------------------------------------------------------
@@ -183,7 +192,7 @@ class DcasaPermisoVenta(models.Model):
     @api.model
     def _exigir_gerencia(self):
         if not self._puede_decidir():
-            raise AccessError(self.env._('Permitir o negar la venta de algo apartado lo hace solo Gerencia.'))
+            raise AccessError(self.env._('Permitir o negar una venta sin unidades libres lo hace solo Gerencia.'))
 
     @api.model
     def _gerentes(self):
@@ -270,7 +279,7 @@ class DcasaPermisoVenta(models.Model):
         Corre como quien pide: comprueba que es una persona del equipo y que puede editar el pedido ANTES del sudo."""
         if not self._es_persona():
             raise AccessError(self.env._(
-                'El permiso para vender lo apartado lo pide una persona del equipo desde el panel.'))
+                'El permiso de Gerencia para vender lo pide una persona del equipo desde el panel.'))
         objetivo = objetivo.with_env(self.env)
         objetivo.ensure_one()
         objetivo.check_access('write')
@@ -278,7 +287,7 @@ class DcasaPermisoVenta(models.Model):
             raise UserError(self.env._('El permiso se pide para una venta que todavía no se confirma.'))
         faltan = self._faltan_de(objetivo)
         if not faltan:
-            raise UserError(self.env._('Ya no hay nada apartado que frene esta venta: confírmala como siempre.'))
+            raise UserError(self.env._('Ya no hay nada que frene esta venta: confírmala como siempre.'))
         campo = self._campo_de(objetivo)
         huella = self._huella_de(objetivo)
         # El pedido bloqueado: dos personas que piden a la vez no dejan dos permisos abiertos.
@@ -295,7 +304,7 @@ class DcasaPermisoVenta(models.Model):
             'linea_ids': [(0, 0, valores) for valores in self._valores_de_lineas(objetivo, faltan)],
         })
         objetivo.message_post(
-            body=permiso._nota(self.env._('Se pidió permiso a Gerencia para vender lo apartado')),
+            body=permiso._nota(self.env._('Se pidió permiso a Gerencia para vender sin unidades libres')),
             subtype_xmlid='mail.mt_note', author_id=self.env.user.partner_id.id)
         permiso = permiso.with_env(self.env)
         if not self._puede_decidir():
@@ -404,7 +413,8 @@ class DcasaPermisoVenta(models.Model):
             'linea_ids': [(0, 0, valores) for valores in self._valores_de_lineas(objetivo, faltan)],
         })
         objetivo.message_post(
-            body=permiso._nota(self.env._('Se vendió lo apartado con el permiso de Gerencia de hoy para ese producto')),
+            body=permiso._nota(self.env._(
+                'Se vendió sin unidades libres, con el permiso de Gerencia de hoy para ese producto')),
             subtype_xmlid='mail.mt_note', author_id=self.env.user.partner_id.id)
         return True
 
@@ -453,8 +463,8 @@ class DcasaPermisoVenta(models.Model):
             raise RedirectWarning(f'{texto}\n\n{extra}', accion.id, boton, {
                 'active_id': objetivo.id, 'active_ids': objetivo.ids, 'active_model': objetivo._name})
         if decide:   # así se llama el botón de arriba del pedido o de la factura para Gerencia
-            boton = (self.env._('Vender lo apartado') if objetivo._name == 'sale.order'
-                     else self.env._('Facturar lo apartado'))
+            boton = (self.env._('Decidir esta venta') if objetivo._name == 'sale.order'
+                     else self.env._('Decidir esta factura'))
         raise UserError(self.env._('%(texto)s\n\n%(extra)s Abre %(venta)s y toca «%(boton)s».', texto=texto,
                                    extra=extra, venta=self._referencia_de(objetivo), boton=boton))
 
@@ -473,7 +483,7 @@ class DcasaPermisoVenta(models.Model):
         self.ensure_one()
         return {'type': 'ir.actions.act_window', 'res_model': self._name, 'res_id': self.id, 'view_mode': 'form',
                 'views': [(self.env.ref('dcasa_existencias.permiso_venta_ficha').id, 'form')], 'target': 'new',
-                'name': self.env._('¿Vendemos lo apartado?'),
+                'name': self.env._('¿Permites esta venta?'),
                 # Los botones de la ficha heredan este contexto: así saben si al terminar recargan o solo cierran.
                 'context': {SIN_RECARGA: bool(self.env.context.get(SIN_RECARGA))}}
 
@@ -550,7 +560,7 @@ class DcasaPermisoVenta(models.Model):
         nuevos = [f[0].display_name for f in faltan if f[0] not in permiso.linea_ids.producto_id]
         if nuevos:
             self._cerrar('cambio')
-            return self.env._('Ahora también está apartado %s: hay que pedir el permiso otra vez. No se vendió.',
+            return self.env._('Ahora tampoco queda libre %s: hay que pedir el permiso otra vez. No se vendió.',
                               ', '.join(nuevos))
         orden = objetivo if objetivo._name == 'sale.order' else None
         for linea in permiso.linea_ids:
@@ -570,7 +580,7 @@ class DcasaPermisoVenta(models.Model):
             permiso.write({'vendida_en': fields.Datetime.now()})
         if por_hoy:
             self.env['dcasa.permiso.venta.hoy']._dar(permiso)
-        objetivo.message_post(body=self._nota(self.env._('Gerencia permitió vender lo apartado')),
+        objetivo.message_post(body=self._nota(self.env._('Gerencia permitió vender sin unidades libres')),
                                      subtype_xmlid='mail.mt_note', author_id=self.env.user.partner_id.id)
         self._avisar_a_quien_pidio(self.env._('Gerencia dijo que sí: %s ya quedó confirmada.', self.referencia))
         return ''
@@ -583,9 +593,9 @@ class DcasaPermisoVenta(models.Model):
                            'decidido_en': fields.Datetime.now(), 'nota_gerencia': nota or False})
         objetivo = self._objetivo()
         if objetivo:
-            objetivo.message_post(body=self._nota(self.env._('Gerencia no permitió vender lo apartado')),
+            objetivo.message_post(body=self._nota(self.env._('Gerencia no permitió vender sin unidades libres')),
                                   subtype_xmlid='mail.mt_note', author_id=self.env.user.partner_id.id)
-        texto = self.env._('Gerencia dijo que no se vende lo apartado en %s.', self.referencia)
+        texto = self.env._('Gerencia dijo que no a la venta %s.', self.referencia)
         self._avisar_a_quien_pidio(f'{texto} {nota}' if nota else texto)
 
     # --- Desde la ficha (el formulario que ve Gerencia) ------------------
@@ -800,7 +810,7 @@ class DcasaPermisoVentaLinea(models.Model):
             raise UserError(self.env._(
                 '%s está repartido en varias ubicaciones: corrige sus existencias en Inventario físico. Deja la '
                 'casilla vacía para permitir la venta.', producto.display_name))
-        motivo = self.env._('Gerencia contó al permitir la venta de lo apartado (%s)', permiso.referencia)
+        motivo = self.env._('Gerencia contó al permitir una venta (%s)', permiso.referencia)
         quant = self.env['stock.quant'].with_context(inventory_mode=True).create({
             'product_id': producto.id, 'location_id': ubicacion.id, 'inventory_quantity': nueva})
         quant.with_context(inventory_name=motivo, dcasa_origen='permiso').action_apply_inventory()
@@ -816,7 +826,7 @@ class DcasaPermisoVentaLinea(models.Model):
 class DcasaPermisoVentaHoy(models.Model):
     """El permiso del día: «Sí, y no me preguntes más por este producto hoy»."""
     _name = 'dcasa.permiso.venta.hoy'
-    _description = 'Permiso del día para vender un producto apartado'
+    _description = 'Permiso del día para vender un producto sin unidades libres'
     _order = 'dia desc, id desc'
     _rec_name = 'producto_id'
 

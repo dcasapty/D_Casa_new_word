@@ -12,7 +12,8 @@ Las dos reglas, en un solo lugar:
    le muestra al cliente cuánto le queda; pasada la hora ya no deja pagar y le dice que le pida uno nuevo a su
    vendedora. Sacar el enlace otra vez le da otras horas completas. Una venta a la que nunca se le sacó un enlace no
    tiene vencimiento: todo sigue como hoy (la cotización que se manda por correo, la tienda web).
-2. **No se cobra lo agotado.** Antes de abrir el pago de una COTIZACIÓN con enlace se mira, producto por producto, lo
+2. **No se cobra lo agotado.** Antes de abrir el pago en línea de una COTIZACIÓN (con enlace o mandada por correo,
+   desde el 2027-01-02) se mira, producto por producto, lo
    libre en bodega (existencias − lo apartado para otros pedidos). Si algo ya no alcanza, el pago no se abre: el
    cliente lee qué producto se agotó y que su vendedora le escribe, y a la vendedora (o a Gerencia, si la venta no
    tiene vendedora) le llega el aviso en el momento: Telegram, una nota en la venta y una actividad. Se apaga en
@@ -189,8 +190,7 @@ class SaleOrderEnlaceVigencia(models.Model):
     def _dcasa_enlace_frenar_agotados(self):
         """``True`` si esta venta no se debe cobrar en línea porque algo se agotó (y deja el aviso hecho)."""
         self.ensure_one()
-        if not self.sudo().dcasa_enlace_vence or \
-                not self.env['dcasa.za.ajustes'].obtener().enlace_pago_frenar_agotados:
+        if not self.env['dcasa.za.ajustes'].obtener().enlace_pago_frenar_agotados:
             return []
         faltan = self._dcasa_enlace_agotados()
         if faltan:
@@ -263,7 +263,7 @@ class SaleOrderEnlaceVigencia(models.Model):
         """Lo que lee el cliente cuando no se abre el pago por algo agotado."""
         nombres = ', '.join(producto.display_name for producto, _pide, _libres in faltan)
         return self.env._(
-            'Lo sentimos: %(productos)s se agotó después de que te mandamos este enlace, así que no podemos '
+            'Lo sentimos: %(productos)s se agotó después de que te mandamos esta cotización, así que no podemos '
             'cobrártelo. No se te cobró nada. Tu vendedora ya está avisada y te escribe para ofrecerte otra opción.',
             productos=nombres)
 
