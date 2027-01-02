@@ -322,6 +322,7 @@ class Website(models.Model):
         moneda = (request.pricelist.currency_id if con_tarifa else None) or self.currency_id
         # Sin petición no hay visitante ni carrito: nada se compra en un clic.
         acceso = con_tarifa and self.has_ecommerce_access()
+        agotados = self._dcasa_agotados(productos)
         items = []
         for p in productos:
             precio = precios.get(p.id, {}).get('price_reduce', p.list_price)
@@ -329,9 +330,15 @@ class Website(models.Model):
                 'producto': p,
                 'precio': precio,
                 'moneda': moneda,
-                'directo': acceso and self._dcasa_compra_directa(p, precio),
+                'agotado': p.id in agotados,
+                'directo': acceso and p.id not in agotados and self._dcasa_compra_directa(p, precio),
             })
         return items
+
+    def _dcasa_agotados(self, productos):
+        """Los ids de ``productos`` (plantillas o variantes) que no se venden en la web porque no queda ninguno. Aquí
+        ninguno: lo llena ``dcasa_catalogo``, de una vez para toda la lista."""
+        return set()
 
     def _dcasa_compra_directa(self, producto, precio=None):
         """¿Se puede agregar al carrito sin pasar por la ficha?
@@ -347,7 +354,6 @@ class Website(models.Model):
             and producto.type != 'combo'
             and not producto.optional_product_ids
             and (precio is None or precio or not self.prevent_zero_price_sale)
-            and not producto._is_sold_out()   # en cero no se vende en la web (dcasa_catalogo/models/apartados.py)
         )
 
     def _dcasa_resenas(self):

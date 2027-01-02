@@ -257,8 +257,8 @@ class DcasaTienda(http.Controller):
             variante = producto.product_variant_id
             directa = website._dcasa_compra_directa(producto)
         permitido = bool(variante) and variante._is_add_to_cart_allowed()  # precio cero, acceso a la tienda
-        if not (permitido and directa):
-            # Hay que elegir algo (variante, combo...) o la tienda no lo deja comprar así: a la ficha.
+        if not (permitido and directa) or website._dcasa_agotados(variante):
+            # Está agotado, hay que elegir algo (variante, combo...) o la tienda no lo deja comprar así: a la ficha.
             return request.redirect(producto.website_url)
         carrito = request.cart or website._create_cart()
         carrito._cart_add(product_id=variante.id, quantity=1)

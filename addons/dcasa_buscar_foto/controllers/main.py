@@ -66,11 +66,14 @@ class DcasaBuscarFotoTienda(http.Controller):
         precios = productos._get_sales_prices(website)
         moneda = request.pricelist.currency_id or website.currency_id
         acceso = website.has_ecommerce_access()
+        agotados = website._dcasa_agotados(productos)
         items = []
         for producto in productos:
             precio = precios.get(producto.id, {}).get('price_reduce', producto.list_price)
             items.append({'producto': producto, 'precio': precio, 'moneda': moneda,
-                          'directo': acceso and website._dcasa_compra_directa(producto, precio)})
+                          'agotado': producto.id in agotados,
+                          'directo': acceso and producto.id not in agotados
+                          and website._dcasa_compra_directa(producto, precio)})
         return items
 
     def _pagina(self, resultado):

@@ -111,7 +111,22 @@ class ProductTemplateApartados(models.Model):
             return True
         if not self.is_storable or not self.product_variant_ids:
             return False
-        return all(variante._is_sold_out() for variante in self.product_variant_ids)
+        return not any(libre > 0 for _apartado, libre in self.product_variant_ids._dcasa_apartado_y_libre().values())
+
+
+class WebsiteApartados(models.Model):
+    _inherit = 'website'
+
+    def _dcasa_agotados(self, productos):
+        """Una sola cuenta para toda la lista (portada, campaña, Andrés). Una plantilla está agotada si lo están todas
+        sus variantes."""
+        son_plantillas = productos._name == 'product.template'
+        variantes = productos.product_variant_ids if son_plantillas else productos
+        cuentas = variantes.filtered('is_storable')._dcasa_apartado_y_libre()
+        sin_nada = {producto for producto, (_apartado, libre) in cuentas.items() if libre <= 0}
+        if not son_plantillas:
+            return sin_nada
+        return {p.id for p in productos if p.product_variant_ids and set(p.product_variant_ids.ids) <= sin_nada}
 
 
 def _pedidas_de(lineas):
