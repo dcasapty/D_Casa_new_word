@@ -60,6 +60,10 @@ class SaleOrder(models.Model):
         self.env['dcasa.permiso.venta']._frenar(self, faltan)
         return super()._dcasa_frenar_por_apartado(faltan)
 
+    def _dcasa_aumento_permitido(self, faltan):
+        return self.env['dcasa.permiso.venta']._aumento_permitido(self, faltan) \
+            or super()._dcasa_aumento_permitido(faltan)
+
     def action_dcasa_permiso_apartado(self):
         """«Pedir permiso a Gerencia» (o «Decidir ahora» si quien toca es de Gerencia). Todo lo revisa
         ``dcasa.permiso.venta._dcasa_pedir``: que sea una persona del equipo y que pueda editar el pedido."""

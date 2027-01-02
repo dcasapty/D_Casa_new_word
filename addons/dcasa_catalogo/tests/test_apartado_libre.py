@@ -195,6 +195,24 @@ class TestNoSeVendeLoApartado(DatosApartado, TransactionCase):
         self.assertIn('no disponibles por estar apartados', str(error.exception))
         self.assertIn('sin existencias suficientes', str(error.exception))
 
+    def test_una_factura_historica_no_se_frena(self):
+        """Las del sistema anterior son mercancía que ya salió: la carga del historial no se rompe por esto."""
+        factura = self.env['account.move'].create({
+            'move_type': 'out_invoice', 'partner_id': self.cliente.id, 'dcasa_historica': True,
+            'invoice_line_ids': [Command.create({'product_id': self.v['Zztwin ap'].id, 'quantity': 1,
+                                                 'price_unit': 100.0})]})
+        factura.action_post()
+        self.assertEqual(factura.state, 'posted')
+
+    def test_el_cliente_que_acepta_en_el_portal_no_lee_las_cuentas_de_bodega(self):
+        orden = self.borrador((self.v['Zztwin ap'], 2))
+        publico = self.env.ref('base.public_user')
+        with self.assertRaises(UserError) as error:
+            orden.with_user(publico).sudo().action_confirm()
+        self.assertIn('no está disponible por ahora', str(error.exception))
+        for interno in ('quedan', 'apartad', 'pides'):
+            self.assertNotIn(interno, str(error.exception))
+
     def test_la_factura_suelta_de_algo_en_cero_tampoco_se_publica(self):
         factura = self.env['account.move'].create({
             'move_type': 'out_invoice', 'partner_id': self.cliente.id,
@@ -202,6 +220,8 @@ class TestNoSeVendeLoApartado(DatosApartado, TransactionCase):
                                                  'price_unit': 100.0})]})
         with self.assertRaisesRegex(UserError, 'sin existencias suficientes'):
             factura.action_post()
+        with self.assertRaisesRegex(UserError, 'sin existencias suficientes'):   # «Confirmar» desde la lista
+            factura._post()
         self.assertEqual(factura.state, 'draft')
 
     def test_lo_que_confirma_un_pago_nunca_falla(self):
@@ -268,7 +288,8 @@ class TestNoSeVendeLoApartado(DatosApartado, TransactionCase):
         self.assertIn('agotado', aviso)
         cantidad, aviso = carrito._verify_updated_quantity(linea, queen.id, 9, queen.uom_id.id)
         self.assertEqual(cantidad, 5)
-        self.assertIn('Solo quedan 5', aviso)
+        self.assertIn('te dejamos las que hay', aviso)
+        self.assertNotIn('5', aviso, 'el cliente no lee cuántas quedan')
 
     def test_un_carrito_viejo_no_se_paga_si_algo_se_agoto(self):
         carrito = self.borrador((self.v['Zztwin ap'], 1))
@@ -288,11 +309,11 @@ class TestNoSeVendeLoApartado(DatosApartado, TransactionCase):
         cantidad, aviso = carrito._verify_updated_quantity(
             self.env['sale.order.line'], queen.id, 1, queen.uom_id.id)
         self.assertEqual(cantidad, 0)
-        self.assertIn('no está disponible', aviso)
+        self.assertIn('agotado', aviso)
 
     def test_antes_de_pagar_se_revisa_otra_vez(self):
         queen = self.v['Zzqueen ap']
         carrito = self.borrador((queen, 2))
         self.pedido((queen, 4))   # alguien apartó mientras el carrito esperaba
-        with self.assertRaisesRegex(ValidationError, 'está apartado'):
+        with self.assertRaisesRegex(ValidationError, 'se agotó'):
             carrito._check_cart_is_ready_to_be_paid()

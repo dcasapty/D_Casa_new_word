@@ -155,7 +155,26 @@ class SaleOrderApartados(models.Model):
 
     def _dcasa_frenar_por_apartado(self, faltan):
         """El aviso del freno. Siempre termina en error."""
+        if self.env.user.share:   # el cliente que acepta su cotización en el portal: sin cuentas de bodega
+            raise UserError(self.env._(
+                'Lo sentimos: %s no está disponible por ahora, así que no pudimos confirmar tu pedido. Escríbenos y te '
+                'ofrecemos otra opción.', ', '.join(falta[0]._dcasa_nombre_cliente() for falta in faltan)))
         raise UserError(self.env['product.product']._dcasa_texto_apartados(faltan))
+
+    def _dcasa_frenar_aumento(self, aumentos):
+        """A un pedido YA confirmado le suben la cantidad o le agregan un producto (``{variante: unidades de más}``): lo
+        que pide de más también tiene que estar libre (lo que ya llevaba está apartado para él y no se cuenta)."""
+        self.ensure_one()
+        faltan = self.env['product.product']._dcasa_falta_por_apartado(aumentos)
+        if faltan and not self._dcasa_aumento_permitido(faltan):
+            raise UserError(self.env._(
+                '%s\n\nEste pedido ya está confirmado. Si la mercancía sí está en bodega, que Gerencia lo agregue '
+                'aquí, o haz un pedido aparte y pide el permiso ahí.',
+                self.env['product.product']._dcasa_texto_apartados(faltan)))
+
+    def _dcasa_aumento_permitido(self, faltan):
+        """¿Puede quien llama sumar esto a un pedido confirmado? Aquí nunca: lo llena ``dcasa_existencias``."""
+        return False
 
     def _verify_updated_quantity(self, order_line, product_id, new_qty, uom_id, **kwargs):
         """Carrito de la tienda: no se agrega más de lo libre, aunque el catálogo diga «Vender sin existencias»."""
@@ -163,7 +182,7 @@ class SaleOrderApartados(models.Model):
         producto = self.env['product.product'].browse(product_id)
         if not producto.is_storable or cantidad <= 0:
             return cantidad, aviso
-        apartado, libre = producto._dcasa_apartado_y_libre()[producto.id]
+        libre = producto._dcasa_apartado_y_libre()[producto.id][1]
         uom = self.env['uom.uom'].browse(uom_id)
         libre = producto.uom_id._compute_quantity(max(libre, 0.0), uom, round=False) if uom else max(libre, 0.0)
         en_otras = sum(ln.product_uom_qty for ln in self._get_common_product_lines(product_id) if ln != order_line)
@@ -171,27 +190,60 @@ class SaleOrderApartados(models.Model):
         if cantidad <= permitida:
             return cantidad, aviso
         if permitida > 0:
-            if apartado > 0:
-                return permitida, self.env._('Solo quedan %(libres)s de %(producto)s: lo demás está apartado.',
-                                             libres=permitida, producto=producto.display_name)
-            return permitida, self.env._('Solo quedan %(libres)s de %(producto)s.', libres=permitida,
-                                         producto=producto.display_name)
-        if apartado > 0:
-            return 0, self.env._('%s no está disponible: está apartado.', producto.display_name)
-        return 0, self.env._('%s no está disponible: está agotado.', producto.display_name)
+            return permitida, self.env._('No tenemos tantas unidades de %s ahora: te dejamos las que hay.',
+                                         producto._dcasa_nombre_cliente())
+        return 0, self.env._('%s está agotado por ahora.', producto._dcasa_nombre_cliente())
 
     def _check_cart_is_ready_to_be_paid(self):
         for orden in self:
             faltan = self.env['product.product']._dcasa_falta_por_apartado(_pedidas_de(orden.order_line))
             if faltan:
                 raise ValidationError(self.env._(
-                    'Algo de tu carrito ya no está disponible (se agotó o está apartado): %s. Quítalo o cambia '
-                    'la cantidad para poder pagar.', ', '.join(variante.display_name for variante, *_resto in faltan)))
+                    'Algo de tu carrito ya no está disponible (se agotó): %s. Quítalo o cambia la cantidad '
+                    'para poder pagar.',
+                    ', '.join(variante._dcasa_nombre_cliente() for variante, *_resto in faltan)))
         return super()._check_cart_is_ready_to_be_paid()
 
 
 class SaleOrderLineApartados(models.Model):
     _inherit = 'sale.order.line'
+
+    # Lo del sistema (sudo: pagos, entregas, importaciones) no se mira: estas dos puertas son las de una persona o un
+    # agente que edita un pedido ya confirmado.
+    @api.model_create_multi
+    def create(self, vals_list):
+        if not self.env.su:
+            pedidas = {}
+            for vals in vals_list:
+                orden = self.env['sale.order'].browse(vals.get('order_id'))
+                producto = self.env['product.product'].browse(vals.get('product_id'))
+                if not orden or orden.state != 'sale' or vals.get('display_type') or not producto.is_storable:
+                    continue
+                cantidad = vals.get('product_uom_qty', 1.0)
+                uom = self.env['uom.uom'].browse(vals.get('product_uom_id'))
+                if uom and uom != producto.uom_id:
+                    cantidad = uom._compute_quantity(cantidad, producto.uom_id)
+                pedidas.setdefault(orden, defaultdict(float))[producto] += cantidad
+            for orden, aumentos in pedidas.items():
+                orden._dcasa_frenar_aumento(aumentos)
+        return super().create(vals_list)
+
+    def write(self, vals):
+        confirmadas = self.filtered(lambda ln: ln.state == 'sale' and not ln.display_type) \
+            if not self.env.su and vals.keys() & {'product_id', 'product_uom_qty', 'product_uom_id'} else self.browse()
+        for orden in confirmadas.order_id:
+            aumentos = defaultdict(float)
+            for linea in confirmadas.filtered(lambda ln, orden=orden: ln.order_id == orden):
+                producto = self.env['product.product'].browse(vals.get('product_id', linea.product_id.id))
+                uom = self.env['uom.uom'].browse(vals.get('product_uom_id', linea.product_uom_id.id))
+                if producto.is_storable:
+                    aumentos[producto] += uom._compute_quantity(
+                        vals.get('product_uom_qty', linea.product_uom_qty), producto.uom_id)
+                if linea.product_id.is_storable:
+                    aumentos[linea.product_id] -= linea.product_uom_id._compute_quantity(
+                        linea.product_uom_qty, linea.product_id.uom_id)
+            orden._dcasa_frenar_aumento({producto: mas for producto, mas in aumentos.items() if mas > 0})
+        return super().write(vals)
 
     @api.onchange('product_id', 'product_uom_qty', 'product_uom_id')
     def _dcasa_onchange_apartado(self):
@@ -200,6 +252,9 @@ class SaleOrderLineApartados(models.Model):
             return None
         otras = self.order_id.order_line.filtered(lambda ln: ln.product_id == self.product_id and ln != self)
         pedidas = _pedidas_de(otras | self)
+        if self.order_id.state == 'sale':   # lo que ya llevaba está apartado para este mismo pedido
+            antes = _pedidas_de(self.order_id._origin.order_line)
+            pedidas = {producto: cantidad - antes.get(producto, 0.0) for producto, cantidad in pedidas.items()}
         faltan = self.env['product.product']._dcasa_falta_por_apartado(pedidas)
         if not faltan:
             return None
@@ -211,14 +266,16 @@ class SaleOrderLineApartados(models.Model):
 class AccountMoveApartados(models.Model):
     _inherit = 'account.move'
 
-    def action_post(self):
-        """Factura suelta (sin pedido): no se factura lo que no queda libre. La de un pedido ya tiene lo suyo."""
-        for factura in self.filtered(lambda m: m.move_type == 'out_invoice'):
+    def _post(self, soft=True):
+        """Factura suelta (sin pedido): no se factura lo que no queda libre. La de un pedido ya tiene lo suyo, y las del
+        sistema anterior (``dcasa_historica``) son mercancía que salió hace tiempo. Va en ``_post`` y no en el botón:
+        «Confirmar» desde la lista de facturas no pasa por ``action_post``."""
+        for factura in self.filtered(lambda m: m.move_type == 'out_invoice' and not m.dcasa_historica):
             sueltas = factura.invoice_line_ids.filtered(lambda ln: not ln.sale_line_ids)
             faltan = self.env['product.product']._dcasa_falta_por_apartado(_pedidas_de(sueltas))
             if faltan and not factura._dcasa_apartado_permitido(faltan):
                 factura._dcasa_frenar_por_apartado(faltan)
-        return super().action_post()
+        return super()._post(soft)
 
     def _dcasa_pedidas_por_apartado(self):
         """``{variante: unidades}`` de las líneas sueltas (sin pedido) de esta factura."""

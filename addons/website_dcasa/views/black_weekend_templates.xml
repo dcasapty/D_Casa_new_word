@@ -55,6 +55,7 @@
                         <button type="submit" class="btn btn-primary w-100"
                                 t-attf-aria-label="Agregar al carrito: {{ producto._dcasa_nombre_cliente() }}">Agregar al carrito</button>
                     </form>
+                    <a t-elif="producto._is_sold_out()" t-att-href="variante.website_url" class="btn btn-outline-primary w-100 o_dcasa_bw_agotado">Agotado por ahora<span class="visually-hidden">: <t t-out="producto._dcasa_nombre_cliente()"/></span></a>
                     <a t-else="" t-att-href="variante.website_url" class="btn btn-primary w-100">Ver opciones<span class="visually-hidden">: <t t-out="producto._dcasa_nombre_cliente()"/></span></a>
                     <a t-att-href="item['whatsapp']" target="_blank" rel="noopener" class="btn o_dcasa_btn_contorno w-100">
                         <i class="fa fa-whatsapp me-2" aria-hidden="true"/>Escríbenos por WhatsApp<span class="visually-hidden"> sobre <t t-out="producto._dcasa_nombre_cliente()"/> (se abre en una pestaña nueva)</span>

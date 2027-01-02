@@ -11,6 +11,12 @@ la producción. Apruébalo y punto.»); la revisión adversarial no se salta (re
 **Excepción desde el 2026-11-20: todo cambio de diseño se le muestra en capturas antes/después y espera su «sí»** («antes de cualquier cosa o
 cambio en el diseño me gustaría verlo antes»; ver LEEME_PRIMERO §2).
 
+## Estado al 2027-01-02: lo que está en cero no se vende (PR 197)
+
+Con el sí de la persona dueña. En el panel decide Gerencia; la web, Juan y el pago en línea, cerrados
+(`docs/VENTAS_POR_PERMITIR.md`). Falta que Bodega cuente lo que el sistema tiene en cero y sí está en la tienda: mientras no se
+cuente, sale «Agotado» en la web.
+
 ## Estado al 2027-01-01, noche: entrar con Google corregido, en producción (PR 196)
 
 Las dos fallas que quedaban de Google ya están publicadas (bitácora del 2027-01-01). Quedan anotados abajo los casos abiertos que no urgen.

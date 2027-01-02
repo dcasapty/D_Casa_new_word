@@ -406,7 +406,7 @@ La receta completa, la que se usó en los despliegues 31 a 47, está en un solo 
   falta existencia libre, y avisa a la vendedora (o Gerencia) con nota, actividad y Telegram en su propia conexión.
   Una venta sin enlace no cambia nada.
 - **Cómo quedó todo junto:** [ENLACES_DE_PAGO.md](ENLACES_DE_PAGO.md).
-  La tienda web (carrito) sigue dejando comprar sin existencias: decisión aparte del dueño.
+  Desde el 2027-01-02 la tienda web (carrito) tampoco deja comprar sin existencias.
 
 ### 2026-12-21: semana de la Zona cerrada; la rama queda para el despliegue de la noche (NO desplegada por esta sesión)
 

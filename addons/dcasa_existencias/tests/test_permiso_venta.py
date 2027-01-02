@@ -12,6 +12,7 @@ from unittest.mock import patch
 from psycopg2 import IntegrityError
 
 from odoo import Command, fields
+from odoo.addons.dcasa_catalogo.tests.existencias import confirmar_con_permiso
 from odoo.exceptions import AccessError, RedirectWarning, UserError, ValidationError
 from odoo.tests import HttpCase, TransactionCase, tagged
 from odoo.tools import mute_logger
@@ -699,7 +700,7 @@ class TestEntregarLoPermitido(PermisoComun):
         """Solo lo que quedó por contar por un permiso: lo demás sigue como en Odoo."""
         self.env['stock.quant']._update_available_quantity(self.silla, self.ubicacion, -10)       # queda 0
         orden = self.cotizacion(self.cliente_a, (self.silla, 1))
-        orden.action_confirm()
+        confirmar_con_permiso(orden)
         with self.assertRaises(UserError):
             orden.picking_ids.with_user(self.gerencia).button_validate()
 
@@ -941,3 +942,31 @@ class TestVenderEnCero(PermisoComun):
         cantidad, _aviso = self.cotizacion(self.cliente_a)._verify_updated_quantity(
             self.env['sale.order.line'], self.agotada.id, 1, self.agotada.uom_id.id)
         self.assertEqual(cantidad, 0)
+
+    def test_a_un_pedido_confirmado_no_se_le_suma_lo_que_no_hay(self):
+        """Confirmar algo que sí hay y después agregarle lo que está en cero no es una puerta de atrás."""
+        pedido = self.cotizacion(self.cliente_b, (self.silla, 2))
+        pedido.action_confirm()
+        suyo = pedido.with_user(self.vendedora)
+        with self.assertRaisesRegex(UserError, 'ya está confirmado'):
+            suyo.write({'order_line': [Command.create({'product_id': self.agotada.id, 'product_uom_qty': 1})]})
+        with self.assertRaisesRegex(UserError, 'pides 9, quedan 8'):
+            suyo.order_line.product_uom_qty = 11
+        suyo.order_line.product_uom_qty = 10      # las 2 suyas y las 8 libres
+        suyo.order_line.product_uom_qty = 1       # bajar siempre se puede
+        self.assertEqual(pedido.order_line.product_uom_qty, 1)
+        with self.assertRaises(UserError):
+            pedido.with_user(self.agente_gerencia).write(
+                {'order_line': [Command.create({'product_id': self.agotada.id, 'product_uom_qty': 1})]})
+
+    def test_gerencia_si_lo_suma_y_queda_anotado(self):
+        pedido = self.cotizacion(self.cliente_b, (self.silla, 1))
+        pedido.action_confirm()
+        pedido.with_user(self.gerencia).write(
+            {'order_line': [Command.create({'product_id': self.agotada.id, 'product_uom_qty': 1})]})
+        permiso = self.Permiso.search([('order_id', '=', pedido.id)])
+        self.assertEqual((permiso.estado, permiso.decidio_id, permiso.linea_ids.producto_id),
+                         ('permitido', self.gerencia, self.agotada))
+        self.assertTrue(permiso.linea_ids.por_contar)
+        pedido.picking_ids.with_user(self.gerencia).button_validate()
+        self.assertEqual(self.cifras(self.agotada)[0], -1, 'se entrega sin trabas')

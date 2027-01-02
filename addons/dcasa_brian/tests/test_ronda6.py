@@ -17,6 +17,7 @@ from odoo.addons.dcasa_brian.models import herramientas_comun as c
 from odoo.addons.dcasa_brian.models import proveedores
 from odoo.addons.dcasa_brian.models.registro import BrianError, coercer
 from odoo.addons.dcasa_brian.models.uso import costo_estimado
+from odoo.addons.dcasa_catalogo.tests.existencias import confirmar_con_permiso
 from odoo.tests import tagged
 from odoo.tests.common import TransactionCase
 
@@ -243,7 +244,7 @@ class TestHerramientasRonda6(TransactionCase):
         # Se vendieron 5 camas (sin existencias): faltan 5 por entregar.
         venta = cls.env['sale.order'].create({'partner_id': cls.cliente.id, 'order_line': [Command.create({
             'product_id': cls.cama.product_variant_id.id, 'product_uom_qty': 5})]})
-        venta.action_confirm()
+        confirmar_con_permiso(venta)
 
     def ejecutar(self, usuario, nombre, argumentos=None, **contexto):
         return self.env['brian.herramientas'].with_user(usuario).with_context(**contexto).ejecutar(

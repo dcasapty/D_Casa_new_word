@@ -53,6 +53,11 @@ class TestCarrito(TiendaCase):
         self.assertEqual([x['producto_id'] for x in datos['carrito']['lineas']],
                          [self.base_cama.product_variant_id.id], '0 = quitar')
 
+    def test_lo_que_esta_en_cero_no_entra_y_lo_dice(self):
+        """Dueño, 2027-01-02: en la tienda no se vende lo que está en cero. Andrés dice «agotado», no «elige medida»."""
+        self.colchon.write({'is_storable': True, 'allow_out_of_stock_order': True})
+        self.assertEqual(self.agregar(self.colchon).json(), {'ok': False, 'motivo': 'agotado'})
+
     def test_solo_lo_publicado_agregable_y_con_precio(self):
         self.assertEqual(self.agregar(self.secreto).json(), {'ok': False, 'motivo': 'no_disponible'})
         self.assertEqual(self.agregar(99999999).json(), {'ok': False, 'motivo': 'no_disponible'})

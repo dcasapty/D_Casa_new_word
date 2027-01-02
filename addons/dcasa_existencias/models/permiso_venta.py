@@ -419,6 +419,28 @@ class DcasaPermisoVenta(models.Model):
         return True
 
     @api.model
+    def _aumento_permitido(self, orden, faltan):
+        """A un pedido ya confirmado le suman algo que no queda libre: solo lo hace una persona de Gerencia (al guardar,
+        decide) y queda anotado como los demás permisos: se entrega sin trabas y va a «Productos por contar»."""
+        if self.env.su or not self._puede_decidir():
+            return False
+        ahora = fields.Datetime.now()
+        lleva = orden._dcasa_pedidas_por_apartado()
+        lineas = self._valores_de_lineas(orden, faltan)
+        for valores, (variante, mas, *_resto) in zip(lineas, faltan, strict=True):
+            valores.update(cantidad=lleva.get(variante, 0.0) + mas, por_contar=True, motivo_contar='sin_libres')
+        permiso = self.sudo().create({
+            'order_id': orden.id, 'referencia': self._referencia_de(orden), 'partner_id': orden.partner_id.id,
+            'vendedor_id': (orden.user_id or self.env.user).id, 'solicitante_id': self.env.uid,
+            'huella': self._huella_de(orden), 'company_id': orden.company_id.id, 'estado': 'permitido',
+            'canal': 'ficha', 'decidio_id': self.env.uid, 'decidido_en': ahora, 'vendida_en': ahora,
+            'linea_ids': [(0, 0, valores) for valores in lineas]})
+        orden.message_post(
+            body=permiso._nota(self.env._('Gerencia agregó a este pedido algo sin unidades libres')),
+            subtype_xmlid='mail.mt_note', author_id=self.env.user.partner_id.id)
+        return True
+
+    @api.model
     def _despues(self):
         """Lo que sigue al cerrar un aviso de aquí: volver a leer la pantalla de detrás (el pedido) o, si quien abrió
         la ficha sigue con lo suyo (un pago por validar del Inicio manda ``dcasa_permiso_sin_recarga``), solo cerrar."""

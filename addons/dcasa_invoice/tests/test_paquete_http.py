@@ -4,6 +4,7 @@ from unittest import skipUnless
 from unittest.mock import patch
 
 from odoo import Command, fields
+from odoo.addons.dcasa_catalogo.tests.existencias import con_existencias
 from odoo.tests import HttpCase, tagged
 
 from ..models import paquete
@@ -84,6 +85,7 @@ class PaqueteHttpComun(HttpCase):
             'name': 'CLIENTE HTTP', 'country_id': self.env.ref('base.pa').id})
         self.mueble = self.env['product.product'].create({
             'name': 'CAMA HTTP', 'type': 'consu', 'is_storable': True, 'list_price': 100.0})
+        con_existencias(self.mueble)
         self.vendedora = self.env['res.users'].with_context(no_reset_password=True).create({
             'name': 'Vendedora Http', 'login': 'paq_http_vendedora', 'password': CLAVE,
             'group_ids': [Command.set(

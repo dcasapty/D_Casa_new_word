@@ -14,6 +14,7 @@ from unittest.mock import patch
 
 from odoo import Command, fields
 from odoo.addons.dcasa_base.tests.test_roles import crear_usuario
+from odoo.addons.dcasa_catalogo.tests.existencias import con_existencias
 from odoo.exceptions import AccessError, UserError
 from odoo.tests import TransactionCase, tagged
 from odoo.tools import pdf
@@ -104,6 +105,7 @@ class PaqueteComun(TransactionCase):
         cls.mueble = cls.env['product.product'].create({
             'name': 'CAMA PAQUETE', 'default_code': 'PQ-001', 'type': 'consu', 'is_storable': True,
             'list_price': 100.0})
+        con_existencias(cls.mueble)
         cls.Paquete = cls.env[MODELO]
 
     def _venta(self, publicar=True, cantidad=1):

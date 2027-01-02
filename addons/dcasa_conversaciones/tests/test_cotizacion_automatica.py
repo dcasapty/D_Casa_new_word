@@ -5,6 +5,7 @@ import shutil
 from unittest import skipUnless
 from unittest.mock import patch
 
+from odoo.addons.dcasa_catalogo.tests.existencias import con_existencias
 from odoo.tests import HttpCase, tagged
 from odoo.tools import mute_logger
 
@@ -20,6 +21,8 @@ class CotizarCase(HerramientasCase):
 
     def setUp(self):
         super().setUp()
+        con_existencias(self.mesa | self.colchon)   # lo que está en cero no se cotiza
+        con_existencias(self.sofa, 2)   # con las 3 que ya tenía: «pocas»
         self.parche_pdf = patch(RENDER, return_value=PDF_DE_PRUEBA)
         self.pdf = self.parche_pdf.start()
         self.addCleanup(self.parche_pdf.stop)
@@ -160,6 +163,7 @@ class TestCotizarAutomatica(CotizarCase):
         self.assertNotEqual(self.ordenes()[0], self.ordenes(otra)[0])
 
     def test_tope_de_cotizaciones_nuevas_por_cliente_y_por_dia(self):
+        con_existencias(self.sofa)
         for cantidad in range(1, TOPE_NUEVAS_POR_DIA + 1):
             self.assertTrue(self.cotizar({'codigo': 'ZZ-SOFA', 'cantidad': cantidad}, aparte=True)['creada'])
         pasada = self.cotizar({'codigo': 'ZZ-SOFA', 'cantidad': TOPE_NUEVAS_POR_DIA + 1}, aparte=True)
@@ -358,7 +362,7 @@ class TestNoCotizaLoAgotado(CotizarCase):
         self._producto('ZZ-CERO', 0)
         datos = self.cotizar({'codigo': 'ZZ-CERO'})
         self.assertEqual((datos['creada'], datos['motivo']), (False, 'agotado'))
-        self.assertIn('Zzjuan ZZ-CERO', datos['mensaje'])
+        self.assertIn('Zzjuan Zz-Cero', datos['mensaje'])
         self.assertIn('buscar_productos', datos['mensaje'], 'le ofrece otra cosa')
         self.assertFalse(self.ordenes(), 'no queda ninguna cotización')
 
@@ -366,5 +370,5 @@ class TestNoCotizaLoAgotado(CotizarCase):
         self._producto('ZZ-DOS', 2)
         datos = self.cotizar({'codigo': 'ZZ-DOS', 'cantidad': 5})
         self.assertEqual((datos['creada'], datos['motivo']), (False, 'agotado'))
-        self.assertNotIn('2', datos['mensaje'].replace('ZZ-DOS', ''))
+        self.assertNotIn('2', datos['mensaje'])
         self.assertTrue(self.cotizar({'codigo': 'ZZ-DOS', 'cantidad': 2})['creada'], 'las que hay, sí')

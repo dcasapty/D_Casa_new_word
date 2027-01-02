@@ -261,9 +261,9 @@ class SaleOrderEnlaceVigencia(models.Model):
     @api.private
     def _dcasa_enlace_mensaje_agotado(self, faltan):
         """Lo que lee el cliente cuando no se abre el pago por algo agotado."""
-        nombres = ', '.join(producto.display_name for producto, _pide, _libres in faltan)
+        nombres = ', '.join(producto._dcasa_nombre_cliente() for producto, _pide, _libres in faltan)
         return self.env._(
-            'Lo sentimos: %(productos)s se agotó después de que te mandamos esta cotización, así que no podemos '
+            'Lo sentimos: por ahora no tenemos suficiente de %(productos)s, así que no podemos '
             'cobrártelo. No se te cobró nada. Tu vendedora ya está avisada y te escribe para ofrecerte otra opción.',
             productos=nombres)
 

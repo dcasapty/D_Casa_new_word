@@ -3,6 +3,7 @@ pantalla) y ``poner_tiempo_llegada``. Solo Gerencia y administradores."""
 from datetime import timedelta
 
 from odoo import Command
+from odoo.addons.dcasa_catalogo.tests.existencias import publicar_con_permiso
 from odoo.tests import TransactionCase, tagged
 
 
@@ -31,7 +32,7 @@ class TestQueReponer(TransactionCase):
             'partner_id': cls.env['res.partner'].create({'name': 'CLIENTE DE PRUEBA Brian reponer'}).id,
             'invoice_line_ids': [Command.create({'product_id': cls.colchon.id, 'quantity': 10, 'price_unit': 300.0,
                                                  'tax_ids': [Command.clear()]})]})
-        factura.action_post()
+        publicar_con_permiso(factura)   # se vendieron 10 y hoy no queda ninguno: por eso hay que reponer
 
     def ejecutar(self, usuario, herramienta, argumentos):
         return self.env['brian.herramientas'].with_user(usuario).ejecutar(herramienta, argumentos)

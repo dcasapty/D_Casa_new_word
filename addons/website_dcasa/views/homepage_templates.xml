@@ -53,6 +53,9 @@
                                 <t t-call="website_dcasa.icono_carrito"/>
                             </button>
                         </form>
+                        <!-- En cero no se vende en la web (dcasa_catalogo/models/apartados.py): sin carrito. «Agotado» ya sale
+                             sobre la foto. -->
+                        <t t-elif="producto._is_sold_out()"/>
                         <!-- Con medidas o colores para elegir: el mismo carrito lleva a la ficha. -->
                         <a t-else="" t-att-href="producto.website_url" class="btn btn-primary o_dcasa_pcard_add" title="Elegir medida o color"
                            t-attf-aria-label="Elegir medida o color de {{ producto._dcasa_nombre_cliente() }}">

@@ -113,9 +113,10 @@ class TestFeedContenido(MetaComun, TransactionCase):
         self.cama.is_storable = True
         self._existencias(self.cama, 3)
         filas = self._por_id()
+        mesa = filas.pop(str(self.mesa.product_variant_id.id))
+        self.assertEqual(mesa['availability'], 'out of stock', 'la web tampoco vende lo que está en cero')
         for fila in filas.values():
-            self.assertEqual(fila['availability'], 'in stock', 'como la web: todo lo publicado está disponible')
-        mesa = filas[str(self.mesa.product_variant_id.id)]
+            self.assertEqual(fila['availability'], 'in stock')
         self.assertEqual(mesa['custom_label_2'], 'agotado', 'la etiqueta se emite igual')
         self.assertEqual(filas[str(self.king.id)]['custom_label_2'], 'pocas', 'según dcasa_stock (la plantilla)')
 

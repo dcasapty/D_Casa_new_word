@@ -186,6 +186,7 @@ class DcasaCuartoTienda(http.Controller):
         return _sin_cache(request.render('dcasa_cuarto.resultado', {
             'listo': listo, 'propia': propia, 'precio': precio, 'moneda': moneda,
             'elegible': elegible, 'en_carrito': en_carrito, 'directo': directo,
+            'agotado': bool(listo and producto and producto._is_sold_out()),
             'nombre': NOMBRE, 'clave': clave, 'producto': producto, 'aviso': AVISO_IA,
             'horas': Cuarto._retencion_horas(), 'mensaje': MENSAJES['no_ahora'],
             'whatsapp_general': request.website._dcasa_whatsapp_url(

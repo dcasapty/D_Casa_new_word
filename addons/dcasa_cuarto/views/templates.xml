@@ -132,6 +132,7 @@
                                     <p class="o_dcasa_cuarto_agregado" role="status">Listo: esta cama ya está en tu carrito.</p>
                                     <a href="/shop/cart" class="btn btn-primary btn-lg o_dcasa_cuarto_principal">Ir a pagar</a>
                                 </t>
+                                <p t-elif="elegible and agotado" class="o_dcasa_cuarto_nota o_dcasa_cuarto_agotada">Esta cama está agotada por ahora. Prueba con otra: te la mostramos igual en tu cuarto.</p>
                                 <t t-elif="elegible">
                                     <form t-att-action="'/previsualiza-tu-cuarto/ir/%s/comprar' % clave" method="post" class="o_dcasa_cuarto_agregar">
                                         <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
