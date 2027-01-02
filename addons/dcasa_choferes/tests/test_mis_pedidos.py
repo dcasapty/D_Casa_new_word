@@ -6,6 +6,7 @@ from datetime import datetime, timedelta
 from unittest.mock import patch
 
 from odoo import fields
+from odoo.addons.dcasa_catalogo.tests.existencias import con_existencias
 from odoo.addons.dcasa_choferes.models import mis_pedidos as modelo
 from odoo.addons.dcasa_choferes.models import mis_pedidos_paso as modelo_paso
 from odoo.addons.dcasa_choferes.motor import mis_pedidos as motor
@@ -693,6 +694,7 @@ class TestMisPedidosRendimiento(MisPedidosComun):
                                                    for i in range(n + 50)])
         productos = self.env['product.product'].create([
             {'name': f'Mueble {i}', 'type': 'consu', 'is_storable': True, 'list_price': 10} for i in range(40)])
+        con_existencias(productos)
         Orden = self.env['sale.order'].with_context(tracking_disable=True, mail_create_nolog=True)
         metodos = [self.metodo_envio.id, self.metodo_retiro.id, False]
         ordenes = Orden.create([{

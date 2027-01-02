@@ -330,6 +330,7 @@ class TestHerramientas(TransactionCase):
     # ------------------------------------------------------------------
 
     def test_factura_publicada_no_se_edita(self):
+        con_existencias(self.mesa_a | self.mesa_b)
         datos = self.ok(self.ejecutar(self.contador, 'crear_factura', {
             'tipo': 'cliente', 'tercero': 'Brianzeta Cliente Uno', 'producto': 'BRN-SOF'}))
         referencia = datos['factura']

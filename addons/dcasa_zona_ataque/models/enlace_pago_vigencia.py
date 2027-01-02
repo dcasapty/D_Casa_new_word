@@ -87,7 +87,7 @@ class ZaAjustesEnlaceVigencia(models.Model):
              'completas de nuevo. De 1 a 72; de fábrica, 8.')
     enlace_pago_frenar_agotados = fields.Boolean(
         'No cobrar en línea lo que se agotó', default=True, tracking=True,
-        help='Encendido: antes de abrir el pago de una cotización con enlace se revisa que quede cada producto en '
+        help='Encendido: antes de abrir el pago en línea de una cotización se revisa que quede cada producto en '
              'bodega. Si algo se agotó, no deja pagar, le dice al cliente qué producto fue y le avisa al instante a '
              'su vendedora (o a Gerencia si la venta no tiene vendedora). Una venta ya confirmada no se revisa.')
 
@@ -263,7 +263,7 @@ class SaleOrderEnlaceVigencia(models.Model):
         """Lo que lee el cliente cuando no se abre el pago por algo agotado."""
         nombres = ', '.join(producto._dcasa_nombre_cliente() for producto, _pide, _libres in faltan)
         return self.env._(
-            'Lo sentimos: por ahora no tenemos suficiente de %(productos)s, así que no podemos '
+            'Lo sentimos: %(productos)s se agotó o no nos alcanza para tu pedido, así que no podemos '
             'cobrártelo. No se te cobró nada. Tu vendedora ya está avisada y te escribe para ofrecerte otra opción.',
             productos=nombres)
 

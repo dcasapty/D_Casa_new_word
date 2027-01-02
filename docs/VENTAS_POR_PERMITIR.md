@@ -3,7 +3,8 @@
 > **Desde el 2 de enero de 2027 también frena lo que está en cero**, aunque nadie lo tenga apartado (pedido del dueño: se
 > estaba facturando lo que estaba en cero y las existencias quedaban en negativo). En el panel decide Gerencia, con esta
 > misma ficha. En la tienda web y con Juan no se vende: sale «Agotado», no entra al carrito, Juan no lo cotiza y una
-> cotización con algo agotado no abre el pago en línea. Un pedido que ya trae un pago en marcha o hecho no se frena. El campo
+> cotización con algo agotado no abre el pago en línea. A un pedido ya confirmado solo Gerencia le
+> suma algo que no queda libre, y queda anotado. Un pedido que ya trae un pago en marcha o hecho no se frena. El campo
 > «Vender sin existencias» del producto ya no abre esa puerta. Donde abajo dice «apartado», léase «apartado o en cero».
 
 Aprobado por el dueño el 26 de diciembre de 2026. Código: `addons/dcasa_existencias/models/permiso_venta.py` y

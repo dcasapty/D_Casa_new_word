@@ -132,6 +132,16 @@ La receta completa, la que se usó en los despliegues 31 a 47, está en un solo 
 
 ## Bitácora de sesiones
 
+### 2027-01-02: lo que está en cero no se vende (PR 197)
+
+- **El aviso:** el equipo contó que se seguía facturando lo que estaba en cero. El freno del 18 y el 26 de diciembre solo
+  preguntaba «¿está apartado para otro?»; nunca «¿queda alguno?».
+- **Ahora:** la misma regla (`_dcasa_falta_por_apartado`) frena todo lo que pide más de lo libre. En el panel decide Gerencia; en la
+  web, con Juan y en el pago en línea no se vende. Al cliente no se le dice cuántas quedan.
+- **Puertas que cerró la revisión aparte:** sumarle a un pedido ya confirmado (solo Gerencia, y queda anotado), «Confirmar» desde la
+  lista de facturas, y el catálogo de Meta, que anunciaba como disponible lo que está en cero.
+- **Lo que no cambia:** un pedido con un pago en marcha o hecho no se frena. Las facturas del sistema anterior tampoco.
+
 ### 2027-01-01: entrar con Google, dos fallas (PR 196; en producción desde el 2027-01-01, 6:30 p. m., run 53214819770)
 
 - **Un correo sin comprobar ya no abre la ficha de otra persona:** si la ficha tiene PIN y nadie probó ese correo, Google no la liga;

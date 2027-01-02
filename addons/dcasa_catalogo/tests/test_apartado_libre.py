@@ -304,7 +304,7 @@ class TestNoSeVendeLoApartado(DatosApartado, TransactionCase):
         cantidad, aviso = carrito._verify_updated_quantity(
             self.env['sale.order.line'], queen.id, 5, queen.uom_id.id)
         self.assertEqual(cantidad, 2)
-        self.assertIn('apartado', aviso)
+        self.assertIn('te dejamos las que hay', aviso)
         self.pedido((queen, 2))
         cantidad, aviso = carrito._verify_updated_quantity(
             self.env['sale.order.line'], queen.id, 1, queen.uom_id.id)

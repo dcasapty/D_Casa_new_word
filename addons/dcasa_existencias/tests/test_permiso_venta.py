@@ -552,7 +552,7 @@ class TestPermisoDelDia(PermisoComun):
         cantidad, aviso = self.otro._verify_updated_quantity(
             self.otro.order_line, self.cama.id, 1, self.cama.uom_id.id)
         self.assertEqual(cantidad, 0)
-        self.assertIn('apartado', aviso)
+        self.assertIn('agotado', aviso)
         with self.assertRaises(UserError):
             self.otro.with_user(publico).sudo().action_confirm()
 
