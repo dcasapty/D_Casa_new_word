@@ -1409,8 +1409,8 @@ apartado, a otro cliente solo se le vende lo libre (`dcasa_catalogo/models/apart
   apartados» con lo que se pide, lo libre y lo apartado. Al cotizar sale el mismo aviso en la línea, sin bloquear.
 * **Factura suelta** (sin pedido): no se publica. La factura de un pedido ya confirmado sí (ya tiene lo suyo reservado).
 * **Nunca se frena** un pedido que ya trae un pago en marcha o hecho (la pasarela confirma después de cobrar).
-* Sin nada apartado todo sigue como antes: el catálogo vende «sin existencias» (`allow_out_of_stock_order`, existencias sin
-  confirmar). Para vender lo apartado hay que liberar el apartado (anular o cambiar ese pedido).
+* **En cero tampoco se vende** (dueño, 2027-01-02), aunque nadie lo haya apartado: en el panel lo decide Gerencia (`docs/VENTAS_POR_PERMITIR.md`);
+  la web y Juan, cerrados. `allow_out_of_stock_order` ya no cuenta. Para vender lo apartado hay que liberar el apartado (anular o cambiar ese pedido).
 
 Pendiente (no construido): el botón «Apartar» del cliente en la ficha del producto con abonos (porcentaje mínimo, plazo y
 qué pasa con los abonos si vence: lo define la dueña con el abogado; `docs/auditoria/ronda5/pagos-y-apartados.md`).

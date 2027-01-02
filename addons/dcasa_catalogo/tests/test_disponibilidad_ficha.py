@@ -89,8 +89,16 @@ class TestDisponibilidadEnLaFicha(HttpCase):
         self.Quant._update_available_quantity(self.agotada.product_variant_id, self.ubicacion, 4)
         self.assertIn('data-estado="pocas"', self._etiqueta(self.agotada))
 
-    def test_agotado_se_sigue_pudiendo_comprar(self):
-        """La etiqueta solo informa: lo que deja comprar es lo de siempre (``allow_out_of_stock_order``)."""
-        html = self.url_open(self.agotada.website_url).text
-        self.assertIn('id="add_to_cart"', html)
-        self.assertTrue(self.agotada.product_variant_id._is_add_to_cart_allowed())
+    def test_agotado_ya_no_se_puede_comprar(self):
+        """Dueño, 2027-01-02: en la tienda lo agotado no se vende. La ficha se lo dice al JavaScript de Odoo
+        (``allow_out_of_stock_order``), que quita el botón; lo disponible sigue igual."""
+        for plantilla, libres in ((self.agotada, 0), (self.muchas, None)):
+            variante = plantilla.product_variant_id
+            info = self.make_jsonrpc_request('/website_sale/get_combination_info', {
+                'product_template_id': plantilla.id, 'product_id': variante.id,
+                'combination': variante.product_template_attribute_value_ids.ids, 'add_qty': 1})
+            self.assertFalse(info['allow_out_of_stock_order'])
+            if libres is None:
+                self.assertGreater(info['free_qty'], 0)
+            else:
+                self.assertEqual(info['free_qty'], libres)

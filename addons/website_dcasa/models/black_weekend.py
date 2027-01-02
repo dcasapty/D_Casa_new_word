@@ -310,6 +310,11 @@ class Website(models.Model):
                 'whatsapp': self._dcasa_bw_whatsapp(producto, codigo),
                 'alt': producto._dcasa_nombre_cliente(),
             })
+        # En cero no se vende en la web: de una vez para toda la lista.
+        agotadas = self._dcasa_agotados(self.env['product.product'].union(*(i['variante'] for i in items)))
+        for item in items:
+            item['agotado'] = item['variante'].id in agotadas
+            item['directo'] = item['directo'] and not item['agotado']
         return items
 
     def _dcasa_variante_directa(self, producto, variante):

@@ -3445,3 +3445,21 @@ mientras una petición de `controllers/imagen.py` buscaba un adjunto). No lo cau
   va en UTC. En la tienda los dos van en hora de Panamá.
 - 53074303313: en verde. El aviso programado para la 1:05 a. m. llegó a la sesión casi a las 6: **un recordatorio no asegura la
   hora**. Cupo antes de abrir; si no, se esperaba a la noche.
+
+## 2027-01-01: publicación del PR 196 y la prueba que caducó con el año
+
+- 53168662482: 1 falla de 13083, `test_la_numeracion_nueva_sigue_desde_la_ultima` («'INV/2027/00001' != 'INV/2026/90005'»). La prueba
+  creaba la factura con la fecha de hoy y esperaba el número de 2026. Era la prueba, no el programa: lleva su fecha fija. **Una
+  prueba que espera un año escrito tiene que fijar también la fecha.**
+- 53187999882: en verde. Producción (run 53214819770, 5c6beb4e): salud y páginas en orden, y los precios del 15 % siguieron iguales.
+
+## 2027-01-02: en cero no se vende, y lo que enseñó
+
+- **Un freno se prueba por lo que promete, no por el caso que lo pidió.** «Lo apartado no se vende» funcionaba bien y aun así se
+  vendía en cero: nadie había escrito la prueba de un producto sin existencias y sin apartados. La había, pero decía lo contrario.
+- **`action_post` no es la puerta de una factura.** «Confirmar» desde la lista, el cron y el asistente van directo a `_post`: los
+  frenos van ahí.
+- **Confirmar no es la única forma de vender.** A un pedido confirmado se le pueden sumar líneas: se revisa en `create` y `write` de la
+  línea, y solo el aumento (lo que ya llevaba está apartado para él).
+- **Las pruebas necesitan mercancía.** Una que confirma una venta usa `con_existencias` (`dcasa_catalogo/tests/existencias.py`); si lo
+  que prueba es entregar sin existencias, `confirmar_con_permiso`.

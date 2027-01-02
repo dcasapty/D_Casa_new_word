@@ -12,6 +12,7 @@ from unittest.mock import patch
 from psycopg2 import IntegrityError
 
 from odoo import Command, fields
+from odoo.addons.dcasa_catalogo.tests.existencias import confirmar_con_permiso
 from odoo.exceptions import AccessError, RedirectWarning, UserError, ValidationError
 from odoo.tests import HttpCase, TransactionCase, tagged
 from odoo.tools import mute_logger
@@ -98,7 +99,7 @@ class TestPedirPermiso(PermisoComun):
         with self.assertRaises(UserError) as error:
             self.pedido_b.with_user(self.gerencia).action_confirm()
         self.assertIn('tú puedes permitir esta venta', str(error.exception))
-        self.assertIn('«Vender lo apartado»', str(error.exception), 'a Gerencia le nombra su botón')
+        self.assertIn('«Decidir esta venta»', str(error.exception), 'a Gerencia le nombra su botón')
 
     def test_desde_un_boton_del_panel_el_aviso_trae_el_boton(self):
         with patch(f'{PERMISO}._desde_un_boton', return_value=True):
@@ -551,7 +552,7 @@ class TestPermisoDelDia(PermisoComun):
         cantidad, aviso = self.otro._verify_updated_quantity(
             self.otro.order_line, self.cama.id, 1, self.cama.uom_id.id)
         self.assertEqual(cantidad, 0)
-        self.assertIn('apartado', aviso)
+        self.assertIn('agotado', aviso)
         with self.assertRaises(UserError):
             self.otro.with_user(publico).sudo().action_confirm()
 
@@ -699,7 +700,7 @@ class TestEntregarLoPermitido(PermisoComun):
         """Solo lo que quedó por contar por un permiso: lo demás sigue como en Odoo."""
         self.env['stock.quant']._update_available_quantity(self.silla, self.ubicacion, -10)       # queda 0
         orden = self.cotizacion(self.cliente_a, (self.silla, 1))
-        orden.action_confirm()
+        confirmar_con_permiso(orden)
         with self.assertRaises(UserError):
             orden.picking_ids.with_user(self.gerencia).button_validate()
 
@@ -878,3 +879,94 @@ class TestElPanelEnElNavegador(HttpCase):
                 permisos = self.env['dcasa.permiso.venta'].search([('order_id', 'in', (negada | permitida).ids)])
                 self.assertEqual(set(permisos.mapped('estado')), {'negado', 'permitido'})
                 self.assertEqual(permisos.mapped('decidio_id'), gerencia)
+
+
+@tagged('post_install', '-at_install')
+class TestVenderEnCero(PermisoComun):
+    """Dueño, 2027-01-02: lo que está en cero, aunque nadie lo tenga apartado, lo decide Gerencia; Juan y la web, no."""
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.agotada = cls.env['product.product'].create({
+            'name': 'ZZCAMA EN CERO', 'is_storable': True, 'sale_ok': True, 'list_price': 90.0,
+            'allow_out_of_stock_order': True, 'taxes_id': [Command.clear()]})
+        cls.venta = cls.cotizacion(cls.cliente_b, (cls.agotada, 1))
+
+    def test_la_vendedora_no_la_confirma_y_puede_pedir_permiso(self):
+        with self.assertRaisesRegex(UserError, 'sin existencias suficientes') as error:
+            self.venta.with_user(self.vendedora).action_confirm()
+        self.assertIn('pide permiso a Gerencia', str(error.exception))
+        self.assertTrue(self.venta.with_user(self.vendedora).dcasa_apartado_frena)
+        permiso = self.pedir(self.venta)
+        self.assertEqual((permiso.estado, permiso.linea_ids.libres, permiso.linea_ids.apartadas), ('esperando', 0, 0))
+        resumen = permiso.with_user(self.gerencia).resumen
+        self.assertIn('Nadie lo tiene apartado', resumen)
+        self.assertIn('0 en bodega', resumen)
+        self.assertEqual(self.venta.state, 'draft')
+
+    def test_gerencia_dice_que_si_y_la_venta_sale_y_se_entrega(self):
+        permiso = self.pedir(self.venta)
+        self.del_inicio().inicio_permitir(permiso.id)
+        self.assertEqual((self.venta.state, permiso.estado), ('sale', 'permitido'))
+        self.assertTrue(permiso.linea_ids.por_contar, 'queda en «Productos por contar»')
+        self.venta.picking_ids.button_validate()
+        self.assertEqual(self.venta.picking_ids.state, 'done')
+        self.assertEqual(self.cifras(self.agotada)[0], -1)
+
+    def test_si_gerencia_conto_las_existencias_cuadran(self):
+        permiso = self.pedir(self.venta)
+        self.del_inicio().inicio_permitir(permiso.id, contados=[{'id': permiso.linea_ids.id, 'cantidad': 3}])
+        self.assertEqual(self.venta.state, 'sale')
+        self.assertEqual(self.cifras(self.agotada), (3, 1, 2))
+
+    def test_gerencia_dice_que_no_y_no_se_vende(self):
+        permiso = self.pedir(self.venta)
+        self.del_inicio().inicio_negar(permiso.id)
+        self.assertEqual((self.venta.state, permiso.estado), ('draft', 'negado'))
+
+    def test_ni_un_agente_ni_brian_ni_el_sistema_la_venden(self):
+        for quien in (self.agente, self.agente_gerencia):
+            with self.assertRaises(UserError):
+                self.venta.with_user(quien).action_confirm()
+        with self.assertRaises(UserError):
+            self.venta.with_user(self.gerencia).with_context(brian_canal='telegram').action_confirm()
+        with self.assertRaises(UserError):
+            self.venta.action_confirm()
+        self.assertEqual(self.venta.state, 'draft')
+
+    def test_el_permiso_del_dia_no_abre_la_tienda(self):
+        permiso = self.pedir(self.venta)
+        self.del_inicio().inicio_permitir(permiso.id, por_hoy=True)
+        self.assertTrue(self.agotada._is_sold_out())
+        cantidad, _aviso = self.cotizacion(self.cliente_a)._verify_updated_quantity(
+            self.env['sale.order.line'], self.agotada.id, 1, self.agotada.uom_id.id)
+        self.assertEqual(cantidad, 0)
+
+    def test_a_un_pedido_confirmado_no_se_le_suma_lo_que_no_hay(self):
+        """Confirmar algo que sí hay y después agregarle lo que está en cero no es una puerta de atrás."""
+        pedido = self.cotizacion(self.cliente_b, (self.silla, 2))
+        pedido.action_confirm()
+        suyo = pedido.with_user(self.vendedora)
+        with self.assertRaisesRegex(UserError, 'ya está confirmado'):
+            suyo.write({'order_line': [Command.create({'product_id': self.agotada.id, 'product_uom_qty': 1})]})
+        with self.assertRaisesRegex(UserError, 'pides 9, quedan 8'):
+            suyo.order_line.product_uom_qty = 11
+        suyo.order_line.product_uom_qty = 10      # las 2 suyas y las 8 libres
+        suyo.order_line.product_uom_qty = 1       # bajar siempre se puede
+        self.assertEqual(pedido.order_line.product_uom_qty, 1)
+        with self.assertRaises(UserError):
+            pedido.with_user(self.agente_gerencia).write(
+                {'order_line': [Command.create({'product_id': self.agotada.id, 'product_uom_qty': 1})]})
+
+    def test_gerencia_si_lo_suma_y_queda_anotado(self):
+        pedido = self.cotizacion(self.cliente_b, (self.silla, 1))
+        pedido.action_confirm()
+        pedido.with_user(self.gerencia).write(
+            {'order_line': [Command.create({'product_id': self.agotada.id, 'product_uom_qty': 1})]})
+        permiso = self.Permiso.search([('order_id', '=', pedido.id)])
+        self.assertEqual((permiso.estado, permiso.decidio_id, permiso.linea_ids.producto_id),
+                         ('permitido', self.gerencia, self.agotada))
+        self.assertTrue(permiso.linea_ids.por_contar)
+        pedido.picking_ids.with_user(self.gerencia).button_validate()
+        self.assertEqual(self.cifras(self.agotada)[0], -1, 'se entrega sin trabas')

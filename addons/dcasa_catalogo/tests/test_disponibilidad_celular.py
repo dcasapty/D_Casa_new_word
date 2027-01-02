@@ -22,7 +22,8 @@ MEDIR = """
         const e = document.querySelector('.o_dcasa_disponibilidad').getBoundingClientRect();
         const precio = document.querySelector('.product_price').getBoundingClientRect();
         const cta = document.querySelector('#o_wsale_cta_wrapper');
-        const fija = getComputedStyle(cta).position === 'fixed';
+        // Lo agotado no tiene barra de compra (en cero no se vende en la web).
+        const fija = getComputedStyle(cta).position === 'fixed' && cta.getClientRects().length > 0;
         return {
             pantalla: [innerWidth, innerHeight], pagina: document.documentElement.scrollWidth,
             etiqueta: [e.top, e.bottom, e.left, e.right], precio: [precio.top, precio.bottom, precio.right],

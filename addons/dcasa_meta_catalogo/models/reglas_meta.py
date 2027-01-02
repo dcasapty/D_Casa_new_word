@@ -71,14 +71,13 @@ def nivel_existencias(cantidad):
 def disponibilidad(modo, cantidad):
     """La columna ``availability`` de Meta (con espacio: ``in stock`` / ``out of stock``).
 
-    * ``web``: como la tienda en línea, que vende sin existencias confirmadas y no muestra «agotado»: todo lo
-      publicado sale ``in stock``.
-    * ``existencias``: ``out of stock`` si no queda ninguna unidad; lo que no controla inventario (``cantidad``
-      None) sigue ``in stock``.
+    ``out of stock`` si no queda ninguna unidad, en los dos modos: desde el 2027-01-02 la tienda en línea tampoco vende
+    lo que está en cero, así que anunciarlo como disponible llevaría al cliente a algo que no puede comprar. Lo que no
+    controla inventario (``cantidad`` None) sigue ``in stock``.
     """
     if modo not in MODOS_DISPONIBILIDAD:
         raise ValueError(f'Modo de disponibilidad desconocido: {modo!r}')
-    if modo == 'existencias' and cantidad is not None and cantidad <= 0:
+    if cantidad is not None and cantidad <= 0:
         return SIN_EXISTENCIA
     return EN_EXISTENCIA
 

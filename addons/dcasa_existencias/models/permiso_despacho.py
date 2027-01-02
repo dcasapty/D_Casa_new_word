@@ -24,10 +24,10 @@ def _texto_del_permiso(env, objetivo):
     campo = env['dcasa.permiso.venta']._campo_de(objetivo)
     ultimo = env['dcasa.permiso.venta'].sudo().search([(campo, '=', objetivo.id)], limit=1)
     if ultimo.estado == 'esperando':
-        return env._('Esperando el permiso de Gerencia para vender lo apartado (lo pidió %(quien)s, %(hace)s).',
+        return env._('Esperando el permiso de Gerencia para vender sin unidades libres (lo pidió %(quien)s, %(hace)s).',
                      quien=ultimo.solicitante_id.name, hace=hace(env, ultimo.pedido_en))
     if ultimo.estado == 'negado':
-        texto = env._('Gerencia dijo que no se vende lo apartado (%s).', ultimo.decidio_id.name)
+        texto = env._('Gerencia dijo que no a esta venta (%s).', ultimo.decidio_id.name)
         return f'{texto} {ultimo.nota_gerencia}' if ultimo.nota_gerencia else texto
     return False
 
@@ -37,7 +37,7 @@ class SaleOrder(models.Model):
 
     dcasa_apartado_frena = fields.Boolean(
         compute='_compute_dcasa_permiso_apartado',
-        help='Este pedido pide algo que está apartado para otro: al confirmarlo lo frena «Lo apartado no se vende».')
+        help='Este pedido pide más de lo que queda libre (en cero o apartado para otro): al confirmarlo se frena.')
     dcasa_permiso_texto = fields.Char(compute='_compute_dcasa_permiso_apartado')
 
     @api.depends('state', 'order_line.product_id', 'order_line.product_uom_qty')
@@ -59,6 +59,10 @@ class SaleOrder(models.Model):
     def _dcasa_frenar_por_apartado(self, faltan):
         self.env['dcasa.permiso.venta']._frenar(self, faltan)
         return super()._dcasa_frenar_por_apartado(faltan)
+
+    def _dcasa_aumento_permitido(self, faltan):
+        return self.env['dcasa.permiso.venta']._aumento_permitido(self, faltan) \
+            or super()._dcasa_aumento_permitido(faltan)
 
     def action_dcasa_permiso_apartado(self):
         """«Pedir permiso a Gerencia» (o «Decidir ahora» si quien toca es de Gerencia). Todo lo revisa

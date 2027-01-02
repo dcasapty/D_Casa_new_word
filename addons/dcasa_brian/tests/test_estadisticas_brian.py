@@ -5,6 +5,7 @@ from datetime import date
 from freezegun import freeze_time
 
 from odoo import Command
+from odoo.addons.dcasa_catalogo.tests.existencias import publicar_con_permiso
 from odoo.tests import TransactionCase, tagged
 
 from .common import MEDIODIA_EN_PANAMA
@@ -34,7 +35,7 @@ class TestEstadisticasBrian(TransactionCase):
             'move_type': 'out_invoice', 'partner_id': cls.cliente.id, 'invoice_date': cls.hoy,
             'invoice_user_id': cls.vendedora.id,
             'invoice_line_ids': [Command.create({'product_id': cls.mesa.id, 'quantity': 1, 'price_unit': 400.0})]})
-        cls.factura.action_post()
+        publicar_con_permiso(cls.factura)
         almacen = cls.env['stock.warehouse'].search([('company_id', '=', cls.env.company.id)], limit=1)
         cls.env['stock.quant'].with_context(inventory_mode=True).create({
             'product_id': cls.mesa.id, 'location_id': almacen.lot_stock_id.id, 'inventory_quantity': 3,

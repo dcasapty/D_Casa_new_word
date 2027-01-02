@@ -14,6 +14,7 @@ from odoo import Command, fields
 from odoo.addons.dcasa_brian.models import herramientas_choferes as ch
 from odoo.addons.dcasa_brian.models import pasos
 from odoo.addons.dcasa_brian.models.registro import BrianError
+from odoo.addons.dcasa_catalogo.tests.existencias import con_existencias
 from odoo.exceptions import AccessError
 from odoo.tests import HttpCase, TransactionCase, new_test_user, tagged
 
@@ -69,6 +70,7 @@ class DatosDeChoferes:
             **datos_cliente, 'phone': OTRO_TELEFONO, 'email': 'otro.brian.choferes@example.com'}})
         cls.cama = cls.env['product.product'].create({
             'name': 'Zzcama Brian choferes', 'is_storable': True, 'list_price': PRECIO})
+        con_existencias(cls.cama)
         Entrega = cls.env['dcasa.chofer.entrega']
         # Dos sin tomar (una ya avisada a Bodega), una en camino, una que no estuvo, una entregada y una devuelta.
         cls.pedido_sin_tomar = cls.pedido(cls.cliente, cls.vendedora)

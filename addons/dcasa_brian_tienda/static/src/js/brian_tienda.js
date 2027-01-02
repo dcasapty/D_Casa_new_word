@@ -2408,6 +2408,10 @@ export class ChatBrian {
                 this.globo(frase);
                 this.tarjetaFicha(r.url, "Elegir en la ficha");
                 this.anotar({ tipo: "brian", texto: frase }, { tipo: "ficha", url: r.url });
+            } else if (r.motivo === "agotado") {
+                const frase = "Ese mueble está agotado por ahora. Dime qué buscas y te muestro otros parecidos que sí tenemos.";
+                this.globo(frase);
+                this.anotar({ tipo: "brian", texto: frase });
             } else {
                 const frase = r.motivo === "apagado" ? "Ahora el chat no puede agregar al carrito. Escríbenos por WhatsApp y te ayudamos." : "No pude ponerlo en el carrito. Inténtalo otra vez, o escríbenos por WhatsApp y te ayudamos.";
                 this.globo(frase);

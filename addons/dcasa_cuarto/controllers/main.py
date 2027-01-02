@@ -186,6 +186,7 @@ class DcasaCuartoTienda(http.Controller):
         return _sin_cache(request.render('dcasa_cuarto.resultado', {
             'listo': listo, 'propia': propia, 'precio': precio, 'moneda': moneda,
             'elegible': elegible, 'en_carrito': en_carrito, 'directo': directo,
+            'agotado': bool(listo and producto and request.website._dcasa_agotados(producto)),
             'nombre': NOMBRE, 'clave': clave, 'producto': producto, 'aviso': AVISO_IA,
             'horas': Cuarto._retencion_horas(), 'mensaje': MENSAJES['no_ahora'],
             'whatsapp_general': request.website._dcasa_whatsapp_url(
@@ -216,7 +217,8 @@ class DcasaCuartoTienda(http.Controller):
         website = request.website
         producto = producto.with_env(request.env)   # con los permisos de quien compra, no con sudo
         variante = producto.product_variant_id
-        if not (variante and website._dcasa_compra_directa(producto) and variante._is_add_to_cart_allowed()):
+        if not (variante and website._dcasa_compra_directa(producto) and variante._is_add_to_cart_allowed()) \
+                or website._dcasa_agotados(variante):
             return False
         carrito = request.cart or website._create_cart()
         carrito._cart_add(product_id=variante.id, quantity=1)

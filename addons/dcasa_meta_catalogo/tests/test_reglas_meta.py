@@ -58,7 +58,7 @@ class TestReglasMeta(BaseCase):
         self.assertEqual(R.nivel_existencias(None), 'disponible', 'sin control de inventario: como el Escáner')
 
     def test_disponibilidad_con_espacio(self):
-        self.assertEqual(R.disponibilidad('web', 0), 'in stock', 'como la web: todo lo publicado está disponible')
+        self.assertEqual(R.disponibilidad('web', 0), 'out of stock', 'la web tampoco vende lo que está en cero')
         self.assertEqual(R.disponibilidad('web', None), 'in stock')
         self.assertEqual(R.disponibilidad('existencias', 3), 'in stock')
         self.assertEqual(R.disponibilidad('existencias', 0), 'out of stock')

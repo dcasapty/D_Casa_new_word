@@ -142,7 +142,7 @@ class CombosCommon(TransactionCase):
                                             'list_price': 280.0}).product_variant_id
         cls.mesa = Plantilla.create({**base, 'name': 'MESA DE NOCHE DE PRUEBA', 'list_price': 80.0}).product_variant_id
         for variante in (cls.cama_king, cls.cama_var_queen, cls.cama_var_king, cls.colchon_king, cls.colchon_queen,
-                         cls.colchon_sin):
+                         cls.colchon_sin, cls.mesa):
             cls._stock(variante, 5)
         cls.vendedora = new_test_user(cls.env, login='combo_arm_vendedora', groups='dcasa_base.group_vendedora')
         cls.otra = new_test_user(cls.env, login='combo_arm_otra', groups='dcasa_base.group_vendedora')

@@ -1,6 +1,7 @@
 """Herramientas de dominio de Brian, ejecutadas como las usaría el modelo: ``ejecutar(nombre, args)``."""
 from odoo import Command
 from odoo.addons.dcasa_brian.models import herramientas_comun as c
+from odoo.addons.dcasa_catalogo.tests.existencias import con_existencias
 from odoo.tests import tagged
 from odoo.tests.common import TransactionCase
 
@@ -30,6 +31,7 @@ class TestHerramientas(TransactionCase):
                                     'list_price': 107.0, 'dcasa_medidas': '200 × 90 × 85 cm'})
         cls.mesa_a = Template.create({**base, 'name': 'Brianzeta Mesa Roble', 'list_price': 50.0})
         cls.mesa_b = Template.create({**base, 'name': 'Brianzeta Mesa Pino', 'list_price': 40.0})
+        con_existencias(cls.sofa)   # las mesas quedan en cero: se buscan como agotadas
         # Con celular y correo: sin ellos no se confirma la venta ni se publica la factura (dcasa_contactos).
         cls.cliente = cls.env['res.partner'].create({'name': 'Brianzeta Cliente Uno', 'phone': '6123-4501',
                                                      'email': 'brianzeta.uno@example.com'})
@@ -328,6 +330,7 @@ class TestHerramientas(TransactionCase):
     # ------------------------------------------------------------------
 
     def test_factura_publicada_no_se_edita(self):
+        con_existencias(self.mesa_a | self.mesa_b)
         datos = self.ok(self.ejecutar(self.contador, 'crear_factura', {
             'tipo': 'cliente', 'tercero': 'Brianzeta Cliente Uno', 'producto': 'BRN-SOF'}))
         referencia = datos['factura']

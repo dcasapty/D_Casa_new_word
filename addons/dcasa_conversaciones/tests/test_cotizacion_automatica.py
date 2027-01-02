@@ -5,6 +5,7 @@ import shutil
 from unittest import skipUnless
 from unittest.mock import patch
 
+from odoo.addons.dcasa_catalogo.tests.existencias import con_existencias
 from odoo.tests import HttpCase, tagged
 from odoo.tools import mute_logger
 
@@ -20,6 +21,8 @@ class CotizarCase(HerramientasCase):
 
     def setUp(self):
         super().setUp()
+        con_existencias(self.mesa | self.colchon)   # lo que está en cero no se cotiza
+        con_existencias(self.sofa, 2)   # con las 3 que ya tenía: «pocas»
         self.parche_pdf = patch(RENDER, return_value=PDF_DE_PRUEBA)
         self.pdf = self.parche_pdf.start()
         self.addCleanup(self.parche_pdf.stop)
@@ -160,6 +163,7 @@ class TestCotizarAutomatica(CotizarCase):
         self.assertNotEqual(self.ordenes()[0], self.ordenes(otra)[0])
 
     def test_tope_de_cotizaciones_nuevas_por_cliente_y_por_dia(self):
+        con_existencias(self.sofa)
         for cantidad in range(1, TOPE_NUEVAS_POR_DIA + 1):
             self.assertTrue(self.cotizar({'codigo': 'ZZ-SOFA', 'cantidad': cantidad}, aparte=True)['creada'])
         pasada = self.cotizar({'codigo': 'ZZ-SOFA', 'cantidad': TOPE_NUEVAS_POR_DIA + 1}, aparte=True)
@@ -337,3 +341,34 @@ class TestCotizarComboCamaColchon(CotizarCase):
         self.assertEqual(linea_colchon['combo'], 'Descuento combo cama + colchón: −$40.00')
         self.assertNotIn('combo', linea_cama)
         self.assertAlmostEqual(datos['cotizacion']['subtotal'], 660.0)
+
+
+@tagged('post_install', '-at_install')
+class TestNoCotizaLoAgotado(CotizarCase):
+    """Dueño, 2027-01-02: «Juan y la tienda quedan totalmente bloqueados» para lo que está en cero."""
+
+    def _producto(self, codigo, libres):
+        producto = self.env['product.template'].create({
+            'name': f'Zzjuan {codigo}', 'default_code': codigo, 'type': 'consu', 'is_storable': True, 'sale_ok': True,
+            'is_published': True, 'list_price': 150.0, 'allow_out_of_stock_order': True,
+            'public_categ_ids': [(6, 0, self.categoria.ids)]})
+        if libres:
+            almacen = self.env['stock.warehouse'].search([('company_id', '=', self.env.company.id)], limit=1)
+            self.env['stock.quant']._update_available_quantity(
+                producto.product_variant_id, almacen.lot_stock_id, libres)
+        return producto
+
+    def test_lo_que_esta_en_cero_no_se_cotiza(self):
+        self._producto('ZZ-CERO', 0)
+        datos = self.cotizar({'codigo': 'ZZ-CERO'})
+        self.assertEqual((datos['creada'], datos['motivo']), (False, 'agotado'))
+        self.assertIn('Zzjuan Zz-Cero', datos['mensaje'])
+        self.assertIn('buscar_productos', datos['mensaje'], 'le ofrece otra cosa')
+        self.assertFalse(self.ordenes(), 'no queda ninguna cotización')
+
+    def test_mas_de_lo_que_hay_tampoco_y_no_dice_cuantas_quedan(self):
+        self._producto('ZZ-DOS', 2)
+        datos = self.cotizar({'codigo': 'ZZ-DOS', 'cantidad': 5})
+        self.assertEqual((datos['creada'], datos['motivo']), (False, 'agotado'))
+        self.assertNotIn('2', datos['mensaje'])
+        self.assertTrue(self.cotizar({'codigo': 'ZZ-DOS', 'cantidad': 2})['creada'], 'las que hay, sí')

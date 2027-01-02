@@ -209,7 +209,7 @@ export class PagosPorValidar extends Component {
 
     /**
      * El botón del aviso del freno. Quien no es de Gerencia deja la venta esperando el permiso (y, cuando Gerencia
-     * conteste, vuelve a tocar «Sí entró»). A Gerencia se le abre la ficha «¿Vendemos lo apartado?»: al cerrarla se
+     * conteste, vuelve a tocar «Sí entró»). A Gerencia se le abre la ficha «¿Permites esta venta?»: al cerrarla se
      * repite sola la validación del pago, con el mismo monto que vio. El servidor vuelve a revisar todo: si dijo «Sí,
      * véndela», el pago se registra; si dijo «No» o cerró, el freno sigue y el pago no se toca.
      */

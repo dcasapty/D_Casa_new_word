@@ -101,7 +101,7 @@ Decisiones que no conviene cambiar:
 
 - **No aparta mercancía.** Revisa al **abrir** el pago. Si dos clientes pagan a la vez la última unidad, pueden entrar los dos.
 - **No detiene un pago que ya empezó.** Solo decide si se abre uno nuevo.
-- **El carrito de la tienda web queda fuera:** sigue dejando comprar sin existencias. Es una decisión aparte del dueño.
+- **El carrito de la tienda web** tampoco deja comprar sin existencias desde el 2027-01-02, y una cotización sin enlace (mandada por correo) se revisa igual.
 - **Los enlaces sacados antes del 2026-12-22 no tienen vencimiento.** Sacarlos otra vez se lo pone.
 - **Depende de que el inventario esté bien.** Un producto que está en la tienda pero figura en 0 en Odoo no se puede cobrar por
   enlace. El día que se subió había 93 productos en 0 o menos.

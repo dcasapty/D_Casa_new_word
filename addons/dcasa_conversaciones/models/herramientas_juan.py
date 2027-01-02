@@ -403,7 +403,7 @@ class BrianHerramientasJuan(models.AbstractModel):
             'plantilla_id': plantilla.id,
             'imagen': f'/web/image/product.template/{plantilla.id}/image_512' if foto else None,
             'ruta': plantilla.website_url or None,
-            'agregable': self._j_agregable(plantilla),
+            'agregable': self._j_existencias(plantilla) != 'agotado' and self._j_agregable(plantilla),
         }, plantilla)
         if campana:
             # Para la tarjeta de Andrés (2026-12-10): ``precio_texto`` sigue con su nota para Juan y Andrés, pero en la

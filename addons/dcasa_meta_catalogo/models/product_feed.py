@@ -82,11 +82,11 @@ class ProductFeed(models.Model):
         string='Condición', default='new', required=True, tracking=True,
         help='La condición de todos los productos del catálogo.')
     dcasa_disponibilidad = fields.Selection(
-        [('web', 'Como la tienda en línea: todo lo publicado está disponible'),
+        [('web', 'Como la tienda en línea: lo que está en cero sale agotado'),
          ('existencias', 'Según las existencias: lo que no tiene unidades sale agotado')],
         string='Disponibilidad', default='web', required=True, tracking=True,
-        help='Mientras el inventario no esté confirmado, «Como la tienda en línea» (la web vende sin mirar las '
-             'existencias). Cuando el inventario sea real, «Según las existencias».')
+        help='Las dos opciones dicen hoy lo mismo: la tienda en línea ya no vende lo que está en cero, así que en Meta '
+             'también sale agotado.')
     dcasa_huella = fields.Char(
         'Huella del catálogo', readonly=True, copy=False,
         help='Técnico: resume lo que el catálogo usó la última vez que se armó.')

@@ -132,6 +132,23 @@ La receta completa, la que se usó en los despliegues 31 a 47, está en un solo 
 
 ## Bitácora de sesiones
 
+### 2027-01-02: lo que está en cero no se vende (PR 197)
+
+- **El aviso:** el equipo contó que se seguía facturando lo que estaba en cero. El freno del 18 y el 26 de diciembre solo
+  preguntaba «¿está apartado para otro?»; nunca «¿queda alguno?».
+- **Ahora:** la misma regla (`_dcasa_falta_por_apartado`) frena todo lo que pide más de lo libre. En el panel decide Gerencia; en la
+  web, con Juan y en el pago en línea no se vende. Al cliente no se le dice cuántas quedan.
+- **Puertas que cerró la revisión aparte:** sumarle a un pedido ya confirmado (solo Gerencia, y queda anotado), «Confirmar» desde la
+  lista de facturas, y el catálogo de Meta, que anunciaba como disponible lo que está en cero.
+- **Lo que no cambia:** un pedido con un pago en marcha o hecho no se frena. Las facturas del sistema anterior tampoco.
+
+### 2027-01-01: entrar con Google, dos fallas (PR 196; en producción desde el 2027-01-01, 6:30 p. m., run 53214819770)
+
+- **Un correo sin comprobar ya no abre la ficha de otra persona:** si la ficha tiene PIN y nadie probó ese correo, Google no la liga;
+  la persona entra con su celular y PIN, o crea una cuenta aparte. Una ficha SIN PIN se sigue ligando sola (decisión de diciembre).
+- **No se quita Google si es la única entrada;** Gerencia sí puede quitarlo. `dcasa_google` 19.0.1.1.0, `docs/MI_CUENTA_GOOGLE.md`.
+- Aprobado por la persona dueña el 2027-01-01. Juan no cambió. No se probó con una cuenta de Google real.
+
 ### 2026-12-31: privacidad de la compra sin cuenta y el MCP de la Zona sin frenos (PR 195; en producción desde el 2027-01-01, 6:13 a. m., run 53128825881; Juan, run 53130539335)
 
 - **Privacidad** (`dcasa_contactos`, `website_dcasa`): el dueño de un celular ya no ve la compra que otra persona hizo sin
@@ -399,7 +416,7 @@ La receta completa, la que se usó en los despliegues 31 a 47, está en un solo 
   falta existencia libre, y avisa a la vendedora (o Gerencia) con nota, actividad y Telegram en su propia conexión.
   Una venta sin enlace no cambia nada.
 - **Cómo quedó todo junto:** [ENLACES_DE_PAGO.md](ENLACES_DE_PAGO.md).
-  La tienda web (carrito) sigue dejando comprar sin existencias: decisión aparte del dueño.
+  Desde el 2027-01-02 la tienda web (carrito) tampoco deja comprar sin existencias.
 
 ### 2026-12-21: semana de la Zona cerrada; la rama queda para el despliegue de la noche (NO desplegada por esta sesión)
 

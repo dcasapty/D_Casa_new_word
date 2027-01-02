@@ -11,8 +11,8 @@
                     <span>ver todas</span>
                 </button>
             </div>
-            <p class="o_dcasa_vxp_que">El sistema frenó estas ventas: el producto está apartado para otro pedido. Si la
-                mercancía sí está en bodega, puedes permitirla.</p>
+            <p class="o_dcasa_vxp_que">El sistema frenó estas ventas: el producto está en cero o apartado para otro
+                pedido. Si la mercancía sí está en bodega, puedes permitirlas.</p>
             <ul class="list-unstyled mb-0">
                 <li t-foreach="state.datos.filas" t-as="fila" t-key="fila.id" class="o_dcasa_vxp_ficha"
                     t-att-data-id="fila.id">
@@ -21,7 +21,9 @@
                         <span class="o_dcasa_vxp_pide">Pide <b t-out="linea.pide"/></span>
                         <span class="o_dcasa_vxp_sistema">El sistema dice: <t t-out="linea.existencias"/> en bodega,
                             <t t-out="linea.libres"/> libres.</span>
-                        <div class="o_dcasa_vxp_apartado">
+                        <p t-if="!linea.apartado_para.length and !(linea.apartadas > 0)" class="o_dcasa_vxp_sistema mb-0">
+                            Nadie lo tiene apartado: en el sistema no quedan suficientes.</p>
+                        <div t-else="" class="o_dcasa_vxp_apartado">
                             <span class="o_dcasa_vxp_rotulo">Está apartado para</span>
                             <ul class="list-unstyled mb-0">
                                 <li t-foreach="linea.apartado_para" t-as="otro" t-key="otro_index">

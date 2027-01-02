@@ -157,7 +157,30 @@ class BrianHerramientasJuanCotizacion(models.AbstractModel):
             cantidades[variante] = cantidades.get(variante, 0) + cantidad
         if any(c > MAX_CANTIDAD for c in cantidades.values()):
             raise BrianError(f'Son demasiadas unidades de un mismo producto (máximo {MAX_CANTIDAD}).')
-        return list(cantidades.items()), None
+        rechazo = self._j_sin_existencias(cantidades)
+        return (None, rechazo) if rechazo else (list(cantidades.items()), None)
+
+    @api.model
+    def _j_sin_existencias(self, cantidades):
+        """Juan no vende lo que no hay (dueño, 2027-01-02: «Juan y la tienda, totalmente bloqueados»): si algo
+        del pedido no alcanza, no se arma la cotización. La misma cuenta que frena al confirmar y en el carrito
+        (``product.product._dcasa_falta_por_apartado``). Nunca dice cuántas quedan. ``None`` si todo alcanza."""
+        faltan = self.env['product.product'].sudo()._dcasa_falta_por_apartado(cantidades)
+        if not faltan:
+            return None
+        en_cero = [v._dcasa_nombre_cliente() for v, _pide, libres, _apartadas in faltan if libres < 1]
+        pocas = [v._dcasa_nombre_cliente() for v, _pide, libres, _apartadas in faltan if libres >= 1]
+        partes = []
+        if en_cero:
+            partes.append(f'Está agotado: {", ".join(en_cero)}.')
+        if pocas:
+            partes.append(f'No alcanza la cantidad que pide de: {", ".join(pocas)}.')
+        return _no_creada(
+            'agotado',
+            f'{" ".join(partes)} No lo cotices, no mandes enlace de pago de eso y no prometas cuándo llega. Dile al '
+            'cliente con amabilidad que por ahora no hay, busca con buscar_productos algo parecido que sí esté '
+            'disponible y ofréceselo. No le digas cuántas unidades quedan.',
+            agotados=en_cero, no_alcanza=pocas)
 
     # ------------------------------------------------------------------
     # La cotización en Ventas

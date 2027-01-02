@@ -394,7 +394,7 @@ combo de cada cama y el interruptor que no se toca.
 - **La web sí muestra las fechas:** en /promociones y en la portada sale la frase con «del 9 de diciembre de 2026 al 6 de
   enero de 2027», igual que la publicidad. Si se alarga la fecha, la web se pone al día sola. Quitar la fecha de la web
   es un cambio de diseño en el código: necesita capturas, el «sí» y una subida a producción.
-- **Colchón sin existencia:** se cotiza y se vende igual; si no ha llegado, Caja lo dice.
+- **Colchón sin existencia:** desde el 2027-01-02 no se vende en la web ni con Juan, y en el panel lo permite Gerencia (`VENTAS_POR_PERMITIR.md`).
 - **Las cotizaciones de la campaña anterior:** al poner las fechas de Reyes, la regla de precio de esa campaña se borra.
   Lo que ya está escrito en una cotización abierta no cambia, pero si alguien toca esa línea, vuelve al precio normal.
 

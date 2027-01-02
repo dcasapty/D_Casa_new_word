@@ -7,8 +7,8 @@ Se prueba el HTML que escribe el servidor en cada estado:
   marcado el más barato disponible;
 * **todos los colchones agotados**: no se ofrece «Cama + colchón», se dice y queda la cama sola. «Agotado» se prueba
   con las dos políticas de la tienda: el catálogo real se carga con «Vender sin existencias» encendido
-  (``catalogo.py``; es la forma de producción, y ahí la regla de Odoo ``_is_sold_out`` nunca da agotado: un colchón
-  con cero unidades se ofrecía igual, 2026-12-12) y el producto que sí tiene ese permiso apagado;
+  (``catalogo.py``; es la forma de producción) y el producto que sí tiene ese permiso apagado. Desde el 2027-01-02 las
+  dos dan lo mismo: lo que está en cero no se vende en la web (``apartados.py``);
 * **sin ahorro**: nunca «Te ahorras $0.00» (ni con «Otro colchón»);
 * **sin WhatsApp** en la zona de comprar, y las dos listas del más barato al más caro.
 
@@ -50,10 +50,7 @@ class ComboWebSelectorCommon(ComboWebCommon, HttpCase):
             quant.with_context(inventory_mode=True).inventory_quantity = cantidad
             quant.action_apply_inventory()
         self.assertLessEqual(variante.free_qty, 0, 'sin unidades libres')
-        if not self.VENDE_SIN_EXISTENCIAS:
-            self.assertTrue(variante._is_sold_out(), 'sin permiso de vender sin existencias, la tienda lo agota')
-        else:
-            self.assertFalse(variante._is_sold_out(), 'con el permiso encendido la regla de Odoo nunca da agotado')
+        self.assertTrue(variante._is_sold_out(), 'en cero la tienda lo agota, con o sin el permiso')
 
     def dos_colchones(self):
         """La lista del combo con los dos colchones king: el sin precio (280) y el de siempre (300)."""
@@ -324,20 +321,19 @@ class ColchonAgotadoPruebas:
 
 @tagged('post_install', '-at_install', 'combo_web')
 class TestComboWebColchonAgotado(ColchonAgotadoPruebas, ComboWebSelectorCommon):
-    """Como producción: «Vender sin existencias» encendido (el catálogo se carga así). Aquí la regla de Odoo
-    (``_is_sold_out``) nunca da agotado; el colchón sin unidades se esconde por sus unidades libres."""
+    """Como producción: «Vender sin existencias» encendido (el catálogo se carga así): igual no se ofrece lo que está
+    en cero."""
 
     VENDE_SIN_EXISTENCIAS = True
     allow_inherited_tests_method = True    # Odoo solo corre los test_* definidos en la propia clase, no los del mixin
 
-    def test_la_cama_sin_unidades_sigue_con_su_combo_como_el_sitio_la_vende_hoy(self):
-        """La regla de las unidades es de los colchones: una cama con el permiso encendido se sigue agregando (se
-        confirma por WhatsApp, como hoy) y su combo con un colchón que sí hay no se esconde."""
+    def test_la_cama_sin_unidades_tampoco_ofrece_su_combo(self):
+        """Dueño, 2027-01-02: una cama en cero no se vende en la web, ni sola ni en combo (antes sí)."""
         self.agotar(self.cama_king)
         combo = self.cama_king._dcasa_combo_web(self.sitio, self.tarifa)
-        self.assertEqual(combo['estado'], 'disponible')
-        self.assertTrue(combo['cama_agregable'])
-        self.assertIn('o_dcasa_combo_modo_radio', self.ficha())
+        self.assertEqual(combo['estado'], 'sin_cama')
+        self.assertFalse(combo.get('cama_agregable'))
+        self.assertNotIn('o_dcasa_combo_modo_radio', self.ficha())
 
 
 @tagged('post_install', '-at_install', 'combo_web')

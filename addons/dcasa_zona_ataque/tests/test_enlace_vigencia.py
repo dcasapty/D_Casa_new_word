@@ -102,7 +102,8 @@ class TestElEnlaceVence(EnlaceVigenciaComun, TransactionCase):
         with freeze_time('2027-01-05 12:00:00'):
             self.assertFalse(self.orden._dcasa_enlace_vencido())
             self.assertIsNone(self.orden._dcasa_enlace_reloj())
-            self.assertIsNone(self.orden._dcasa_enlace_puede_abrir_pago())
+            self.poner_existencias(2)
+        self.assertIsNone(self.orden._dcasa_enlace_puede_abrir_pago())
 
     def test_el_enlace_de_ventas_de_odoo_tambien_arranca_el_reloj(self):
         asistente = self.env['payment.link.wizard'].with_context(
@@ -155,7 +156,7 @@ class TestNoSeCobraLoAgotado(EnlaceVigenciaComun, TransactionCase):
     def test_si_se_vendio_la_ultima_no_se_cobra_y_se_avisa_a_la_vendedora(self):
         self.poner_existencias(0)
         mensaje = self.orden._dcasa_enlace_puede_abrir_pago()
-        self.assertIn('CAMA KING VIGENCIA DE PRUEBA se agotó', mensaje)
+        self.assertIn(f'{self.cama._dcasa_nombre_cliente()} se agotó', mensaje)
         self.assertIn('Tu vendedora ya está avisada', mensaje)
         self.orden.invalidate_recordset()
         actividad = self.actividades()
@@ -178,10 +179,11 @@ class TestNoSeCobraLoAgotado(EnlaceVigenciaComun, TransactionCase):
         self.env['dcasa.za.ajustes'].obtener().enlace_pago_frenar_agotados = False
         self.assertIsNone(self.orden._dcasa_enlace_puede_abrir_pago())
 
-    def test_sin_enlace_no_se_revisa(self):
+    def test_sin_enlace_tambien_se_revisa(self):
+        """Una cotización mandada por correo se paga en la misma página (dueño, 2027-01-02)."""
         self.poner_existencias(0)
         self.orden.dcasa_enlace_vence = False
-        self.assertIsNone(self.orden._dcasa_enlace_puede_abrir_pago())
+        self.assertIn('se agotó', self.orden._dcasa_enlace_puede_abrir_pago())
 
     def test_una_venta_confirmada_no_se_revisa(self):
         self.poner_existencias(1)

@@ -8,12 +8,12 @@
         <field name="model">dcasa.permiso.venta</field>
         <field name="priority">90</field>
         <field name="arch" type="xml">
-            <form string="¿Vendemos lo apartado?" create="0" delete="0" class="o_dcasa_permiso_ficha">
+            <form string="¿Permites esta venta?" create="0" delete="0" class="o_dcasa_permiso_ficha">
                 <field name="estado" invisible="1"/>
                 <div class="alert alert-info" role="status" invisible="estado == 'esperando'">
                     Esta venta ya no espera permiso.
                 </div>
-                <p class="o_dcasa_permiso_que">El sistema frenó esta venta: el producto está apartado para otro pedido. Si
+                <p class="o_dcasa_permiso_que">El sistema frenó esta venta: no quedan suficientes unidades libres. Si
                     la mercancía sí está en bodega, puedes permitirla.</p>
                 <field name="resumen" nolabel="1" readonly="1" class="o_dcasa_permiso_resumen"/>
                 <group>
@@ -146,9 +146,9 @@
             (0, 0, {'view_mode': 'form', 'view_id': ref('permiso_venta_form')})]"/>
         <field name="search_view_id" ref="permiso_venta_search"/>
         <field name="help" type="html">
-            <p class="o_view_nocontent_smiling_face">Nadie ha pedido permiso para vender algo apartado.</p>
-            <p>Cuando el sistema frena una venta porque el producto está apartado para otro pedido, quien vende puede
-                pedirle permiso a Gerencia. Gerencia contesta en el Inicio; aquí queda el historial.</p>
+            <p class="o_view_nocontent_smiling_face">Nadie ha pedido permiso para vender sin unidades libres.</p>
+            <p>Cuando el sistema frena una venta porque el producto está en cero o apartado para otro pedido, quien vende
+                puede pedirle permiso a Gerencia. Gerencia contesta en el Inicio; aquí queda el historial.</p>
         </field>
     </record>
 
@@ -209,8 +209,8 @@
         <field name="context">{'search_default_por_contar': 1}</field>
         <field name="help" type="html">
             <p class="o_view_nocontent_smiling_face">No hay productos por contar.</p>
-            <p>Aquí sale lo que se vendió con permiso de Gerencia aunque el sistema lo tenía apartado y quedó sin
-                cuadrar. Cuando hagan inventario, cuenten estos primero: al aplicar el conteo salen solos de la
+            <p>Aquí sale lo que se vendió con permiso de Gerencia aunque el sistema no tenía unidades libres, y quedó
+                sin cuadrar. Cuando hagan inventario, cuenten estos primero: al aplicar el conteo salen solos de la
                 lista.</p>
         </field>
     </record>
@@ -220,13 +220,13 @@
 
     <!-- El botón del aviso del freno («Pedir permiso a Gerencia» / «Decidir ahora»): corre como quien lo toca. -->
     <record id="accion_permiso_desde_pedido" model="ir.actions.server">
-        <field name="name">Permiso de Gerencia para vender lo apartado</field>
+        <field name="name">Permiso de Gerencia para vender sin unidades libres</field>
         <field name="model_id" ref="sale.model_sale_order"/>
         <field name="state">code</field>
         <field name="code">action = record.action_dcasa_permiso_apartado()</field>
     </record>
     <record id="accion_permiso_desde_factura" model="ir.actions.server">
-        <field name="name">Permiso de Gerencia para facturar lo apartado</field>
+        <field name="name">Permiso de Gerencia para facturar sin unidades libres</field>
         <field name="model_id" ref="account.model_account_move"/>
         <field name="state">code</field>
         <field name="code">action = record.action_dcasa_permiso_apartado()</field>
@@ -243,11 +243,11 @@
                 <button name="action_dcasa_permiso_apartado" type="object" string="Pedir permiso a Gerencia"
                         icon="fa-hand-paper-o" class="btn-secondary" groups="!dcasa_base.group_gerencia"
                         invisible="not dcasa_apartado_frena or dcasa_permiso_texto"
-                        help="Este pedido lleva algo apartado para otro. Si la mercancía sí está en bodega, Gerencia puede permitir la venta."/>
-                <button name="action_dcasa_permiso_apartado" type="object" string="Vender lo apartado"
+                        help="Este pedido pide más de lo que queda libre. Si la mercancía sí está en bodega, Gerencia puede permitir la venta."/>
+                <button name="action_dcasa_permiso_apartado" type="object" string="Decidir esta venta"
                         icon="fa-hand-paper-o" class="btn-secondary" groups="dcasa_base.group_gerencia"
                         invisible="not dcasa_apartado_frena"
-                        help="Este pedido lleva algo apartado para otro. Mira de quién es y decide: «Sí, véndela» o «No»."/>
+                        help="Este pedido pide más de lo que queda libre. Míralo y decide: «Sí, véndela» o «No»."/>
             </xpath>
             <xpath expr="//sheet" position="before">
                 <div class="alert alert-info mb-0" role="status" invisible="not dcasa_permiso_texto">
@@ -268,7 +268,7 @@
                 <button name="action_dcasa_permiso_apartado" type="object" string="Pedir permiso a Gerencia"
                         icon="fa-hand-paper-o" class="btn-secondary" groups="!dcasa_base.group_gerencia"
                         invisible="not dcasa_apartado_frena or dcasa_permiso_texto"/>
-                <button name="action_dcasa_permiso_apartado" type="object" string="Facturar lo apartado"
+                <button name="action_dcasa_permiso_apartado" type="object" string="Decidir esta factura"
                         icon="fa-hand-paper-o" class="btn-secondary" groups="dcasa_base.group_gerencia"
                         invisible="not dcasa_apartado_frena"/>
             </xpath>

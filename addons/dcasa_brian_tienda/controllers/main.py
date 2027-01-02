@@ -336,6 +336,8 @@ class DcasaBrianTiendaAPI(http.Controller):
             variante, plantilla = self._producto(producto_id)
             if not variante:
                 return _json({'ok': False, 'motivo': 'no_disponible'})
+            if request.website._dcasa_agotados(variante):
+                return _json({'ok': False, 'motivo': 'agotado'})
             if not self._se_agrega_directo(variante, plantilla):
                 return _json({'ok': False, 'motivo': 'elegir', 'url': plantilla.website_url})
             orden = orden or request.website._create_cart()
